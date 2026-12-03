@@ -63,7 +63,6 @@ export async function runNightly(
       select private.open_penalties(null) as penalties`;
     const doubled = hasDoubledToday(open!.penalties, date, settings.penaltyDoublingDays);
     // 立ち順は当日分だけを残す
-    await tx`delete from public.lineups where practice_date < ${date}`;
     const penaltyFree = isPenaltyFree(open!.penalties, date, settings.penaltyDoublingDays);
     await tx`update public.nightly_runs
       set checked_out = ${checkouts.length}, judged = ${judged}, penalty_free = ${penaltyFree}

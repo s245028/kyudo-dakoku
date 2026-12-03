@@ -92,6 +92,7 @@ export function DayEditor({
   }
 
   const showTotal = record?.mode === 'total' && !draft && replacing !== category;
+  const clubRecord = record?.source === 'club';
   const nothing = !own && !record && !draft;
 
   return (
@@ -104,7 +105,16 @@ export function DayEditor({
         {action.error || message || error}
       </p>
       {nothing && <p className="empty">この区分の記録はありません</p>}
-      {showTotal && (
+      {clubRecord && (
+        <section className="club-source-record">
+          <h3>立ち</h3>
+          <p>部の立ちの記録から</p>
+          <strong>
+            {record.hits}中／{record.shots}射
+          </strong>
+        </section>
+      )}
+      {showTotal && !clubRecord && (
         <TotalRecord
           record={record}
           sending={action.sending}
@@ -113,7 +123,7 @@ export function DayEditor({
           onDelete={() => remove(record.revision)}
         />
       )}
-      {!nothing && !showTotal && (
+      {!nothing && !showTotal && !clubRecord && (
         <ShotRecord
           key={category}
           target={{ memberId, date, category }}

@@ -37,6 +37,11 @@ type LineupEditorProps = {
   participants: Participant[];
   /** 名簿。参加者でなくなった人の名前を出すのに使う */
   members: readonly Person[];
+  selectionAll: ReadonlySet<string>;
+  selectionPending: ReadonlySet<string>;
+  selectionCompleted: ReadonlySet<string>;
+  selectionProgress: ReadonlyMap<string, string>;
+  selectionActive: boolean;
   saved: SavedLineup | null;
   defaultFormat: LineupFormat;
   /** 保存した内容を読み直す */
@@ -46,6 +51,15 @@ type LineupEditorProps = {
 /** 区分1つぶんの立ち順を作る。 */
 export function LineupEditor(props: LineupEditorProps) {
   const { date, part, participants, members, saved, defaultFormat, onSaved } = props;
+  type CandidateMode = 'pending' | 'selection' | 'all' | 'manual';
+  const [chosenMode, setChosenMode] = useState<CandidateMode | null>(null);
+  const candidateMode = chosenMode ?? (props.selectionActive ? 'pending' : 'all');
+  const [manualIds, setManualIds] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        participants.filter((entry) => entry.status !== 'absent').map((entry) => entry.person.id),
+      ),
+  );
   /** 保存していない編集。端末に残すので、ほかの画面を見ても消えない */
   const [edited, setEdited] = useState<LineupDraft | null>(() => readLineupDraft(date, part));
   const draft: Lineup | null = edited?.lineup ?? saved;
@@ -89,7 +103,14 @@ export function LineupEditor(props: LineupEditorProps) {
   /** 練習が始まったあとは、道場にいる人だけで並べる */
   function arrange() {
     const at = new Date();
-    const present = participants.filter((entry) => !isAway(entry, at));
+    const present = participants.filter(
+      (entry) =>
+        !isAway(entry, at) &&
+        (candidateMode === 'all' ||
+          (candidateMode === 'pending' && props.selectionPending.has(entry.person.id)) ||
+          (candidateMode === 'selection' && props.selectionAll.has(entry.person.id)) ||
+          (candidateMode === 'manual' && manualIds.has(entry.person.id))),
+    );
     edit({
       format,
       groups: arrangeLineup(format, present, groupSize),
@@ -102,7 +123,16 @@ export function LineupEditor(props: LineupEditorProps) {
     const name = entry?.person.name ?? members.find((member) => member.id === id)?.name ?? '不明';
     const mark =
       !entry || entry.status === 'absent' ? '欠' : entry.status === 'late' ? '遅' : undefined;
-    return { id, name, ...(mark && { mark }) };
+    const person = members.find((member) => member.id === id);
+    const reason = props.selectionCompleted.has(id)
+      ? props.selectionProgress.get(id)
+      : person?.status === 'retired'
+        ? '引退'
+        : props.selectionActive && !props.selectionAll.has(id)
+          ? '選考の対象外'
+          : undefined;
+    const markText = mark ?? reason;
+    return markText ? { id, name, mark: markText } : { id, name };
   };
 
   const placed = new Set(draft?.groups.flat());
@@ -155,6 +185,45 @@ export function LineupEditor(props: LineupEditorProps) {
 
   return (
     <>
+      <div className="lineup-candidates">
+        <label>
+          並べる人
+          <select
+            value={candidateMode}
+            onChange={(event) => setChosenMode(event.target.value as CandidateMode)}
+          >
+            <option value="pending" disabled={!props.selectionActive}>
+              選考に参加する人だけ
+            </option>
+            <option value="selection" disabled={!props.selectionActive}>
+              選考の対象の人全員
+            </option>
+            <option value="all">今日の参加者全員</option>
+            <option value="manual">手で選ぶ</option>
+          </select>
+        </label>
+        {candidateMode === 'manual' && (
+          <div className="lineup-manual">
+            {participants
+              .filter((entry) => entry.status !== 'absent')
+              .map((entry) => (
+                <label key={entry.person.id}>
+                  <input
+                    type="checkbox"
+                    checked={manualIds.has(entry.person.id)}
+                    onChange={(event) => {
+                      const next = new Set(manualIds);
+                      if (event.target.checked) next.add(entry.person.id);
+                      else next.delete(entry.person.id);
+                      setManualIds(next);
+                    }}
+                  />
+                  {entry.person.name}
+                </label>
+              ))}
+          </div>
+        )}
+      </div>
       <div className="lineup-tools">
         <label>
           並べ方

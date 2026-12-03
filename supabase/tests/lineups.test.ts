@@ -138,13 +138,13 @@ describe('立ち順', () => {
     expect(await published('member')).toEqual([]);
   });
 
-  it('前の日の立ち順は、夜の処理で消す', async () => {
+  it('前の日の立ち順は、夜の処理のあとも残す', async () => {
     await save(true);
     await sql`update public.lineups set practice_date = practice_date - 1`;
     await runNightly(sql, toInstant(TODAY, '22:15'));
 
     const [row] = await sql<{ count: number }[]>`select count(*)::int as count from public.lineups`;
-    expect(row!.count).toBe(0);
+    expect(row!.count).toBe(1);
   });
 });
 

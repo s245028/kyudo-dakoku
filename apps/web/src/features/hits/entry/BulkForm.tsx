@@ -77,8 +77,9 @@ export function BulkForm({
   const draftOf = (category: HitCategory) => drafts[draftKey({ memberId, date, category })];
   /** 一射ずつの記録があり、置き換えると決めていない区分 */
   const locked = (category: HitCategory) =>
-    !values[category].replace &&
-    (recordOf(category)?.mode === 'shots' || draftOf(category) !== undefined);
+    recordOf(category)?.source === 'club' ||
+    (!values[category].replace &&
+      (recordOf(category)?.mode === 'shots' || draftOf(category) !== undefined));
   const shown = HIT_CATEGORIES.filter((category) => own || recordOf(category));
   const open = shown.filter((category) => !locked(category));
 
@@ -159,17 +160,23 @@ export function BulkForm({
                   <strong>
                     {tallyOf(category).hits}中／{tallyOf(category).shots}射
                   </strong>
-                  <small className="sub">○×の記録があります</small>
-                  <ConfirmButton
-                    label="合計に置き換える"
-                    className="small secondary"
-                    onConfirm={() =>
-                      change(category, {
-                        replace: true,
-                        base: recordOf(category)?.revision ?? null,
-                      })
-                    }
-                  />
+                  <small className="sub">
+                    {recordOf(category)?.source === 'club'
+                      ? '部の立ちの記録から'
+                      : '○×の記録があります'}
+                  </small>
+                  {recordOf(category)?.source !== 'club' && (
+                    <ConfirmButton
+                      label="合計に置き換える"
+                      className="small secondary"
+                      onConfirm={() =>
+                        change(category, {
+                          replace: true,
+                          base: recordOf(category)?.revision ?? null,
+                        })
+                      }
+                    />
+                  )}
                 </td>
               ) : (
                 (['shots', 'hits'] as const).map((key) => (

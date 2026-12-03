@@ -9,6 +9,8 @@ import {
 } from './actions/attendance.ts';
 import { deleteRule, savePenaltyType, saveRule, updateSettings } from './actions/configuration.ts';
 import { saveHits } from './actions/hits.ts';
+import { deleteClubTachi, saveClubTachi } from './actions/club-tachi.ts';
+import { deleteSelection, saveSelection } from './actions/selections.ts';
 import { join, unjoin } from './actions/join.ts';
 import { setKoma } from './actions/koma.ts';
 import { cancelKomaChange, submitKomaChange } from './actions/koma-requests.ts';
@@ -51,6 +53,10 @@ export const ACTIONS = {
   'push-unsubscribe': pushUnsubscribe,
   // 本人と、副務・管理者
   'save-hits': saveHits,
+  'club-tachi-save': saveClubTachi,
+  'club-tachi-delete': deleteClubTachi,
+  'selection-save': saveSelection,
+  'selection-delete': deleteSelection,
   // 4役と管理者
   'schedule-add': addSchedule,
   'schedule-delete': deleteSchedule,

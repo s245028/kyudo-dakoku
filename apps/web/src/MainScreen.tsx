@@ -126,7 +126,15 @@ export function MainScreen(props: MainScreenProps) {
         }
       />
       <div className="app-body">
-        <main className="app-main" ref={main}>
+        <main
+          className={
+            current === 'officer' &&
+            (navigation.section === 'clubTachi' || navigation.section === 'selections')
+              ? 'app-main club-wide'
+              : 'app-main'
+          }
+          ref={main}
+        >
           {error && (
             <p className="notice" role="alert">
               {error}

@@ -1,6 +1,8 @@
 import {
   canAdminister,
   canEditLineups,
+  canManageSelections,
+  canRecordClubTachi,
   canManagePenalties,
   isEnrolled,
   STATUS_LABELS,
@@ -81,4 +83,20 @@ export const requireScheduleEditor = (tx: Sql, userId: string) =>
     userId,
     canEditLineups,
     '予定を変えられるのは、主将・男子副将・女子副将・主務・管理者だけです。',
+  );
+
+export const requireClubRecorder = (tx: Sql, userId: string) =>
+  requireActor(
+    tx,
+    userId,
+    canRecordClubTachi,
+    '立ちの記録ができるのは、副務・主将・男子副将・女子副将・主務・管理者だけです。',
+  );
+
+export const requireSelectionManager = (tx: Sql, userId: string) =>
+  requireActor(
+    tx,
+    userId,
+    canManageSelections,
+    '選考を作れるのは、主将・男子副将・女子副将・管理者だけです。',
   );

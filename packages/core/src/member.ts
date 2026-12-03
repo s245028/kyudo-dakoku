@@ -102,6 +102,20 @@ export function canEditLineups(member: WithRole): boolean {
   return canAdminister(member) || (isApprovedMember(member) && LEADER_ROLES.includes(member.role));
 }
 
+/** 部の立ちの的中を記録する人。副務に加えて立ち順を作れる役職。 */
+export function canRecordClubTachi(member: WithRole): boolean {
+  return canEditLineups(member) || (isApprovedMember(member) && member.role === 'vice');
+}
+
+/** 選考を作り、設定やメンバーの印を変更する人。主務と副務は含めない。 */
+export function canManageSelections(member: WithRole): boolean {
+  return (
+    canAdminister(member) ||
+    (isApprovedMember(member) &&
+      (member.role === 'men_vice_captain' || member.role === 'women_vice_captain'))
+  );
+}
+
 const STATS_ROLES: readonly Role[] = ['vice', 'men_vice_captain', 'women_vice_captain'];
 
 /** 部全体の集計を見られるか。主将・副務・男子副将・女子副将・管理者。 */
@@ -113,11 +127,13 @@ export function canViewStats(member: WithRole): boolean {
 export const OFFICER_SECTIONS = [
   'notices',
   'lineup',
+  'clubTachi',
   'attendance',
   'penalties',
   'clubSchedule',
   'memberSchedule',
   'roster',
+  'selections',
   'stats',
   'export',
   'practiceTimes',
@@ -139,6 +155,8 @@ export function officerSections(member: WithRole): OfficerSection[] {
     notices: vice,
     penalties,
     lineup: canEditLineups(member),
+    clubTachi: canRecordClubTachi(member),
+    selections: canManageSelections(member),
     clubSchedule: canEditLineups(member),
     memberSchedule: canEditLineups(member),
     stats: canViewStats(member),

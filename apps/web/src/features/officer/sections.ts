@@ -4,11 +4,13 @@ import type { OfficerSection } from '@kyudo/core';
 export const SECTION_LABELS: Record<OfficerSection, string> = {
   notices: '事前連絡',
   lineup: '立ち順',
+  clubTachi: '立ちの記録',
   attendance: '出欠',
   penalties: '罰の管理',
   clubSchedule: '部全体の予定',
   memberSchedule: '部員ごとの予定',
   roster: '名簿',
+  selections: '選考',
   stats: '集計',
   export: '書き出し',
   practiceTimes: '練習の時間',
@@ -18,9 +20,9 @@ export const SECTION_LABELS: Record<OfficerSection, string> = {
 
 /** 項目の一覧での分け方 */
 export const SECTION_GROUPS: readonly { label: string; sections: readonly OfficerSection[] }[] = [
-  { label: '毎日', sections: ['notices', 'lineup', 'attendance', 'penalties'] },
+  { label: '毎日', sections: ['notices', 'lineup', 'clubTachi', 'attendance', 'penalties'] },
   { label: '予定', sections: ['clubSchedule', 'memberSchedule'] },
-  { label: '部員と記録', sections: ['roster', 'stats', 'export'] },
+  { label: '部員と記録', sections: ['roster', 'selections', 'stats', 'export'] },
   { label: '設定', sections: ['practiceTimes', 'appSettings'] },
   { label: '年に1回ほど', sections: ['yearly'] },
 ];
