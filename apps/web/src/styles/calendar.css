@@ -1,0 +1,569 @@
+/* 出欠タブ：カレンダーと、日付を押したときのシート */
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-section);
+}
+
+.seg button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--sub);
+}
+
+.seg button.seg-current {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.cal-nav strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-nav button {
+  width: 48px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 26px;
+}
+
+.cal {
+  margin-top: 6px;
+  padding: 10px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-weekdays {
+  padding-bottom: 6px;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
+}
+
+.cal-weekdays .cal-sat {
+  color: var(--blue);
+}
+
+.cal-weekdays .cal-sun {
+  color: var(--red);
+}
+
+.cal-cell,
+button.cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  min-height: 66px;
+  margin: 0;
+  padding: 4px 2px 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+}
+
+button.cal-cell:not(.cal-tappable) {
+  cursor: default;
+}
+
+.cal-cell.cal-faded {
+  border-color: transparent;
+  background: transparent;
+  color: #6b736d;
+}
+
+.cal-cell.cal-faded.cal-later {
+  border-color: #e3ded2;
+  background: var(--soft);
+  color: #838a85;
+}
+
+.cal-cell.cal-fill-present {
+  border-color: var(--fill-present);
+  background: var(--fill-present);
+  color: #fff;
+  opacity: 1;
+}
+
+.cal-cell.cal-fill-late {
+  border-color: #d3b13f;
+  background: var(--fill-late);
+  opacity: 1;
+}
+
+.cal-cell.cal-fill-absent {
+  border-color: #a39d92;
+  background: var(--fill-absent);
+  opacity: 1;
+}
+
+.cal-date {
+  align-self: flex-start;
+  min-width: 20px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+.cal-date.cal-today {
+  background: var(--ink);
+  color: #fff;
+}
+
+.cal-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* 罰の印はこの1種類だけ */
+.cal-penalty {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.cal-legend .cal-penalty,
+.sheet-penalty .cal-penalty {
+  position: static;
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.cal-event {
+  overflow: hidden;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--gold-strong);
+  color: var(--gold-ink);
+  font-size: 10px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-rest {
+  color: var(--sub);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.cal-band {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 1.5px solid var(--green);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--green);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cal-band-koma {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.cal-band-join {
+  background: var(--green-soft);
+}
+
+.cal-state-pending {
+  border-style: dashed;
+}
+
+.cal-state-rejected {
+  border-color: var(--red);
+  background: var(--card);
+  color: var(--red);
+}
+
+.cal-legend {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.cal-legend p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.cal-legend .cal-band {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 4px;
+}
+
+.cal-legend-fill {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.cal-legend-fill.cal-fill-present {
+  background: var(--fill-present);
+  color: #fff;
+}
+
+.cal-legend-fill.cal-fill-late {
+  background: var(--fill-late);
+  color: var(--ink);
+}
+
+.cal-legend-fill.cal-fill-absent {
+  background: var(--fill-absent);
+  color: var(--ink);
+}
+
+/* 日付を押したときに下から出るシート */
+/* 出るときも閉じるときも、シートの動きと背景の暗さを同じ長さ・同じ動きにそろえる */
+.sheet-backdrop {
+  --sheet-duration: 280ms;
+  --sheet-easing: cubic-bezier(0.32, 0.72, 0, 1);
+
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(20 28 24 / 0%);
+  transition: background-color var(--sheet-duration) var(--sheet-easing);
+}
+
+.sheet-backdrop.is-open {
+  background: rgb(20 28 24 / 55%);
+}
+
+.sheet {
+  width: 100%;
+  max-width: calc(var(--content-width) + 32px);
+  max-height: 85dvh;
+  margin: 0 auto;
+  padding: 6px 18px calc(env(safe-area-inset-bottom) + 20px);
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  transform: translateY(100%);
+  transition: transform var(--sheet-duration) var(--sheet-easing);
+}
+
+.sheet-backdrop.is-open .sheet {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop,
+  .sheet {
+    transition: none;
+  }
+}
+
+button.sheet-handle {
+  display: block;
+  width: 56px;
+  min-height: 28px;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+button.sheet-handle::before {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 11px auto;
+  border-radius: 3px;
+  background: var(--line);
+  content: '';
+}
+
+.sheet-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 4px 0 14px;
+  font-size: 22px;
+}
+
+.sheet-subtitle {
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-changed {
+  color: var(--blue);
+}
+
+.sheet-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+button.sheet-button {
+  min-height: 52px;
+  margin: 0;
+  padding: 0 2px;
+  border: 1.5px solid var(--green);
+  background: var(--card);
+  color: var(--green);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+button.sheet-button-koma {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-row > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.sheet-row b {
+  font-size: 17px;
+}
+
+.sheet-row small {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.sheet-chip {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1.5px solid var(--green);
+  border-radius: 999px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sheet-chip-pending {
+  border-style: dashed;
+}
+
+.sheet-chip-koma {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.sheet-chip-rejected {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.sheet-chip-overdue {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.sheet-row button.sheet-cancel {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 4px;
+  color: var(--red);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sheet-row button.sheet-cancel.danger {
+  padding: 0 10px;
+  background: var(--red);
+  color: #fff;
+}
+
+.sheet-limit {
+  margin-top: 12px;
+  color: var(--sub);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-note {
+  color: var(--sub);
+}
+
+.sheet-result {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.sheet-penalty {
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+/* 出した連絡・申請のカード。ふだん／内容を変える／取り消す の3つの形 */
+.sent-card {
+  margin-top: 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.sent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sent-head b,
+.sent-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.sent-line {
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.sent-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+button.sent-button {
+  min-height: 48px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1.5px solid var(--green);
+  background: var(--card);
+  color: var(--green);
+  font-size: 16px;
+}
+
+button.sent-button-red {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+button.sent-button-green-fill {
+  background: var(--green);
+  color: #fff;
+}
+
+button.sent-button-red-fill {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.sent-warn {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--red-faint);
+  font-size: 15px;
+}
+
+.sent-warn strong {
+  color: var(--red);
+}
+
+.sent-edit {
+  display: grid;
+  gap: 12px;
+}
+
+.sent-edit label {
+  display: grid;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.sent-edit .seg button {
+  min-height: 44px;
+}
+
+.sent-note {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.sent-edit .sent-buttons {
+  margin-top: 0;
+}

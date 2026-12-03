@@ -1,5 +1,6 @@
 export * from './admin-input.ts';
 export * from './attendance.ts';
+export * from './calendar.ts';
 export * from './csv.ts';
 export * from './date.ts';
 export * from './event.ts';

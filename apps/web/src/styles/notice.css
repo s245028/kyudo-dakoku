@@ -1,10 +1,10 @@
 /* 欠席・遅刻の連絡と、これからの練習日 */
 /* 欄全体を少し濃い地色にして、下の項目と分ける。画面の左右と上の余白いっぱいに広げる */
 .practice-days {
-  margin: -16px -16px 0;
+  margin-top: 12px;
   padding: 16px 16px 18px;
+  border-radius: 14px;
   background: var(--bg-section);
-  border-bottom: 1px solid var(--line);
 }
 
 .practice-days h3 {

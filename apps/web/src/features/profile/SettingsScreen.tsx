@@ -2,6 +2,8 @@ import {
   canAdminister,
   canManagePenalties,
   GRADE_LABELS,
+  WEEK_START_LABELS,
+  type WeekStart,
   PUNCH_LABELS,
   ROLE_LABELS,
   roleLabels,
@@ -9,8 +11,8 @@ import {
   toClockTime,
 } from '@kyudo/core';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { readWeekStart, saveWeekStart } from '../../lib/weekStart.ts';
 import type { Home, HomeData, HomeView } from '../../lib/home.ts';
-import { UpcomingDaysCard } from '../notice/UpcomingDaysCard.tsx';
 import { AdminLogin } from '../register/AdminLogin.tsx';
 import { TodayPunches } from '../scan/TodayPunches.tsx';
 import { KomaForm } from './KomaForm.tsx';
@@ -19,31 +21,41 @@ import { NotificationCard } from './NotificationCard.tsx';
 import { SignupSteps } from './SignupSteps.tsx';
 import { TransferCard } from './TransferCard.tsx';
 
-/** マイページの項目。押すと、その内容の画面を開く */
-export type ProfilePage = 'punches' | 'profile' | 'koma' | 'notification' | 'transfer';
+/** 設定の項目。押すと、その内容の画面を開く */
+export type ProfilePage = 'punches' | 'profile' | 'koma' | 'notification' | 'calendar' | 'transfer';
 
 const PAGE_LABELS: Record<ProfilePage, string> = {
   punches: '今日の入退室',
   profile: '登録情報',
   koma: '授業のコマ',
   notification: '通知',
+  calendar: 'カレンダーの週の始まり',
   transfer: '引き継ぎ番号',
 };
 
 /** 承認前は打刻できないので、入退室と通知は出さない */
-const UNAPPROVED_PAGES: ProfilePage[] = ['profile', 'koma', 'transfer'];
-const APPROVED_PAGES: ProfilePage[] = ['punches', 'profile', 'koma', 'notification', 'transfer'];
+const UNAPPROVED_PAGES: ProfilePage[] = ['profile', 'koma', 'calendar', 'transfer'];
+const APPROVED_PAGES: ProfilePage[] = [
+  'punches',
+  'profile',
+  'koma',
+  'notification',
+  'calendar',
+  'transfer',
+];
 
-type ProfileTabProps = {
+type SettingsScreenProps = {
   home: HomeData;
   view: HomeView;
   /** 最初に開いておく項目。登録した直後は、授業のコマ */
   initialPage: ProfilePage | null;
   onHome: (home: Home) => void;
+  /** 設定を閉じて、もとの画面に戻る */
+  onClose: () => void;
 };
 
-/** 自分の画面。欠席・遅刻の連絡と、自分の記録・設定の項目 */
-export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps) {
+/** 歯車から開く設定。自分の記録・登録情報・授業のコマ・通知・引き継ぎ番号 */
+export function SettingsScreen({ home, view, initialPage, onHome, onClose }: SettingsScreenProps) {
   const [page, setPage] = useState(initialPage);
   const top = useRef<HTMLDivElement>(null);
   const { member } = home;
@@ -53,6 +65,7 @@ export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps)
     top.current?.closest('main')?.scrollTo(0, 0);
   }, [page]);
 
+  const [weekStart, setWeekStart] = useState(readWeekStart);
   const lastPunch = view.todayPunches.at(-1);
   /** 項目を開かなくても分かるように、右に出す今の状態 */
   const summaries: Partial<Record<ProfilePage, string>> = {
@@ -60,23 +73,18 @@ export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps)
       ? `${PUNCH_LABELS[lastPunch.kind]} ${toClockTime(lastPunch.at)}`
       : '記録なし',
     koma: home.koma ? (home.settings.komaLocked ? '確定済み' : '保存済み') : '未入力',
+    calendar: weekStart === 'sunday' ? '日曜' : '月曜',
   };
   const signup = !member.approved && <SignupSteps komaSaved={home.koma !== null} />;
 
   if (!page) {
     return (
       <div ref={top}>
+        <button type="button" className="link-button back-button" onClick={onClose}>
+          ‹ 閉じる
+        </button>
+        <h2>設定</h2>
         {signup}
-        {member.approved && (
-          <UpcomingDaysCard
-            retired={view.retired}
-            noticeDays={view.noticeDays}
-            komaDays={view.komaDays}
-            joinDays={view.joinDays}
-            noticeLeadMinutes={home.settings.noticeLeadMinutes}
-            onChanged={onHome}
-          />
-        )}
         <ul className="list menu-list">
           {(member.approved ? APPROVED_PAGES : UNAPPROVED_PAGES).map((id) => (
             <li key={id}>
@@ -95,7 +103,7 @@ export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps)
   return (
     <div ref={top} className="profile-page">
       <button type="button" className="link-button back-button" onClick={() => setPage(null)}>
-        ‹ 自分に戻る
+        ‹ 設定に戻る
       </button>
       {page === 'punches' && <TodayPunches punches={view.todayPunches} />}
       {page === 'profile' && <Registration member={member} />}
@@ -106,8 +114,7 @@ export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps)
           <KomaForm saved={home.koma} locked={home.settings.komaLocked} onSaved={onHome} />
           <p className="hint">
             授業があるコマにチェックします。5コマがある日は後半、ない日は前半の集合です。
-            {member.approved &&
-              'その日だけの休講・補講は、「欠席・遅刻の連絡」の日から申請します。'}
+            {member.approved && 'その日だけの休講・補講は、「出欠」タブの日付から申請します。'}
           </p>
         </>
       )}
@@ -122,6 +129,28 @@ export function ProfileTab({ home, view, initialPage, onHome }: ProfileTabProps)
             canAdminister(member) || canManagePenalties(member) ? ICON_BADGE_NOTE : '',
           ].join('')}
         />
+      )}
+      {page === 'calendar' && (
+        <>
+          <h2>カレンダーの週の始まり</h2>
+          <div className="seg" role="group" aria-label="カレンダーの週の始まり">
+            {(Object.keys(WEEK_START_LABELS) as WeekStart[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={id === weekStart ? 'seg-current' : undefined}
+                aria-pressed={id === weekStart}
+                onClick={() => {
+                  setWeekStart(id);
+                  saveWeekStart(id);
+                }}
+              >
+                {WEEK_START_LABELS[id]}
+              </button>
+            ))}
+          </div>
+          <p className="hint">この端末のカレンダーの並びだけが変わります。</p>
+        </>
       )}
       {page === 'transfer' && <TransferCard />}
     </div>
