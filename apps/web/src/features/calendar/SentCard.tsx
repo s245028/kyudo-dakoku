@@ -54,67 +54,69 @@ function SentCard(props: SentCardProps) {
   return (
     <>
       <div className="sent-card">
-        {mode === 'view' && (
-          <>
-            <p className="sent-head">
-              <b>{props.title}</b>
-              <span
-                className={`sheet-chip sheet-chip-${props.state}${props.koma ? ' sheet-chip-koma' : ''}`}
-              >
-                {STATE_LABELS[props.state]}
-              </span>
-            </p>
-            {props.lines.map((line) => (
-              <p key={line} className="sent-line">
-                {line}
+        <div key={mode} className="fade-in">
+          {mode === 'view' && (
+            <>
+              <p className="sent-head">
+                <b>{props.title}</b>
+                <span
+                  className={`sheet-chip sheet-chip-${props.state}${props.koma ? ' sheet-chip-koma' : ''}`}
+                >
+                  {STATE_LABELS[props.state]}
+                </span>
               </p>
-            ))}
-            {(canChange || canCancel) && (
+              {props.lines.map((line) => (
+                <p key={line} className="sent-line">
+                  {line}
+                </p>
+              ))}
+              {(canChange || canCancel) && (
+                <div className="sent-buttons">
+                  {canChange && (
+                    <button
+                      type="button"
+                      className="sent-button sent-button-green"
+                      disabled={sending}
+                      onClick={() => setMode('edit')}
+                    >
+                      {props.rejected ? '出し直す' : '内容を変える'}
+                    </button>
+                  )}
+                  {canCancel && (
+                    <button
+                      type="button"
+                      className="sent-button sent-button-red"
+                      disabled={sending}
+                      onClick={() => setMode('cancel')}
+                    >
+                      取り消す
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {mode === 'edit' && props.renderEdit(view)}
+          {mode === 'cancel' && (
+            <>
+              <h3 className="sent-title">{props.cancelTitle}</h3>
+              <p className="sent-warn">{props.cancelBody}</p>
               <div className="sent-buttons">
-                {canChange && (
-                  <button
-                    type="button"
-                    className="sent-button sent-button-green"
-                    disabled={sending}
-                    onClick={() => setMode('edit')}
-                  >
-                    {props.rejected ? '出し直す' : '内容を変える'}
-                  </button>
-                )}
-                {canCancel && (
-                  <button
-                    type="button"
-                    className="sent-button sent-button-red"
-                    disabled={sending}
-                    onClick={() => setMode('cancel')}
-                  >
-                    取り消す
-                  </button>
-                )}
+                <button type="button" className="sent-button sent-button-green" onClick={view}>
+                  やめる
+                </button>
+                <button
+                  type="button"
+                  className="sent-button sent-button-red-fill"
+                  disabled={sending}
+                  onClick={() => void props.onCancel()}
+                >
+                  取り消す
+                </button>
               </div>
-            )}
-          </>
-        )}
-        {mode === 'edit' && props.renderEdit(view)}
-        {mode === 'cancel' && (
-          <>
-            <h3 className="sent-title">{props.cancelTitle}</h3>
-            <p className="sent-warn">{props.cancelBody}</p>
-            <div className="sent-buttons">
-              <button type="button" className="sent-button sent-button-green" onClick={view}>
-                やめる
-              </button>
-              <button
-                type="button"
-                className="sent-button sent-button-red-fill"
-                disabled={sending}
-                onClick={() => void props.onCancel()}
-              >
-                取り消す
-              </button>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
       {mode === 'view' && props.footer && <p className="sheet-limit">{props.footer}</p>}
     </>

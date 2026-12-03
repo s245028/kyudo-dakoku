@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 type HeaderProps = {
   title: string;
   subtitle: string;
@@ -23,7 +25,7 @@ export function Header({ title, subtitle, role, state, menu, settings }: HeaderP
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
-          {menu.waiting > 0 && <span className="header-badge">{menu.waiting}</span>}
+          {menu.waiting > 0 && <HeaderBadge count={menu.waiting} />}
         </button>
       )}
       <div className="app-heading">
@@ -51,5 +53,20 @@ export function Header({ title, subtitle, role, state, menu, settings }: HeaderP
         </button>
       )}
     </header>
+  );
+}
+
+/** 対応待ちの赤い数字。増えたときだけ、一度揺れる */
+function HeaderBadge({ count }: { count: number }) {
+  const [previous, setPrevious] = useState(count);
+  const [increases, setIncreases] = useState(0);
+  if (count !== previous) {
+    setPrevious(count);
+    if (count > previous) setIncreases(increases + 1);
+  }
+  return (
+    <span key={increases} className={increases > 0 ? 'header-badge shake' : 'header-badge'}>
+      {count}
+    </span>
   );
 }

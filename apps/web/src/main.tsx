@@ -2,14 +2,17 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App.tsx';
+import { installPressedMark } from './lib/pressedButton.ts';
 import { isConfigured } from './lib/supabase.ts';
 import './styles/base.css';
+import './styles/motion.css';
 import './styles/forms.css';
 import './styles/layout.css';
 import './styles/scan.css';
 import './styles/notice.css';
 import './styles/profile.css';
 import './styles/calendar.css';
+import './styles/overlay.css';
 import './styles/lineup.css';
 import './styles/register.css';
 import './styles/penalties.css';
@@ -21,6 +24,7 @@ import './styles/poster.css';
 
 // アプリ本体を端末に保存して、2回目から速く開く
 registerSW({ immediate: true });
+installPressedMark();
 
 const container = document.getElementById('root');
 if (!container) {

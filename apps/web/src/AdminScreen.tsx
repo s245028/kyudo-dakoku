@@ -111,15 +111,14 @@ export function AdminScreen({
           onRefresh();
         }}
       />
-      {navigation.menuOpen && (
-        <OfficerMenu
-          sections={OFFICER_SECTIONS}
-          current={view === 'officer' ? navigation.section : null}
-          counts={sectionCounts(counts)}
-          onSelect={openSection}
-          onClose={() => navigation.setMenuOpen(false)}
-        />
-      )}
+      <OfficerMenu
+        open={navigation.menuOpen}
+        sections={OFFICER_SECTIONS}
+        current={view === 'officer' ? navigation.section : null}
+        counts={sectionCounts(counts)}
+        onSelect={openSection}
+        onClose={() => navigation.setMenuOpen(false)}
+      />
     </>
   );
 }

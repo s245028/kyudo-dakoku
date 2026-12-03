@@ -228,3 +228,10 @@
   color: var(--sub);
   font-size: 13px;
 }
+
+/* 消化したやることに付く、跳ねるチェック */
+.task-check {
+  color: var(--green);
+  font-size: 18px;
+  font-weight: 800;
+}

@@ -1,0 +1,386 @@
+/*
+ * アプリ全体の動き。長さと動き方はここの変数から使う。
+ * 「視差効果を減らす」がオンの人には、移動・拡大・揺れ・跳ねを止めて、色と透明度の変化だけにする
+ */
+:root {
+  --motion-fast: 0.15s;
+  --motion-base: 0.2s;
+  --motion-slow: 0.25s;
+  --motion-sheet: 0.28s;
+  --motion-reward: 0.6s;
+  --motion-flash: 0.9s;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --press-scale: 0.97;
+  --shift-small: 24px;
+  --shift-large: 100%;
+}
+
+/* ---- 押したとき ---- */
+button {
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
+}
+
+button:active:not(:disabled),
+.cal-cell:active {
+  transform: scale(var(--press-scale));
+}
+
+/* ---- フェード・スライド・拡大 ---- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shift-small));
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--shift-small) * -1));
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes jump {
+  0% {
+    transform: scale(0.6);
+  }
+
+  60% {
+    transform: scale(1.18);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes flash {
+  from {
+    background-color: var(--gold-strong);
+  }
+}
+
+.fade-in {
+  animation: fade-in var(--motion-base) var(--ease-out);
+}
+
+.slide-in-right {
+  animation: slide-in-right var(--motion-slow) var(--ease-out);
+}
+
+.slide-in-left {
+  animation: slide-in-left var(--motion-slow) var(--ease-out);
+}
+
+.pop-in {
+  animation: pop-in var(--motion-slow) var(--ease-out);
+}
+
+.jump {
+  animation: jump var(--motion-slow) var(--ease-out);
+}
+
+.shake {
+  animation: shake var(--motion-slow) ease-in-out;
+}
+
+.flash {
+  animation: flash var(--motion-flash) var(--ease-out);
+}
+
+/* エラーの表示が出たとき、一度だけ揺れる */
+.form-error:not(:empty) {
+  animation: shake var(--motion-slow) ease-in-out;
+}
+
+/* 承認の状態が変わったとき、札や帯の色がすっと変わる */
+.notice-state,
+.sheet-chip,
+.cal-band,
+.join-chip,
+.task-check {
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
+}
+
+/* 設定の画面：上の緑のバーも覆って、右から入って、右へ抜ける */
+.slide-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  transform: translateX(var(--shift-large));
+  transition: transform var(--motion-sheet) var(--ease-sheet);
+}
+
+.slide-screen.is-open {
+  transform: translateX(0);
+}
+
+.slide-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.slide-bar h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+button.slide-back {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px 0 4px;
+  background: transparent;
+  color: #fff;
+  font-size: 17px;
+}
+
+.slide-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px);
+}
+
+.slide-inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
+/* ---- 高さの伸び縮み（iPhone の Safari でも動く方法） ---- */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-slow) var(--ease-out),
+    opacity var(--motion-slow) var(--ease-out);
+}
+
+.collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---- 読み込み中の仮の形 ---- */
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.skeleton-item {
+  display: block;
+  height: 14px;
+  border-radius: var(--radius-small);
+  background: var(--bg-section);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-item:nth-child(3n + 2) {
+  width: 78%;
+}
+
+.skeleton-item:nth-child(3n) {
+  width: 56%;
+}
+
+.skeleton-rows .skeleton-item {
+  height: 44px;
+  width: 100%;
+  border-radius: var(--radius);
+}
+
+.skeleton-blocks .skeleton-item {
+  height: 96px;
+  width: 100%;
+  border-radius: 14px;
+}
+
+/* ---- 送信中のボタンのくるくる ---- */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+body[data-sending] button[data-pressed]:disabled::after {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-left: 8px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.15em;
+  animation: spin 0.8s linear infinite;
+  content: '';
+}
+
+/* ---- 描く・伸びる ---- */
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes grow-right {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.draw {
+  animation: draw var(--motion-reward) var(--ease-out);
+}
+
+.grow-up {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: grow-up var(--motion-reward) var(--ease-out);
+}
+
+.grow-right {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: grow-right var(--motion-reward) var(--ease-out);
+}
+
+/* 罰を全部終えたときの、大きなチェック */
+.done-check {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+  pointer-events: none;
+  animation: fade-in var(--motion-base) var(--ease-out);
+}
+
+.done-check svg {
+  width: 120px;
+  height: 120px;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.done-check path {
+  stroke-dasharray: 1;
+  animation: draw var(--motion-reward) var(--ease-out) forwards;
+}
+
+/* ---- 視差効果を減らす ---- */
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  .cal-cell:active {
+    transform: none;
+  }
+
+  .slide-in-right,
+  .slide-in-left,
+  .pop-in {
+    animation-name: fade-in;
+  }
+
+  .jump,
+  .shake,
+  .form-error:not(:empty),
+  .draw,
+  .grow-up,
+  .grow-right,
+  .done-check path,
+  .skeleton-item {
+    animation: none;
+  }
+
+  .collapse {
+    transition: opacity var(--motion-base) linear;
+  }
+
+  .slide-screen {
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--motion-base) linear;
+  }
+
+  .slide-screen.is-open {
+    opacity: 1;
+  }
+
+  .done-check path {
+    stroke-dasharray: none;
+  }
+
+  body[data-sending] button[data-pressed]:disabled::after {
+    animation: none;
+  }
+}

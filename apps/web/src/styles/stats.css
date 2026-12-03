@@ -264,6 +264,12 @@
   text-align: left;
 }
 
+/* 開いていない行は、場所を取らない */
+.rank-table .rank-detail td:empty {
+  padding: 0;
+  border: 0;
+}
+
 .penalty-details {
   font-size: 13px;
 }

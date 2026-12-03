@@ -8,6 +8,7 @@ import { MemberTable } from './MemberTable.tsx';
 import { PenaltySummary } from './PenaltySummary.tsx';
 import { PenaltyTrend } from './PenaltyTrend.tsx';
 import { ReasonTable } from './ReasonTable.tsx';
+import { Skeleton } from '../../../components/Skeleton.tsx';
 
 const VIEWS = { trend: '推移', reason: '理由', member: '部員別' };
 
@@ -52,7 +53,7 @@ export function PenaltyStatsView({
       <p className="form-error" role="alert">
         {error}
       </p>
-      {!stats && !error && <p className="empty">読み込み中…</p>}
+      {!stats && !error && <Skeleton shape="blocks" />}
       {data && stats && (
         <>
           <PenaltySummary

@@ -15,6 +15,7 @@ import { dateWithWeekday, shortDate } from '../../lib/format.ts';
 import { APPROVAL_LABELS } from '../../lib/noticeLabels.ts';
 import type { StoredException } from '../../lib/queries.ts';
 import type { RunAction } from '../../lib/useAction.ts';
+import { Collapse } from '../../components/Collapse.tsx';
 
 /** 承認の対象でない連絡の説明 */
 function untargetedLabel(notice: StoredException): string {
@@ -109,7 +110,7 @@ export function NoticeRow({ notice, rules, name, sending, run, readOnly }: Notic
           />
         </div>
       )}
-      {rejecting && (
+      <Collapse open={rejecting}>
         <form className="form notice-form" onSubmit={(event) => void reject(event)}>
           <label>
             却下の理由（任意。本人に表示します）
@@ -122,7 +123,7 @@ export function NoticeRow({ notice, rules, name, sending, run, readOnly }: Notic
             やめる
           </button>
         </form>
-      )}
+      </Collapse>
     </li>
   );
 }

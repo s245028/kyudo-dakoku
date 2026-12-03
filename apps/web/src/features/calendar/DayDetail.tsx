@@ -26,6 +26,7 @@ const KINDS = Object.keys(NOTICE_KIND_LABELS) as NoticeKind[];
 const planText = (plan: PlanTime) => `${PART_LABELS[plan.part]} ${plan.deadline}`;
 
 type DayDetailProps = {
+  open: boolean;
   day: CalendarDay;
   approved: boolean;
   notice: NoticeDay | undefined;
@@ -39,7 +40,8 @@ type DayDetailProps = {
 
 /** 日付を押したときのシート。これからの日は連絡・申請、終わった日は結果と罰 */
 export function DayDetail(props: DayDetailProps) {
-  const { day, approved, notice, koma, join, attendance, penalties, onChanged, onClose } = props;
+  const { open, day, approved, notice, koma, join, attendance, penalties, onChanged, onClose } =
+    props;
   const action = useAction();
   const run: RunAction = (name, params) =>
     action.run<{ home: Home }>(name, params, ({ home }) => onChanged(home));
@@ -57,7 +59,7 @@ export function DayDetail(props: DayDetailProps) {
     ) : undefined;
 
   return (
-    <DaySheet title={dateWithWeekday(day.date)} subtitle={subtitle} onClose={onClose}>
+    <DaySheet open={open} title={dateWithWeekday(day.date)} subtitle={subtitle} onClose={onClose}>
       {day.tap === 'edit' && (
         <EditBody
           date={day.date}

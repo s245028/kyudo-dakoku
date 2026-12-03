@@ -1,5 +1,6 @@
 import { GRADE_LABELS, matchesMember, type Grade } from '@kyudo/core';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Collapse } from './Collapse.tsx';
 
 export type PickerMember = { id: string; name: string; grade: Grade; studentNo?: string };
 
@@ -79,7 +80,7 @@ export function MemberPicker({
         />
       </label>
       <input type="hidden" name="memberId" value={chosen?.id ?? ''} />
-      {open && (
+      <Collapse open={open}>
         <ul className="member-options" aria-label="部員の候補">
           {matches.length === 0 && <li className="empty">当てはまる部員はいません</li>}
           {matches.map((member) => (
@@ -99,7 +100,7 @@ export function MemberPicker({
             </li>
           ))}
         </ul>
-      )}
+      </Collapse>
     </div>
   );
 }

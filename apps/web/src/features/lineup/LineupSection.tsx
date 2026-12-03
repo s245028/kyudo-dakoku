@@ -14,6 +14,7 @@ import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { LineupEditor } from './LineupEditor.tsx';
 import { ParticipantSummary } from './ParticipantSummary.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 const SATURDAY = 6;
 
@@ -51,7 +52,7 @@ export function LineupSection() {
         {error}
       </p>
       <h3>{data ? dateWithWeekday(data.date) : '今日'}の参加者</h3>
-      {!data && !error && <p className="empty">読み込み中…</p>}
+      {!data && !error && <Skeleton shape="blocks" />}
       {data && parts.length === 0 && <p className="empty">今日は練習日ではありません</p>}
       {parts.length > 1 && (
         <div className="part-menu">

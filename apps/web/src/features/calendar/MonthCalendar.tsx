@@ -37,10 +37,13 @@ function classOf(day: CalendarDay): string {
 export function MonthCalendar({
   days,
   weekStart,
+  popDate,
   onSelect,
 }: {
   days: CalendarDay[];
   weekStart: WeekStart;
+  /** 帯をふわっと出す日 */
+  popDate: string | null;
   onSelect: (date: string) => void;
 }) {
   const first = days[0];
@@ -76,7 +79,7 @@ export function MonthCalendar({
               {day.bands.map((band) => (
                 <span
                   key={band.kind}
-                  className={`cal-band cal-band-${band.kind} cal-state-${band.state}`}
+                  className={`cal-band cal-band-${band.kind} cal-state-${band.state}${day.date === popDate ? ' pop-in' : ''}`}
                 >
                   {band.label}
                 </span>

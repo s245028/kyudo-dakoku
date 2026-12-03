@@ -6,8 +6,9 @@ import {
   type Month,
 } from '@kyudo/core';
 import { useCallback, useState } from 'react';
+import { MOTION_MS } from '../../lib/motion.ts';
 import { loadFirstRecordDate, loadMonthRecords } from '../../lib/calendarQueries.ts';
-import { readWeekStart } from '../../lib/weekStart.ts';
+import { useWeekStart } from '../../lib/weekStart.ts';
 import type { Home, HomeData, HomeView } from '../../lib/home.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { UpcomingDaysCard } from '../notice/UpcomingDaysCard.tsx';
@@ -15,6 +16,7 @@ import { SignupSteps } from '../profile/SignupSteps.tsx';
 import { CalendarLegend } from './CalendarLegend.tsx';
 import { DayDetail } from './DayDetail.tsx';
 import { MonthCalendar } from './MonthCalendar.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 type Mode = 'calendar' | 'list';
 const MODE_LABELS: Record<Mode, string> = { calendar: 'カレンダー', list: '一覧' };
@@ -31,9 +33,13 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   const { today } = view;
   const [mode, setMode] = useState<Mode>('calendar');
   const [month, setMonth] = useState<Month>(monthOf(today));
-  const [selected, setSelected] = useState<string | null>(null);
-  // 設定で切り替えると、このタブを開き直したときに読み直す
-  const [weekStart] = useState(readWeekStart);
+  /** 開いている日付のシート。閉じる動きの間も、中身を残す。`id` は開くたびに増やして、入力を初期化する */
+  const [sheet, setSheet] = useState<{ date: string; id: number; open: boolean } | null>(null);
+  /** 月や表示を切り替えるとき、新しい中身が入ってくる向き */
+  const [slide, setSlide] = useState<'right' | 'left' | null>(null);
+  /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
+  const [popDate, setPopDate] = useState<string | null>(null);
+  const weekStart = useWeekStart();
 
   const first = useRemote(useCallback(() => loadFirstRecordDate(member.id), [member.id]));
   const records = useRemote(
@@ -60,11 +66,25 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
         month,
       )
     : [];
-  const day = days.find((candidate) => candidate.date === selected);
+  const day = days.find((candidate) => candidate.date === sheet?.date);
+  const slideClass = slide ? `slide-in-${slide}` : undefined;
 
   function changed(next: Home) {
     onHome(next);
     void records.reload();
+    setPopDate(sheet?.date ?? null);
+    setTimeout(() => setPopDate(null), MOTION_MS.reward);
+  }
+
+  function moveMonth(delta: number) {
+    setSlide(delta > 0 ? 'right' : 'left');
+    setMonth(addMonths(month, delta));
+  }
+
+  function switchMode(next: Mode) {
+    if (next === mode) return;
+    setSlide(next === 'list' ? 'right' : 'left');
+    setMode(next);
   }
 
   return (
@@ -77,30 +97,32 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
             type="button"
             className={id === mode ? 'seg-current' : undefined}
             aria-pressed={id === mode}
-            onClick={() => setMode(id)}
+            onClick={() => switchMode(id)}
           >
             {MODE_LABELS[id]}
           </button>
         ))}
       </div>
       {mode === 'list' && member.approved && (
-        <UpcomingDaysCard
-          retired={view.retired}
-          noticeDays={view.noticeDays}
-          komaDays={view.komaDays}
-          joinDays={view.joinDays}
-          noticeLeadMinutes={home.settings.noticeLeadMinutes}
-          onChanged={onHome}
-        />
+        <div key="list" className={slideClass}>
+          <UpcomingDaysCard
+            retired={view.retired}
+            noticeDays={view.noticeDays}
+            komaDays={view.komaDays}
+            joinDays={view.joinDays}
+            noticeLeadMinutes={home.settings.noticeLeadMinutes}
+            onChanged={onHome}
+          />
+        </div>
       )}
       {mode === 'calendar' && (
-        <>
+        <div key="calendar" className={slideClass}>
           <div className="cal-nav">
             <button
               type="button"
               aria-label="前の月"
               disabled={month <= bounds.first}
-              onClick={() => setMonth(addMonths(month, -1))}
+              onClick={() => moveMonth(-1)}
             >
               ‹
             </button>
@@ -111,7 +133,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
               type="button"
               aria-label="次の月"
               disabled={month >= bounds.last}
-              onClick={() => setMonth(addMonths(month, 1))}
+              onClick={() => moveMonth(1)}
             >
               ›
             </button>
@@ -120,16 +142,26 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
             {records.error}
           </p>
           {loaded ? (
-            <MonthCalendar days={days} weekStart={weekStart} onSelect={setSelected} />
+            <div key={month} className={slideClass}>
+              <MonthCalendar
+                days={days}
+                weekStart={weekStart}
+                popDate={popDate}
+                onSelect={(date) =>
+                  setSheet((previous) => ({ date, id: (previous?.id ?? 0) + 1, open: true }))
+                }
+              />
+            </div>
           ) : (
-            !records.error && <p className="empty">読み込み中…</p>
+            !records.error && <Skeleton shape="blocks" count={3} />
           )}
           <CalendarLegend />
-        </>
+        </div>
       )}
-      {mode === 'calendar' && day?.tap && loaded && (
+      {mode === 'calendar' && sheet && day?.tap && loaded && (
         <DayDetail
-          key={day.date}
+          key={sheet.id}
+          open={sheet.open}
           day={day}
           approved={member.approved}
           notice={view.noticeDays.find((candidate) => candidate.date === day.date)}
@@ -138,7 +170,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
           attendance={loaded.attendance.find((entry) => entry.date === day.date)}
           penalties={loaded.penalties.filter((entry) => entry.date === day.date)}
           onChanged={changed}
-          onClose={() => setSelected(null)}
+          onClose={() => setSheet((previous) => previous && { ...previous, open: false })}
         />
       )}
     </>

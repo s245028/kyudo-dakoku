@@ -4,6 +4,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { GenerationChangeForm } from './GenerationChangeForm.tsx';
 import { GradePromotionCard } from './GradePromotionCard.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 const loadYearly = async () => {
   const [members, lastFiscalYear] = await Promise.all([loadRoster(), loadLastPromotionYear()]);
@@ -24,7 +25,7 @@ export function YearlySection({ today, onHome }: { today: string; onHome: (home:
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
-      {!data && !error && <p className="empty">読み込み中…</p>}
+      {!data && !error && <Skeleton />}
       {data && (
         <>
           <h3>代替わり（引退・役職の交代）</h3>

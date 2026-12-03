@@ -16,6 +16,9 @@ import { useRemote } from '../../../lib/useRemote.ts';
 import { TimeSeriesChart } from '../../stats/charts/TimeSeriesChart.tsx';
 import { PeriodPicker, type PeriodChoice } from '../../stats/PeriodPicker.tsx';
 import { FilterSelect } from '../HitSelect.tsx';
+import { CountUp } from '../../../components/CountUp.tsx';
+import { RateCount } from '../../../components/RateCount.tsx';
+import { Skeleton } from '../../../components/Skeleton.tsx';
 
 function Charts({
   memberId,
@@ -35,7 +38,7 @@ function Charts({
     if (changes > 0) void reload();
   }, [changes, reload]);
 
-  if (!data) return <p className={error ? 'form-error' : 'empty'}>{error || '読み込み中…'}</p>;
+  if (!data) return error ? <p className="form-error">{error}</p> : <Skeleton shape="blocks" />;
 
   const { unit, points } = hitSeries(data, period, filter);
   const total = totalOf(data, filter);
@@ -46,9 +49,11 @@ function Charts({
     <>
       <p className="hit-total">
         <span>
-          {total.shots}射 {total.hits}中
+          <CountUp value={total.shots} />射 <CountUp value={total.hits} />中
         </span>
-        <strong>{formatHitRate(total)}</strong>
+        <strong>
+          <RateCount tally={total} />
+        </strong>
       </p>
       {points.length === 0 ? (
         <p className="empty">この期間の記録はありません</p>

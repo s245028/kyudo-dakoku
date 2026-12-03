@@ -274,69 +274,7 @@ button.cal-cell:not(.cal-tappable) {
   color: var(--ink);
 }
 
-/* 日付を押したときに下から出るシート */
-/* 出るときも閉じるときも、シートの動きと背景の暗さを同じ長さ・同じ動きにそろえる */
-.sheet-backdrop {
-  --sheet-duration: 280ms;
-  --sheet-easing: cubic-bezier(0.32, 0.72, 0, 1);
-
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: flex-end;
-  background: rgb(20 28 24 / 0%);
-  transition: background-color var(--sheet-duration) var(--sheet-easing);
-}
-
-.sheet-backdrop.is-open {
-  background: rgb(20 28 24 / 55%);
-}
-
-.sheet {
-  width: 100%;
-  max-width: calc(var(--content-width) + 32px);
-  max-height: 85dvh;
-  margin: 0 auto;
-  padding: 6px 18px calc(env(safe-area-inset-bottom) + 20px);
-  overflow-y: auto;
-  border-radius: 22px 22px 0 0;
-  background: var(--card);
-  transform: translateY(100%);
-  transition: transform var(--sheet-duration) var(--sheet-easing);
-}
-
-.sheet-backdrop.is-open .sheet {
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sheet-backdrop,
-  .sheet {
-    transition: none;
-  }
-}
-
-button.sheet-handle {
-  display: block;
-  width: 56px;
-  min-height: 28px;
-  margin: 0 auto;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-button.sheet-handle::before {
-  display: block;
-  width: 44px;
-  height: 5px;
-  margin: 11px auto;
-  border-radius: 3px;
-  background: var(--line);
-  content: '';
-}
-
+/* 日付を押したときのシートの中身（外枠は overlay.css） */
 .sheet-title {
   display: flex;
   flex-wrap: wrap;

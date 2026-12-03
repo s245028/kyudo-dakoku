@@ -16,7 +16,7 @@ type ResultCardProps = {
 
 export function ResultCard({ outcome, memberName, onUndone }: ResultCardProps) {
   return (
-    <div className={`result result-${toneOf(outcome)}`} role="status">
+    <div className={`result result-${toneOf(outcome)} pop-in`} role="status">
       {outcome.type === 'recorded' && (
         <Recorded scan={outcome.scan} memberName={memberName} onUndone={onUndone} />
       )}

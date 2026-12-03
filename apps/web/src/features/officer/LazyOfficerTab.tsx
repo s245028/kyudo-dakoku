@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { OfficerTabProps } from './OfficerTab.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 // 役職の画面は、開いたときにだけ読み込む
 const OfficerTab = lazy(async () => {
@@ -9,7 +10,7 @@ const OfficerTab = lazy(async () => {
 
 export function LazyOfficerTab(props: OfficerTabProps) {
   return (
-    <Suspense fallback={<p className="empty">読み込み中…</p>}>
+    <Suspense fallback={<Skeleton />}>
       <OfficerTab {...props} />
     </Suspense>
   );

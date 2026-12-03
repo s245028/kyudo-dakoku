@@ -9,6 +9,7 @@ import { isAdminHome, type Home } from './lib/home.ts';
 import { useHome } from './lib/useHome.ts';
 import { useNow } from './lib/useNow.ts';
 import { MainScreen } from './MainScreen.tsx';
+import { Skeleton } from './components/Skeleton.tsx';
 
 export function App() {
   const { home, error, apply, refresh } = useHome();
@@ -26,7 +27,7 @@ export function App() {
   if (!home) {
     return (
       <Blocker subtitle="">
-        <p>{error ?? '読み込み中…'}</p>
+        {error ? <p>{error}</p> : <Skeleton shape="blocks" count={1} />}
         {error && (
           <button type="button" onClick={() => void refresh()}>
             もう一度読み込む

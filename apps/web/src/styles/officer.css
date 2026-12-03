@@ -96,25 +96,6 @@ button.pending-item {
   content: '›';
 }
 
-.drawer-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-}
-
-button.drawer-shade {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  margin: 0;
-  border-radius: 0;
-  background: rgb(0 0 0 / 40%);
-}
-
-button.drawer-shade:active:not(:disabled) {
-  transform: none;
-}
-
 .drawer {
   position: absolute;
   top: 0;
@@ -125,18 +106,23 @@ button.drawer-shade:active:not(:disabled) {
   overscroll-behavior: contain;
   padding: calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 24px);
   background: var(--bg);
-  animation: drawer-in 0.2s ease-out;
+  transform: translateX(-100%);
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
-@keyframes drawer-in {
-  from {
-    transform: translateX(-100%);
-  }
+.drawer-layer.is-open .drawer {
+  transform: translateX(0);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .drawer {
-    animation: none;
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--motion-base) linear;
+  }
+
+  .drawer-layer.is-open .drawer {
+    opacity: 1;
   }
 }
 

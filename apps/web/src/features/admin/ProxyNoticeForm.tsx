@@ -37,7 +37,7 @@ export function ProxyNoticeForm({
   return (
     <details className="disclosure">
       <summary>代わりに入力（電話や LINE で受けた分）</summary>
-      <form className="form" onSubmit={(event) => void submit(event)}>
+      <form className="form fade-in" onSubmit={(event) => void submit(event)}>
         <MemberPicker members={members} />
         <label>
           日付

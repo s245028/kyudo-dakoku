@@ -56,7 +56,7 @@ export function MemberBars({
             return (
               <g key={bar.id} className="tone-1">
                 <rect
-                  className="chart-bar"
+                  className="chart-bar grow-up"
                   x={center - BAR / 2}
                   y={y(bar.value)}
                   width={BAR}

@@ -1,5 +1,7 @@
-import { formatHitRate, type MemberHits } from '@kyudo/core';
+import type { MemberHits } from '@kyudo/core';
 import type { Ref } from 'react';
+import { CountUp } from '../../../components/CountUp.tsx';
+import { RateCount } from '../../../components/RateCount.tsx';
 
 type Row = MemberHits & { rank?: number };
 
@@ -46,9 +48,15 @@ export function RankingTable({
                   {nameOf(row.memberId)}
                 </button>
               </th>
-              <td>{row.shots}</td>
-              <td>{row.hits}</td>
-              <td>{formatHitRate(row)}</td>
+              <td>
+                <CountUp value={row.shots} />
+              </td>
+              <td>
+                <CountUp value={row.hits} />
+              </td>
+              <td>
+                <RateCount tally={row} />
+              </td>
             </tr>
           );
         })}
