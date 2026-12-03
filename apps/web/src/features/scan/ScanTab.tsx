@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callAction, messageOf } from '../../lib/api.ts';
 import type { Home, HomeData, HomeView } from '../../lib/home.ts';
+import { ClubPenaltyStatus } from './ClubPenaltyStatus.tsx';
 import { failureFeedback, successFeedback } from './feedback.ts';
 import { PublishedLineups } from '../lineup/PublishedLineups.tsx';
 import { currentPosition, type ScanPosition } from './position.ts';
@@ -98,6 +99,14 @@ export function ScanTab(props: ScanTabProps) {
         noticeLeadMinutes={home.settings.noticeLeadMinutes}
         onShowNotices={approved ? onShowNotices : undefined}
       />
+      {approved && (
+        <ClubPenaltyStatus
+          viewerId={home.member.id}
+          today={view.today}
+          doublingDays={home.settings.penaltyDoublingDays}
+          onShowPenalties={onShowPenalties}
+        />
+      )}
       {showCamera && <p className="scanner-heading">{next}の読み取り</p>}
       <div className="scanner" hidden={!showCamera}>
         <video ref={videoRef} playsInline muted />

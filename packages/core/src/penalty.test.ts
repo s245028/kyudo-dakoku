@@ -111,7 +111,7 @@ describe('やること', () => {
 
 describe('罰をつけるときの入力', () => {
   const input = {
-    reason: '私物の出しっぱなし',
+    reason: '出しっぱなし',
     date: GIVEN,
     memo: '',
     contents: ['道場の掃除'],
@@ -144,7 +144,7 @@ describe('上4役の罰', () => {
 
   it('副務がつけるときも、倍の数の「やること」が必要', () => {
     const input = {
-      reason: '私物の出しっぱなし',
+      reason: '出しっぱなし',
       date: '2026-11-30',
       memo: '',
       types: DEFAULT_PENALTY_TYPES,

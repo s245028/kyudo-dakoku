@@ -1,6 +1,7 @@
 import {
   hasDoubledToday,
   isNightlyDue,
+  isPenaltyFree,
   planAutoCheckout,
   toPracticeDate,
   type OpenPenalty,
@@ -20,6 +21,7 @@ const SKIPPED: NightlyWork = { result: { ran: false }, penaltyWaiting: false };
 /**
  * 夜の処理：在室中の人を自動退室にして、今日の出欠を判定する。1日に1回だけ動く。
  * 罰がついたか、今日倍になった罰があれば、副務に知らせる。
+ * 部全体で罰ゼロの日数のために、残りのある罰がなかったかも記録する。
  */
 export async function runNightly(
   sql: Sql,
@@ -62,8 +64,9 @@ export async function runNightly(
     const doubled = hasDoubledToday(open!.penalties, date, settings.penaltyDoublingDays);
     // 立ち順は当日分だけを残す
     await tx`delete from public.lineups where practice_date < ${date}`;
+    const penaltyFree = isPenaltyFree(open!.penalties, date, settings.penaltyDoublingDays);
     await tx`update public.nightly_runs
-      set checked_out = ${checkouts.length}, judged = ${judged}
+      set checked_out = ${checkouts.length}, judged = ${judged}, penalty_free = ${penaltyFree}
       where practice_date = ${date}`;
     return {
       result: { ran: true, date, checkedOut: checkouts.length, judged },

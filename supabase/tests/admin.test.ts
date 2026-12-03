@@ -70,7 +70,7 @@ const member = async (id: string) => {
 
 const newPenalty = () => ({
   memberId: ids.member,
-  reason: '私物の出しっぱなし',
+  reason: '出しっぱなし',
   date: DATE,
   memo: '弓具ケース',
   contents: ['道場の掃除'],
@@ -164,13 +164,13 @@ describe('罰の操作', () => {
   it('副務が罰をつけると、やることも登録される', async () => {
     await must('vice', 'add-penalty', newPenalty());
 
-    expect(await penalties()).toMatchObject([{ reason: '私物の出しっぱなし' }]);
+    expect(await penalties()).toMatchObject([{ reason: '出しっぱなし' }]);
     expect(await tasks()).toMatchObject([{ content: '道場の掃除', done: false }]);
   });
 
   it('やることの数が基本の数と違えば拒否する', async () => {
     await must('captain', 'admin-save-penalty-type', {
-      type: { reason: '私物の出しっぱなし', baseCount: 2 },
+      type: { reason: '出しっぱなし', baseCount: 2 },
     });
 
     expect(await run('vice', 'add-penalty', newPenalty())).toMatchObject({
@@ -326,7 +326,7 @@ describe('名簿の操作', () => {
       expect(row?.['n']).toBe(0);
     }
     expect(
-      await sql`select created_by from public.penalties where reason = '私物の出しっぱなし'`,
+      await sql`select created_by from public.penalties where reason = '出しっぱなし'`,
     ).toEqual([{ created_by: null }]);
     expect(await tasks()).toMatchObject([{ content: '道場の掃除' }]);
   });

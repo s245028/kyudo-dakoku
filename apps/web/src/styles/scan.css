@@ -218,3 +218,88 @@ button.today-notice {
   font-size: 14px;
   line-height: 1.7;
 }
+
+.club-penalty-free {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.club-penalty-free small {
+  display: block;
+  font-size: 12px;
+}
+
+.club-penalty-free strong {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.club-penalty-best {
+  color: var(--sub);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.club-penalty-holders {
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+button.club-penalty-link {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.club-penalty-holders ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.club-penalty-holders li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border: 1.5px solid var(--red);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.club-penalty-holders li.club-penalty-mine {
+  background: var(--red-soft);
+}
+
+.club-penalty-holders li strong {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--card);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

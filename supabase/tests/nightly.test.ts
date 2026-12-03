@@ -60,6 +60,26 @@ describe('夜の処理', () => {
     ]);
   });
 
+  it('罰が残っていなければ、その日を罰ゼロとして記録する', async () => {
+    await memberInRoom();
+
+    await runNightly(sql, at('22:15'));
+
+    expect(await sql`select penalty_free from public.nightly_runs`).toEqual([
+      { penalty_free: true },
+    ]);
+  });
+
+  it('罰が残っていれば、罰ゼロではないと記録する', async () => {
+    await insertMember(sql);
+
+    await runNightly(sql, at('22:15'));
+
+    expect(await sql`select penalty_free from public.nightly_runs`).toEqual([
+      { penalty_free: false },
+    ]);
+  });
+
   it('同じ日に2回呼んでも、同時に呼んでも、1回だけ動く', async () => {
     await memberInRoom();
 

@@ -24,22 +24,36 @@
   line-height: 1.6;
 }
 
-.my-penalties ul {
+.my-penalties > ul {
   display: grid;
   gap: 6px;
   margin-top: 8px;
 }
 
-.my-penalties li {
+.my-penalties > ul > li {
   padding: 8px 12px;
   border-radius: 10px;
   background: rgb(255 255 255 / 70%);
   color: var(--ink);
+}
+
+.my-penalty-reason {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.my-penalty-date {
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-penalty-tasks li {
+  margin-top: 2px;
   font-size: 15px;
   font-weight: 600;
 }
 
-.my-penalties li::before,
+.my-penalty-tasks li::before,
 .task-content::before {
   margin-right: 4px;
   color: var(--red);
@@ -47,9 +61,64 @@
   content: '・';
 }
 
-.my-penalties li.unassigned {
+.my-penalty-tasks li.unassigned {
   color: var(--sub);
   font-weight: 400;
+}
+
+.penalty-dates {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.penalty-dates li {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--red);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.penalty-date {
+  color: var(--sub);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.penalty-date-name {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* 個数のすぐ左。長い理由は2行にする */
+.penalty-date-reason {
+  max-width: 7.5em;
+  margin-right: -4px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.penalty-dates li strong {
+  min-width: 1.8em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--card);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.penalty-dates li.penalty-date-mine {
+  background: var(--red-soft);
 }
 
 .penalty {

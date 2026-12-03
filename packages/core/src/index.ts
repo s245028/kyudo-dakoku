@@ -16,6 +16,7 @@ export * from './notice.ts';
 export * from './participants.ts';
 export * from './penalty.ts';
 export * from './penalty-stats.ts';
+export * from './penalty-streak.ts';
 export * from './penalty-sync.ts';
 export * from './practice.ts';
 export * from './punch.ts';

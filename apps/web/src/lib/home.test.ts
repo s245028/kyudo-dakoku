@@ -1,6 +1,13 @@
 import { toInstant } from '@kyudo/core';
 import { describe, expect, it } from 'vitest';
-import { describeHome, totalRemaining, type HomeData } from './home.ts';
+import {
+  describeHome,
+  oldestFirst,
+  penaltyHolders,
+  totalRemaining,
+  type CountedPenalty,
+  type HomeData,
+} from './home.ts';
 
 const MONDAY = '2026-11-30';
 
@@ -98,5 +105,42 @@ describe('describeHome', () => {
     expect(describeHome(retired, at(MONDAY, '12:00')).plan).toBeNull();
     expect(describeHome(joined, at(MONDAY, '12:00')).plan?.deadline).toBe('17:00');
     expect(describeHome(retired, at(MONDAY, '12:00')).joinDays.length).toBeGreaterThan(0);
+  });
+});
+
+describe('penaltyHolders', () => {
+  const penalty = (id: string, memberId: string, name: string, remaining: number) =>
+    ({ id, memberId, name, remaining }) as CountedPenalty;
+
+  it('人ごとに残りの数を足し、いちばん古い罰の順に並べる', () => {
+    expect(
+      penaltyHolders([
+        penalty('p1', 'm2', '江津 蓮', 2),
+        penalty('p2', 'm1', '島根 太郎', 1),
+        penalty('p3', 'm2', '江津 蓮', 1),
+      ]),
+    ).toEqual([
+      { memberId: 'm2', name: '江津 蓮', remaining: 3 },
+      { memberId: 'm1', name: '島根 太郎', remaining: 1 },
+    ]);
+  });
+
+  it('罰がなければ空', () => {
+    expect(penaltyHolders([])).toEqual([]);
+  });
+});
+
+describe('oldestFirst', () => {
+  const penalty = (id: string, date: string) => ({ id, date }) as CountedPenalty;
+
+  it('罰になった日の古い順に並べ、同じ日は渡された順を保つ', () => {
+    const sorted = oldestFirst([
+      penalty('p1', '2026-12-02'),
+      penalty('p2', '2026-11-30'),
+      penalty('p3', '2026-12-02'),
+      penalty('p4', '2026-11-29'),
+    ]);
+
+    expect(sorted.map((entry) => entry.id)).toEqual(['p4', 'p2', 'p1', 'p3']);
   });
 });

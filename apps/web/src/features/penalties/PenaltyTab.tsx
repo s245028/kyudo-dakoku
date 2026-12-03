@@ -1,8 +1,9 @@
 import { callFunction } from '../../lib/api.ts';
-import { countPenalties, type CountedPenalty, type Penalty } from '../../lib/home.ts';
+import { countPenalties, oldestFirst, type CountedPenalty, type Penalty } from '../../lib/home.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { MyPenalties } from './MyPenalties.tsx';
-import { PenaltyList, type PenaltyViewer } from './PenaltyList.tsx';
+import { PenaltyDateList } from './PenaltyDateList.tsx';
+import type { PenaltyViewer } from './PenaltyList.tsx';
 
 const loadBoard = () => callFunction<Penalty[]>('penalty_board');
 
@@ -16,10 +17,10 @@ type PenaltyTabProps = {
   onManage?: (() => void) | undefined;
 };
 
-/** 自分の罰と、全員の残っている罰を見る */
+/** 自分の罰の中身と、全員の残っている罰（日付・名前・理由・数だけ。古い順）を見る */
 export function PenaltyTab({ viewer, mine, today, doublingDays, onManage }: PenaltyTabProps) {
   const board = useRemote(loadBoard);
-  const everyone = board.data && countPenalties(board.data, today, doublingDays);
+  const penalties = board.data && oldestFirst(countPenalties(board.data, today, doublingDays));
 
   return (
     <>
@@ -32,13 +33,7 @@ export function PenaltyTab({ viewer, mine, today, doublingDays, onManage }: Pena
       <p className="form-error" role="alert">
         {board.error}
       </p>
-      <h3>罰がついている人（古い順）</h3>
-      <PenaltyList
-        penalties={everyone}
-        viewer={viewer}
-        operations={null}
-        empty="いま罰がついている人はいません"
-      />
+      <PenaltyDateList penalties={penalties} viewerId={viewer.memberId} />
     </>
   );
 }
