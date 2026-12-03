@@ -12,6 +12,8 @@ import { PenaltyManage } from '../penalties/PenaltyManage.tsx';
 import { ScheduleSection } from '../schedule/ScheduleSection.tsx';
 import { StatsSection } from '../stats/StatsSection.tsx';
 import { SECTION_LABELS } from './sections.ts';
+import { ClubTachiSection } from '../clubTachi/ClubTachiSection.tsx';
+import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
 
 export type OfficerTabProps = {
   today: string;
@@ -38,6 +40,10 @@ function SectionContent({ section, today, viewer, settings, onHome }: OfficerTab
       return <NoticeSection today={today} onHome={onHome} readOnly={!viewer.administers} />;
     case 'lineup':
       return <LineupSection />;
+    case 'clubTachi':
+      return <ClubTachiSection today={today} />;
+    case 'selections':
+      return <SelectionSection today={today} manageable />;
     case 'attendance':
       return <AttendanceSection today={today} />;
     case 'penalties':

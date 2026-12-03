@@ -4,7 +4,7 @@ import { ApiError, OFFLINE_MESSAGE } from './api.ts';
 import { readEveryRow } from './exportQueries.ts';
 import { ensureSession, supabase } from './supabase.ts';
 
-export type StoredHitRecord = HitRecord & { updatedAt: string };
+export type StoredHitRecord = HitRecord & { updatedAt: string; source: 'manual' | 'club' };
 
 export type HitHistoryEntry = {
   id: number;
@@ -55,7 +55,7 @@ export const loadHitRecords = (memberId: string, date: string) =>
   read<StoredHitRecord[]>(() =>
     supabase()
       .from('hit_records')
-      .select('category, mode, shots, hits, rows, revision, updatedAt:updated_at')
+      .select('category, mode, shots, hits, rows, revision, source, updatedAt:updated_at')
       .eq('member_id', memberId)
       .eq('practice_date', date),
   );

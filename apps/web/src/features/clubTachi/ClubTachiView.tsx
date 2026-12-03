@@ -1,0 +1,294 @@
+import {
+  addDays,
+  hitRate,
+  PART_LABELS,
+  PARTS,
+  rankDescending,
+  roundTally,
+  type ClubRound,
+  type Part,
+} from '@kyudo/core';
+import { useCallback, useEffect, useState } from 'react';
+import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { Collapse } from '../../components/Collapse.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
+import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
+import { dateWithWeekday } from '../../lib/format.ts';
+import { useChanges } from '../../lib/useChanges.ts';
+import { useRemote } from '../../lib/useRemote.ts';
+import { RoundTable } from './RoundTable.tsx';
+
+type Period = 'day' | 'selection' | 'month';
+type View = 'tachi' | 'member';
+const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
+const monthEnd = (date: string) => {
+  const [year, month] = date.split('-').map(Number);
+  return new Date(Date.UTC(year ?? 0, month ?? 0, 0)).toISOString().slice(0, 10);
+};
+
+function TachiGroup({
+  number,
+  part,
+  rounds,
+  selfId,
+  supplemental = false,
+}: {
+  number: number;
+  /** 区分を表示するときだけ渡す（前半・後半を両方記録した日） */
+  part?: Part;
+  rounds: ClubRound[];
+  selfId: string | null;
+  supplemental?: boolean;
+}) {
+  const mine =
+    selfId !== null &&
+    rounds.some((round) => round.archers.some((archer) => archer.memberId === selfId));
+  const [open, setOpen] = useState(mine);
+  const people = Math.max(0, ...rounds.map((round) => round.archers.length));
+  const kaichu = rounds
+    .flatMap((round) => round.archers)
+    .filter((archer) => archer.shots.every((shot) => shot === 1)).length;
+  return (
+    <section className="club-view-group">
+      <button
+        type="button"
+        className="club-view-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <strong>
+          {supplemental && '補充・'}
+          {part && `${PART_LABELS[part]} `}
+          {number}立ち目
+        </strong>
+        <span className="club-view-meta">
+          {people}人・{rounds.length}回{kaichu > 0 && `・皆中 ${kaichu}`}
+        </span>
+        <span className="club-view-arrow" aria-hidden="true">
+          {open ? '閉じる ▲' : '開く ▼'}
+        </span>
+      </button>
+      <Collapse open={open}>
+        <div className="club-view-rounds">
+          {rounds.map((round) => (
+            <div key={round.round} className="club-view-round">
+              <h3>
+                {round.round}回目 {round.supplemental && <small>補充</small>}
+              </h3>
+              <RoundTable record={round} selfId={selfId} />
+            </div>
+          ))}
+        </div>
+      </Collapse>
+    </section>
+  );
+}
+
+type Summary = {
+  id: string;
+  name: string;
+  rounds: number;
+  shots: number;
+  hits: number;
+  kaichu: number;
+};
+function summaries(rounds: readonly ClubRound[]): (Summary & { rank: number })[] {
+  const map = new Map<string, Summary>();
+  for (const round of rounds)
+    for (const archer of round.archers) {
+      // 部員を削除した人の欄は、合計に入れない
+      if (archer.memberId === null) continue;
+      const tally = roundTally({ ...round, archers: [archer] });
+      const previous = map.get(archer.memberId) ?? {
+        id: archer.memberId,
+        name: archer.name,
+        rounds: 0,
+        shots: 0,
+        hits: 0,
+        kaichu: 0,
+      };
+      previous.rounds += 1;
+      previous.shots += tally.shots;
+      previous.hits += tally.hits;
+      if (archer.shots.every((shot) => shot === 1)) previous.kaichu += 1;
+      map.set(archer.memberId, previous);
+    }
+  // 的中率の同率は同じ順位（1, 2, 2, 4）。同率の中は射数の多い順（的中タブの順位と同じ）
+  const byShots = [...map.values()].sort((a, b) => b.shots - a.shots);
+  return rankDescending(byShots, (row) => hitRate(row) ?? -1);
+}
+
+export function ClubTachiView({ today, selfId }: { today: string; selfId: string | null }) {
+  const [date, setDate] = useState(today);
+  const [view, setView] = useState<View>('tachi');
+  const [period, setPeriod] = useState<Period>('day');
+  const [selectionId, setSelectionId] = useState('');
+  const changes = useChanges('club-tachi');
+  const load = useCallback(async () => {
+    const selections = await loadSelections();
+    const selection =
+      selections.find((item) => item.id === selectionId) ??
+      selections.find((item) => item.from <= date && date <= item.to);
+    const from =
+      period === 'day' && view === 'member'
+        ? date
+        : period === 'month' && view === 'member'
+          ? monthStart(date)
+          : period === 'selection' && view === 'member' && selection
+            ? selection.from
+            : date;
+    const to =
+      period === 'selection' && view === 'member' && selection
+        ? selection.to
+        : period === 'month' && view === 'member'
+          ? monthEnd(date)
+          : date;
+    return { rounds: await loadClubRounds(from, to), selections, selection };
+  }, [date, view, period, selectionId]);
+  const { data, error, reload } = useRemote(load);
+  useEffect(() => {
+    if (changes > 0) void reload();
+  }, [changes, reload]);
+  const dayRounds = data?.rounds.filter((round) => round.date === date) ?? [];
+  const partsOfDay = PARTS.filter((part) => dayRounds.some((round) => round.part === part));
+  const memberRows = data?.rounds ?? [];
+  const activeSelections =
+    data?.selections.filter((selection) => selection.from <= date && date <= selection.to) ?? [];
+  return (
+    <div className="club-view">
+      <div className="date-pager">
+        <button type="button" aria-label="前の日" onClick={() => setDate(addDays(date, -1))}>
+          ‹
+        </button>
+        <span className="club-date-choice">
+          <strong>{dateWithWeekday(date)}</strong>
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(event) => setDate(event.target.value)}
+            aria-label="記録の日付"
+          />
+        </span>
+        {activeSelections.length > 0 && (
+          <span
+            className="club-selection-badge"
+            title={activeSelections.map((selection) => selection.name).join('・')}
+          >
+            選考
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label="次の日"
+          disabled={date >= today}
+          onClick={() => setDate(addDays(date, 1))}
+        >
+          ›
+        </button>
+      </div>
+      <ChoiceRow
+        label="立ちの記録の見方"
+        options={{ tachi: '立ちごと', member: '人ごとの合計' }}
+        value={view}
+        onChange={setView}
+      />
+      {view === 'member' && (
+        <>
+          <ChoiceRow
+            label="合計の期間"
+            options={{ day: 'この日', selection: '選考期間', month: '月' }}
+            value={period}
+            onChange={setPeriod}
+          />
+          {period === 'selection' && (
+            <select
+              aria-label="選考"
+              value={selectionId || data?.selection?.id || ''}
+              onChange={(event) => setSelectionId(event.target.value)}
+            >
+              {data?.selections.map((selection) => (
+                <option key={selection.id} value={selection.id}>
+                  {selection.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      {!data && !error && <Skeleton shape="blocks" />}
+      {data &&
+        view === 'tachi' &&
+        (partsOfDay.length ? (
+          partsOfDay.flatMap((part) =>
+            [
+              ...new Set(
+                dayRounds.filter((round) => round.part === part).map((round) => round.tachi),
+              ),
+            ]
+              .sort((a, b) => a - b)
+              .flatMap((number) =>
+                [false, true].flatMap((supplemental) => {
+                  const rounds = dayRounds.filter(
+                    (round) =>
+                      round.part === part &&
+                      round.tachi === number &&
+                      round.supplemental === supplemental,
+                  );
+                  return rounds.length
+                    ? [
+                        <TachiGroup
+                          key={`${date}:${part}:${number}:${supplemental}`}
+                          number={number}
+                          {...(partsOfDay.length > 1 && { part })}
+                          rounds={rounds}
+                          selfId={selfId}
+                          supplemental={supplemental}
+                        />,
+                      ]
+                    : [];
+                }),
+              ),
+          )
+        ) : (
+          <p className="empty">この日の立ちの記録はありません</p>
+        ))}
+      {data && view === 'member' && (
+        <div className="club-summary-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>順位</th>
+                <th>氏名</th>
+                <th>立数</th>
+                <th>射数</th>
+                <th>的中</th>
+                <th>率</th>
+                <th>
+                  皆中
+                  <br />
+                  （回）
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {summaries(memberRows).map((row) => (
+                <tr key={row.id} className={row.id === selfId ? 'club-self' : ''}>
+                  <td>{row.rank}</td>
+                  <th scope="row">{row.name}</th>
+                  <td>{row.rounds}</td>
+                  <td>{row.shots}</td>
+                  <td>{row.hits}</td>
+                  <td>{row.shots ? `${((row.hits / row.shots) * 100).toFixed(1)}%` : '—'}</td>
+                  <td>{row.kaichu}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {memberRows.length === 0 && <p className="empty">この期間の記録はありません</p>}
+        </div>
+      )}
+    </div>
+  );
+}

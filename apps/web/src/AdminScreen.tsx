@@ -64,7 +64,14 @@ export function AdminScreen({
           onOpen: () => navigation.setMenuOpen(true),
         }}
       />
-      <main className="app-main">
+      <main
+        className={
+          view === 'officer' &&
+          (navigation.section === 'clubTachi' || navigation.section === 'selections')
+            ? 'app-main club-wide'
+            : 'app-main'
+        }
+      >
         <div className="toolbar">
           <button type="button" className="small secondary" onClick={() => void logOutAdmin()}>
             ログアウト

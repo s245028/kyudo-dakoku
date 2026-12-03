@@ -49,15 +49,15 @@ function parseEntries(params: Params): HitEntry[] {
 type Target = { memberId: string; date: string };
 
 const readRecords = (tx: Sql, { memberId, date }: Target) => tx<
-  (HitRecord & { updatedAt: Date })[]
+  (HitRecord & { updatedAt: Date; source: 'manual' | 'club' })[]
 >`
-  select category, mode, shots, hits, rows, revision, updated_at as "updatedAt"
+  select category, mode, shots, hits, rows, revision, source, updated_at as "updatedAt"
   from public.hit_records
   where member_id = ${memberId} and practice_date = ${date} order by category`;
 
 const contentOf = ({ mode, shots, hits, rows }: HitContent) => ({ mode, shots, hits, rows });
 
-async function writeHistory(
+export async function writeHistory(
   tx: Sql,
   change: Target & {
     category: string;
@@ -125,6 +125,9 @@ export async function saveHits({ sql, userId, now }: RequestContext, params: Par
       const existing = records.find((record) => record.category === entry.category) ?? null;
       return { entry, existing, plan: planHitChange(existing, entry) };
     });
+    if (changes.some(({ existing }) => existing?.source === 'club')) {
+      throw new AppError('部の立ちの記録から作られた記録は、部の立ちの記録で直してください。');
+    }
     for (const { existing, plan } of changes) {
       refuseIf(
         hitEditRefusal({

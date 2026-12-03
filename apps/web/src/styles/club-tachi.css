@@ -1,0 +1,804 @@
+/* 部の立ちの記録。表の形は年末大射会の記録シートと同じ（右端が大前、上が4本目） */
+.club-recorder,
+.club-view,
+.club-selection-section {
+  display: grid;
+  gap: 14px;
+}
+.app-main.club-wide {
+  max-width: var(--club-content-width);
+}
+.club-recorder .date-pager,
+.club-view .date-pager {
+  flex-wrap: nowrap;
+}
+.club-date-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 48px;
+  white-space: nowrap;
+}
+.club-date-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.club-date-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.club-date-choice:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+.club-selection-badge {
+  padding: 3px 10px;
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 記録係：立ちの一覧。スマホは横に並ぶ札、パソコンは左の縦の列 */
+.club-recorder-work {
+  display: grid;
+  gap: 14px;
+}
+.club-tachi-list,
+.club-selection-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.club-selection-list button {
+  width: auto;
+  margin: 0;
+}
+button.club-tachi-item {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--green);
+  font-size: 14px;
+  text-align: left;
+}
+button.club-tachi-item small {
+  display: none;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+button.club-tachi-item[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--card);
+}
+button.club-tachi-add {
+  border-style: dashed;
+}
+.club-round-count {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.club-round-count small {
+  display: none;
+}
+.club-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.club-stepper button {
+  width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 18px;
+}
+.club-stepper b {
+  min-width: 2.5em;
+  text-align: center;
+}
+.club-recorder-main {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.club-recorder-title {
+  display: none;
+  margin: 0;
+  font-size: 18px;
+}
+.club-round-grid {
+  display: grid;
+  gap: 12px;
+}
+button.club-round-add {
+  min-height: 56px;
+  margin: 0;
+  border: 2px dashed var(--green);
+  background: transparent;
+  color: var(--green);
+}
+.club-key-help {
+  display: none;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--sub);
+  font-size: 13px;
+}
+.club-key-help kbd {
+  margin: 0 2px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--soft);
+  font-family: inherit;
+}
+@media (min-width: 900px) {
+  .club-recorder-work {
+    grid-template-columns: 210px 1fr;
+    align-items: start;
+  }
+  .club-tachi-list {
+    display: grid;
+    gap: 8px;
+  }
+  button.club-tachi-item {
+    display: grid;
+    gap: 2px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--ink);
+  }
+  button.club-tachi-item small {
+    display: block;
+  }
+  button.club-tachi-item[aria-pressed='true'] {
+    border: 2px solid var(--green);
+    background: var(--green-soft);
+    color: var(--ink);
+  }
+  button.club-tachi-add {
+    border-style: dashed;
+    color: var(--green);
+    text-align: center;
+  }
+  .club-round-count {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .club-round-count small {
+    display: block;
+    color: var(--sub);
+    font-size: 12px;
+  }
+  .club-recorder-title {
+    display: block;
+  }
+  .club-round-grid {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    align-items: start;
+  }
+  button.club-round-add {
+    min-height: 120px;
+  }
+  .club-key-help {
+    display: block;
+  }
+}
+
+/* 1回分の表のカード */
+.club-round-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.club-round-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--green);
+  color: var(--card);
+}
+.club-round-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.club-round-head span {
+  font-size: 12px;
+}
+.club-round-foot {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+.club-round-foot .save-state {
+  color: var(--sub);
+  font-size: 12px;
+}
+.club-round-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.club-round-actions button {
+  width: auto;
+  margin: 0;
+}
+.club-round-actions select {
+  width: auto;
+  min-height: 38px;
+  font-size: 14px;
+}
+.club-supplemental {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.club-conflict {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--gold-soft);
+  font-size: 14px;
+}
+.club-conflict p {
+  margin: 0;
+}
+.club-conflict-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.club-round-card > .form-error {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+/* 表 */
+.club-round-scroll,
+.club-summary-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.club-round-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 340px;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.club-round-table th,
+.club-round-table td {
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.club-round-table tr > :first-child {
+  border-left: 0;
+}
+.club-round-table tr > :last-child {
+  border-right: 0;
+}
+.club-round-table tr:first-child > * {
+  border-top: 0;
+}
+.club-round-table tr:last-child > * {
+  border-bottom: 0;
+}
+.club-round-table th {
+  width: 52px;
+  background: var(--bg-section);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.club-round-table td {
+  background: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+.club-round-table .club-total-row td {
+  background: var(--gold-strong);
+  font-size: 16px;
+  font-weight: 800;
+}
+.club-round-table .club-total-row .club-kaichu {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.club-round-table .club-name-row td {
+  height: 48px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.club-round-table .club-position-row td {
+  background: var(--bg-section);
+  font-size: 11px;
+}
+.club-round-table td.club-self,
+.club-summary-scroll .club-self td,
+.club-summary-scroll .club-self th {
+  background: var(--gold-soft);
+}
+.club-round-table .shot-hit {
+  stroke: var(--green);
+}
+.club-shot-mark {
+  display: grid;
+  place-items: center;
+}
+.club-shot-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+button.club-shot-cell {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  border: 0;
+}
+button.club-shot-cell svg {
+  width: 24px;
+  height: 24px;
+}
+button.club-shot-cell:focus {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+.club-member-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.club-member-choice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.club-member-choice:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
+.club-complete-mark {
+  display: block;
+  margin: 2px 2px 0;
+  border-radius: 4px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* 部員が見る：立ちごとに開閉 */
+.club-view-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+button.club-view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
+}
+.club-view-toggle strong {
+  font-size: 16px;
+}
+.club-view-toggle .club-view-meta {
+  flex: 1;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+.club-view-toggle .club-view-arrow {
+  color: var(--green);
+  font-size: 13px;
+}
+.club-view-toggle[aria-expanded='true'] {
+  background: var(--green);
+  color: var(--card);
+}
+.club-view-toggle[aria-expanded='true'] .club-view-meta,
+.club-view-toggle[aria-expanded='true'] .club-view-arrow {
+  color: var(--green-soft);
+}
+.club-view-rounds {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+.club-view-round {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.club-view-round h3 {
+  margin: 0;
+  padding: 6px 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 14px;
+}
+.club-view .club-round-table {
+  min-width: 0;
+}
+.club-summary-scroll .data-table {
+  min-width: 520px;
+}
+.club-summary-scroll .data-table th,
+.club-summary-scroll .data-table td {
+  white-space: nowrap;
+}
+.club-view .club-summary-scroll .data-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.club-view .club-summary-scroll .data-table th,
+.club-view .club-summary-scroll .data-table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
+}
+.club-view .club-summary-scroll .data-table td:nth-child(6) {
+  white-space: nowrap;
+}
+.club-view .club-summary-scroll .data-table th:nth-child(2),
+.club-view .club-summary-scroll .data-table td:nth-child(2) {
+  width: 24%;
+  text-align: left;
+}
+/* 選考線（メンバーの人数）。表の共通の線（.data-table th・td）より優先する */
+.data-table .club-cutoff > th,
+.data-table .club-cutoff > td {
+  border-bottom: 3px solid var(--blue);
+}
+
+/* 同率が選考線をまたいで、まだ決まっていない間は点線 */
+.data-table .club-cutoff-pending > th,
+.data-table .club-cutoff-pending > td {
+  border-bottom-style: dashed;
+}
+.club-selection-intro h3,
+.club-selection-form h3 {
+  margin-top: 0;
+}
+.club-selection-settings {
+  margin: 12px 0;
+}
+.club-selection-settings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.club-selection-settings dt {
+  color: var(--sub);
+}
+.club-selection-settings dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.club-selection-form {
+  display: grid;
+  gap: 12px;
+}
+.club-selection-form label {
+  display: grid;
+  gap: 4px;
+}
+.club-selection-field > span {
+  font-weight: 600;
+}
+.club-selection-form .choice-row {
+  margin: 4px 0 0;
+}
+.club-form-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.club-form-actions button {
+  margin: 0;
+}
+.club-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.club-member-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+}
+.club-member-checks label {
+  display: flex;
+  align-items: center;
+}
+/* 選考 */
+.club-selection-intro,
+.club-selection-form,
+.club-breakdown-detail {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.club-summary-scroll .club-selection-table,
+.club-summary-scroll .club-breakdown-table {
+  min-width: 0;
+  font-size: 13px;
+}
+.club-summary-scroll .club-selection-table th,
+.club-summary-scroll .club-selection-table td,
+.club-summary-scroll .club-breakdown-table th,
+.club-summary-scroll .club-breakdown-table td {
+  padding: 8px 4px;
+}
+.club-selection-table td,
+.club-selection-table th {
+  text-align: center;
+}
+.club-selection-table tbody th {
+  text-align: left;
+}
+.club-summary-scroll .club-selection-table .club-shots-cell {
+  width: 30%;
+  text-align: left;
+}
+.club-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 3px;
+}
+.club-progress-rest {
+  fill: var(--bg-section);
+}
+.club-progress-done {
+  fill: var(--accent);
+}
+.club-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
+}
+.club-status-finished,
+.club-status-qualified {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.club-status-remaining {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.club-status-insufficient {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.club-status-supplementing,
+.club-status-tie {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.club-status-tie {
+  margin-left: 4px;
+}
+.club-breakdown-table th small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+}
+.club-breakdown-table .club-chosen th,
+.club-breakdown-table .club-chosen td {
+  background: var(--gold-soft);
+}
+.club-breakdown-detail h3 {
+  margin: 0 0 8px;
+}
+.club-breakdown-band {
+  display: block;
+  width: 100%;
+  height: 22px;
+  border-radius: var(--radius-small);
+}
+.club-band-0 {
+  fill: var(--red);
+  background: var(--red);
+}
+.club-band-1 {
+  fill: var(--red-soft);
+  background: var(--red-soft);
+}
+.club-band-2 {
+  fill: var(--fill-absent);
+  background: var(--fill-absent);
+}
+.club-band-3 {
+  fill: var(--band-high);
+  background: var(--band-high);
+}
+.club-band-4 {
+  fill: var(--green);
+  background: var(--green);
+}
+.club-band-legend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 10px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.club-band-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.club-band-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.club-breakdown-rates {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.club-breakdown-rates > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.club-breakdown-rates > div:last-child {
+  border-bottom: 0;
+}
+.club-breakdown-rates dd {
+  margin: 0;
+  font-weight: 700;
+}
+.club-breakdown-rates small {
+  color: var(--sub);
+  font-weight: 400;
+}
+.club-breakdown-rates .club-rate-low {
+  background: var(--red-faint);
+}
+.club-breakdown-rates .club-rate-high {
+  background: var(--green-soft);
+}
+.club-reasons {
+  display: grid;
+  gap: 8px;
+}
+.club-reasons > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.club-reason-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .club-round-table .club-name-row td {
+    font-size: 11px;
+  }
+  .club-round-actions select {
+    flex: 1;
+  }
+  .club-view .club-summary-scroll .data-table {
+    font-size: 12px;
+  }
+  .club-view .club-summary-scroll .data-table th,
+  .club-view .club-summary-scroll .data-table td {
+    padding: 6px 2px;
+  }
+  .club-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .club-date-range {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .club-member-checks {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 公開された立ち順も記録もない日の、区分の選び方 */
+.club-part-pick {
+  display: grid;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+/* 射が入っている人を差し替えるときの確認 */
+.club-replace-confirm {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+  font-size: 14px;
+}
+
+.club-replace-confirm p {
+  margin-bottom: 8px;
+  font-weight: 700;
+}

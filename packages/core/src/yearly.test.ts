@@ -276,17 +276,26 @@ describe('役職の画面の項目', () => {
   it('役職ごとに出すものが違う', () => {
     expect(officerSections(as('men_vice_captain'))).toEqual([
       'lineup',
+      'clubTachi',
       'clubSchedule',
       'memberSchedule',
+      'selections',
       'stats',
       'export',
     ]);
     expect(officerSections(as('chief_manager'))).toEqual([
       'lineup',
+      'clubTachi',
       'clubSchedule',
       'memberSchedule',
     ]);
-    expect(officerSections(as('vice'))).toEqual(['notices', 'penalties', 'stats', 'export']);
+    expect(officerSections(as('vice'))).toEqual([
+      'notices',
+      'clubTachi',
+      'penalties',
+      'stats',
+      'export',
+    ]);
     expect(officerSections(as('member'))).toEqual([]);
     expect(officerSections(as('captain', { approved: false }))).toEqual([]);
   });

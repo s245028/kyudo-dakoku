@@ -4,8 +4,16 @@ import { useChanges } from '../../lib/useChanges.ts';
 import { AnalysisView } from './analysis/AnalysisView.tsx';
 import { EntryView } from './entry/EntryView.tsx';
 import { RankingView } from './ranking/RankingView.tsx';
+import { ClubTachiView } from '../clubTachi/ClubTachiView.tsx';
+import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
 
-const VIEWS = { entry: '入力', ranking: '記録・順位', analysis: '分析' };
+const VIEWS = {
+  entry: '入力',
+  ranking: '記録・順位',
+  clubTachi: '立ちの記録',
+  selections: '選考',
+  analysis: '分析',
+};
 
 export type HitViewer = {
   /** 部員の id。管理者ログインは null で、記録はせず、見て直すだけ */
@@ -27,7 +35,7 @@ export function HitsTab({
   const [view, setView] = useState<keyof typeof VIEWS>('entry');
   const changes = useChanges('hits');
   const { memberId } = viewer;
-  const shown = memberId ? view : 'ranking';
+  const shown = memberId ? view : view === 'entry' ? 'ranking' : view;
 
   if (!viewer.approved) {
     return <p className="empty">承認されると、的中を記録できます。</p>;
@@ -44,8 +52,19 @@ export function HitsTab({
 
   return (
     <div className="stats hits">
-      {memberId && (
+      {memberId ? (
         <ChoiceRow label="表示する内容" options={VIEWS} value={view} onChange={setView} />
+      ) : (
+        <ChoiceRow
+          label="表示する内容"
+          options={{
+            ranking: VIEWS.ranking,
+            clubTachi: VIEWS.clubTachi,
+            selections: VIEWS.selections,
+          }}
+          value={shown as 'ranking' | 'clubTachi' | 'selections'}
+          onChange={setView}
+        />
       )}
       {memberId && shown === 'entry' && (
         <EntryView memberId={memberId} startDate={startDate} today={today} changes={changes} />
@@ -62,6 +81,8 @@ export function HitsTab({
       {memberId && shown === 'analysis' && (
         <AnalysisView memberId={memberId} today={today} changes={changes} />
       )}
+      {shown === 'clubTachi' && <ClubTachiView today={today} selfId={memberId} />}
+      {shown === 'selections' && <SelectionSection today={today} manageable={false} />}
     </div>
   );
 }
