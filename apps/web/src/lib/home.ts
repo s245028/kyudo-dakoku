@@ -98,6 +98,30 @@ export function countPenalties(
     .filter((penalty) => penalty.remaining > 0);
 }
 
+/** 罰がある人1人ぶん。打刻画面では名前と残りの数だけを見せる */
+export type PenaltyHolder = { memberId: string; name: string; remaining: number };
+
+/** 残っている罰を人ごとにまとめる。並びは、その人のいちばん古い罰の順（渡された順）を保つ */
+export function penaltyHolders(penalties: readonly CountedPenalty[]): PenaltyHolder[] {
+  const holders = new Map<string, PenaltyHolder>();
+  for (const penalty of penalties) {
+    const holder = holders.get(penalty.memberId);
+    if (holder) holder.remaining += penalty.remaining;
+    else
+      holders.set(penalty.memberId, {
+        memberId: penalty.memberId,
+        name: penalty.name,
+        remaining: penalty.remaining,
+      });
+  }
+  return [...holders.values()];
+}
+
+/** 罰になった日の古い順に並べる。同じ日は渡された順を保つ */
+export function oldestFirst(penalties: readonly CountedPenalty[]): CountedPenalty[] {
+  return penalties.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
 export function totalRemaining(penalties: readonly CountedPenalty[]): number {
   return penalties.reduce((total, penalty) => total + penalty.remaining, 0);
 }

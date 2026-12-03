@@ -51,7 +51,7 @@ export const DEFAULT_PENALTY_TYPES: readonly PenaltyType[] = [
     description: '欠席の連絡が締め切りを過ぎていた',
   },
   {
-    reason: '私物の出しっぱなし',
+    reason: '出しっぱなし',
     baseCount: 1,
     assignedBy: 'officer',
     description: '道場に私物を置いたままにした',

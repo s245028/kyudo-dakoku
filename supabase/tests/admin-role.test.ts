@@ -127,7 +127,7 @@ describe('管理者の操作', () => {
 
     const added = await run('add-penalty', {
       memberId: id,
-      reason: '私物の出しっぱなし',
+      reason: '出しっぱなし',
       date: DATE,
       contents: ['掃除'],
     });

@@ -13,7 +13,7 @@ type AddPenaltyFormProps = {
   operations: PenaltyOperations;
 };
 
-/** 私物の出しっぱなしなど、副務がつける罰 */
+/** 出しっぱなしなど、副務がつける罰 */
 export function AddPenaltyForm({
   members,
   types,

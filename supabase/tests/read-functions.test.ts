@@ -74,6 +74,31 @@ describe('home', () => {
   });
 });
 
+describe('penalty_free_days', () => {
+  beforeAll(async () => {
+    await sql`insert into public.nightly_runs (practice_date, ran_at, penalty_free) values
+      ('2026-11-02', now(), false), ('2026-11-01', now(), true), ('2026-10-31', now(), null)`;
+  });
+
+  it('記録のある日だけを日付順に返す', async () => {
+    expect(await call(member, 'penalty_free_days')).toEqual([
+      { date: '2026-11-01', free: true },
+      { date: '2026-11-02', free: false },
+    ]);
+  });
+
+  it('承認していない端末には空', async () => {
+    expect(await call(pending, 'penalty_free_days')).toEqual([]);
+    expect(await call(stranger, 'penalty_free_days')).toEqual([]);
+  });
+
+  it('ログインなしでは呼べない', async () => {
+    const { error } = await anonymousClient().rpc('penalty_free_days');
+
+    expect(error?.message).toContain('permission denied');
+  });
+});
+
 describe('presence と penalty_board', () => {
   it('最後の打刻が入室の人だけを返す', async () => {
     expect(await call(member, 'presence')).toMatchObject([{ member_id: ids.member, name: '在室' }]);
