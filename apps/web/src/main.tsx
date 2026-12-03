@@ -9,6 +9,7 @@ import './styles/layout.css';
 import './styles/scan.css';
 import './styles/notice.css';
 import './styles/profile.css';
+import './styles/calendar.css';
 import './styles/lineup.css';
 import './styles/register.css';
 import './styles/penalties.css';

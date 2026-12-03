@@ -11,7 +11,7 @@ export function TodayCard({
   view: HomeView;
   noticeLeadMinutes: number;
   onShowPenalties: () => void;
-  /** 「自分」の連絡の欄へ移る。承認前は指定しない */
+  /** 「出欠」の連絡の欄へ移る。承認前は指定しない */
   onShowNotices?: (() => void) | undefined;
 }) {
   const total = totalRemaining(view.penalties);

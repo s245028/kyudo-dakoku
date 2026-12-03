@@ -64,7 +64,8 @@ export function KomaChange({ day, sending, run }: KomaChangeProps) {
   );
 }
 
-function KomaChangeForm({
+/** コマ変更の申請の入力。日付の画面（出欠のシート）でも使う */
+export function KomaChangeForm({
   day,
   sending,
   onSubmit,

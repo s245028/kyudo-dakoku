@@ -1,10 +1,6 @@
-/* 自分の画面。項目の一覧と、開いた項目 */
+/* 設定の画面。項目の一覧と、開いた項目 */
 .menu-list {
-  margin-top: 20px;
-}
-
-.menu-list:first-child {
-  margin-top: 0;
+  margin-top: 12px;
 }
 
 .menu-list li + li {

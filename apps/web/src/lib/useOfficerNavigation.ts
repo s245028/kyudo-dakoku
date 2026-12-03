@@ -28,7 +28,7 @@ export function useOfficerNavigation(
   const [view, setView] = useState<ViewId>(initial?.view ?? initialView);
   const [section, setSection] = useState<OfficerSection | null>(initial?.section ?? null);
   const [menuOpen, setMenuOpen] = useState(false);
-  /** タブや通知で画面を開き直した回数。「自分」を最初の一覧に戻すのに使う */
+  /** タブや通知で画面を開き直した回数。設定を閉じるのに使う */
   const [visit, setVisit] = useState(0);
 
   useEffect(

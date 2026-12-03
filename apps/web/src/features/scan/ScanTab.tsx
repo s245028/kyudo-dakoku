@@ -17,7 +17,7 @@ type ScanTabProps = {
   active: boolean;
   onHome: (home: Home) => void;
   onShowPenalties: () => void;
-  /** 「自分」の欠席・遅刻の連絡へ移る */
+  /** 「出欠」の欠席・遅刻の連絡へ移る */
   onShowNotices: () => void;
 };
 
@@ -90,7 +90,7 @@ export function ScanTab(props: ScanTabProps) {
         <p className="notice">
           <strong>主将の承認待ちです。</strong>
           <br />
-          承認されると、ここから打刻できるようになります。先に「自分」タブで授業のコマを入力しておいてください。
+          承認されると、ここから打刻できるようになります。先に右上の歯車の「設定」で授業のコマを入力しておいてください。
         </p>
       )}
       <TodayCard

@@ -9,8 +9,9 @@ import {
   toClockTime,
   waitingCount,
 } from '@kyudo/core';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Header } from './components/Header.tsx';
+import { AttendanceTab } from './features/calendar/AttendanceTab.tsx';
 import { TabBar } from './components/TabBar.tsx';
 import type { TabId } from './components/tabs.ts';
 import { HitsTab } from './features/hits/HitsTab.tsx';
@@ -20,7 +21,7 @@ import { PendingList } from './features/officer/PendingList.tsx';
 import { pendingItems, sectionCounts } from './features/officer/pending.ts';
 import { PenaltyTab } from './features/penalties/PenaltyTab.tsx';
 import { PresenceTab } from './features/presence/PresenceTab.tsx';
-import { ProfileTab } from './features/profile/ProfileTab.tsx';
+import { SettingsScreen, type ProfilePage } from './features/profile/SettingsScreen.tsx';
 import { ScanTab } from './features/scan/ScanTab.tsx';
 import { currentBrowser } from './lib/browser.ts';
 import { startDraftSync } from './lib/hitSync.ts';
@@ -52,8 +53,17 @@ export function MainScreen(props: MainScreenProps) {
     members: administers ? (home.pendingMembers ?? 0) : 0,
   };
   const navigation = useOfficerNavigation(props.initialTab, sections, pending);
+  // 設定は、開いたときの画面の回数を覚えておく。タブを選ぶか通知で開き直すと回数が変わり、閉じる。
+  // 登録した直後は、「授業のコマ」を開いておく
+  const [settingsAt, setSettingsAt] = useState<number | null>(props.initialTab === 'me' ? 0 : null);
+  const settingsOpen = settingsAt === navigation.visit;
+  const [firstPage, setFirstPage] = useState<ProfilePage | null>(
+    props.initialTab === 'me' ? 'koma' : null,
+  );
   // 役職の画面を開いたまま役職がなくなったら、打刻の画面を出す
-  const tab = navigation.view === 'officer' && !officer ? 'scan' : navigation.view;
+  const current = navigation.view === 'officer' && !officer ? 'scan' : navigation.view;
+  // 設定を開いている間は、どのタブの中身も出さない
+  const tab = settingsOpen ? null : current;
   const managesPenalties = canManagePenalties(member);
   const tasks = useUnassignedPenalties(
     managesPenalties,
@@ -71,7 +81,7 @@ export function MainScreen(props: MainScreenProps) {
   // 画面を切り替えたら、上から見せる
   useLayoutEffect(() => {
     main.current?.scrollTo(0, 0);
-  }, [tab, navigation.visit]);
+  }, [tab, navigation.visit, settingsOpen]);
 
   // 画面を切り替えるたびに、対応を待っている数も読み直す
   function select(next: ViewId) {
@@ -101,6 +111,7 @@ export function MainScreen(props: MainScreenProps) {
         subtitle={todayText}
         role={roleLabels(member).join('・') || undefined}
         state={state}
+        settings={{ open: settingsOpen, onOpen: () => setSettingsAt(navigation.visit) }}
         menu={
           officer
             ? {
@@ -119,7 +130,7 @@ export function MainScreen(props: MainScreenProps) {
         )}
         {currentBrowser() === 'line' && (
           <p className="notice">
-            LINEの中で開いています。このままだと、ホーム画面のアプリやいつものブラウザでは未登録になります。「自分」タブの引き継ぎ番号で移してください。
+            LINEの中で開いています。このままだと、ホーム画面のアプリやいつものブラウザでは未登録になります。右上の歯車の「設定」から引き継ぎ番号を出して移してください。
           </p>
         )}
         {/* 打刻タブは、結果の表示を残すために隠すだけにする */}
@@ -158,13 +169,17 @@ export function MainScreen(props: MainScreenProps) {
             onManage={managesPenalties ? () => openSection('penalties') : undefined}
           />
         )}
-        {tab === 'me' && (
-          <ProfileTab
-            key={navigation.visit}
+        {tab === 'me' && <AttendanceTab home={home} view={view} onHome={onHome} />}
+        {settingsOpen && (
+          <SettingsScreen
             home={home}
             view={view}
-            initialPage={navigation.visit === 0 && props.initialTab === 'me' ? 'koma' : null}
+            initialPage={firstPage}
             onHome={onHome}
+            onClose={() => {
+              setFirstPage(null);
+              setSettingsAt(null);
+            }}
           />
         )}
         {tab === 'officer' && (

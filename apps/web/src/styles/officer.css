@@ -21,6 +21,25 @@ button.header-menu {
   stroke-linecap: round;
 }
 
+/* いちばん右の歯車 */
+button.header-settings {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.header-settings svg {
+  width: 24px;
+  height: 24px;
+  fill: rgb(255 255 255 / 62%);
+}
+
 /* 濃い見出しの上でも目立つように、白い縁を付ける */
 .header-badge {
   position: absolute;
