@@ -5,6 +5,7 @@ import type { PenaltyOperations } from './operations.ts';
 import { PenaltyRow } from './PenaltyRow.tsx';
 import { TaskItem } from './TaskItem.tsx';
 import { UnassignedTask } from './UnassignedTask.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 /** 罰を見ている人。管理者ログインは部員ではないので `memberId` が null */
 export type PenaltyViewer = { memberId: string | null; admin: boolean };
@@ -24,7 +25,7 @@ export function PenaltyList({
 }) {
   return (
     <ul className="list">
-      {!penalties && <li className="empty">読み込み中…</li>}
+      {!penalties && <Skeleton shape="rows" as="li" />}
       {penalties?.length === 0 && <li className="empty">{empty}</li>}
       {penalties?.map((penalty) => {
         const refusal = ownPenaltyRefusal({

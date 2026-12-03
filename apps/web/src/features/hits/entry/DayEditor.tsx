@@ -9,6 +9,7 @@ import { BulkForm } from './BulkForm.tsx';
 import { CategoryCards } from './CategoryCards.tsx';
 import { ShotRecord } from './ShotRecord.tsx';
 import { TotalRecord } from './TotalRecord.tsx';
+import { Skeleton } from '../../../components/Skeleton.tsx';
 
 /** 1人の1日分の記録を見て直す。人か日を変えるときは、`key` で作り直すこと */
 export function DayEditor({
@@ -47,7 +48,7 @@ export function DayEditor({
   );
 
   if (!records) {
-    return <p className={error ? 'form-error' : 'empty'}>{error || '読み込み中…'}</p>;
+    return error ? <p className="form-error">{error}</p> : <Skeleton shape="blocks" />;
   }
 
   const recordOf = (category: HitCategory) =>

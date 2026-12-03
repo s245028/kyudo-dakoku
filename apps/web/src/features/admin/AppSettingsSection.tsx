@@ -4,6 +4,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { PenaltyTypesForm } from './PenaltyTypesForm.tsx';
 import { SettingsForm } from './SettingsForm.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 const loadConfiguration = async () => {
   const [settings, types] = await Promise.all([loadSettings(), loadPenaltyTypes()]);
@@ -24,7 +25,7 @@ export function AppSettingsSection({ onHome }: { onHome: (home: Home) => void })
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
-      {!data && !error && <p className="empty">読み込み中…</p>}
+      {!data && !error && <Skeleton count={4} />}
       {data && (
         <>
           <SettingsForm settings={data.settings} sending={action.sending} run={run} />

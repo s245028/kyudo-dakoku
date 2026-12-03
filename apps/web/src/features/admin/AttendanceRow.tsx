@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import type { AttendanceEntry } from '../../lib/queries.ts';
 import { Options } from './Options.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
+import { Collapse } from '../../components/Collapse.tsx';
+import { useSavedFlash } from '../../lib/useSavedFlash.ts';
 
 type AttendanceRowProps = {
   entry: AttendanceEntry & { name: string };
@@ -14,15 +16,19 @@ const clock = (instant: string | null) => (instant ? toClockTime(new Date(instan
 
 export function AttendanceRow({ entry, sending, run }: AttendanceRowProps) {
   const [open, setOpen] = useState(false);
+  const saved = useSavedFlash();
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = Object.fromEntries(new FormData(event.currentTarget));
-    if (await run('admin-set-manual', { memberId: entry.memberId, ...input })) setOpen(false);
+    if (await run('admin-set-manual', { memberId: entry.memberId, ...input })) {
+      setOpen(false);
+      saved.mark();
+    }
   }
 
   return (
-    <li className="expandable">
+    <li className={saved.flashing ? 'expandable flash' : 'expandable'}>
       <button
         type="button"
         className="expand-toggle"
@@ -39,7 +45,7 @@ export function AttendanceRow({ entry, sending, run }: AttendanceRowProps) {
         {entry.manualResult && <small className="sub manual-mark">手動</small>}
       </button>
       {entry.note && <p className="row-note">{entry.note}</p>}
-      {open && (
+      <Collapse open={open}>
         <form className="form" onSubmit={(event) => void save(event)}>
           <p className="sub">自動判定：{JUDGEMENT_LABELS[entry.autoResult]}</p>
           <label>
@@ -57,7 +63,7 @@ export function AttendanceRow({ entry, sending, run }: AttendanceRowProps) {
             保存
           </button>
         </form>
-      )}
+      </Collapse>
     </li>
   );
 }

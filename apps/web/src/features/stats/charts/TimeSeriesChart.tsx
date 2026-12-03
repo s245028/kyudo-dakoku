@@ -105,7 +105,7 @@ export function TimeSeriesChart({
                 return (
                   <g key={points[index]!.id}>
                     <rect
-                      className="chart-bar"
+                      className="chart-bar grow-up"
                       x={x}
                       y={y(value)}
                       width={barWidth}
@@ -127,12 +127,18 @@ export function TimeSeriesChart({
             ) : (
               <>
                 <polyline
-                  className="chart-line"
+                  className="chart-line draw"
+                  pathLength="1"
                   points={item.values.map((value, i) => `${center(i)},${y(value)}`).join(' ')}
                 />
                 {item.values.map((value, index) => (
                   <g key={points[index]!.id}>
-                    <circle className="chart-dot" cx={center(index)} cy={y(value)} r="3.5" />
+                    <circle
+                      className="chart-dot fade-in"
+                      cx={center(index)}
+                      cy={y(value)}
+                      r="3.5"
+                    />
                     {single && points.length <= MAX_LABELED_POINTS && (
                       <text
                         className="chart-value"

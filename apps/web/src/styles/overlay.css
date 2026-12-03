@@ -1,0 +1,87 @@
+/* 下から出るシートと、左から出る役職メニュー。出るのと同じ速さで、後ろの背景が暗くなる */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(20 28 24 / 0%);
+  transition: background-color var(--motion-sheet) var(--ease-sheet);
+}
+
+.sheet-backdrop.is-open {
+  background: rgb(20 28 24 / 55%);
+}
+
+.sheet {
+  width: 100%;
+  max-width: calc(var(--content-width) + 32px);
+  max-height: 85dvh;
+  margin: 0 auto;
+  padding: 6px 18px calc(env(safe-area-inset-bottom) + 20px);
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  transform: translateY(100%);
+  transition: transform var(--motion-sheet) var(--ease-sheet);
+}
+
+.sheet-backdrop.is-open .sheet {
+  transform: translateY(0);
+}
+
+button.sheet-handle {
+  display: block;
+  width: 56px;
+  min-height: 28px;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+button.sheet-handle::before {
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 11px auto;
+  border-radius: 3px;
+  background: var(--line);
+  content: '';
+}
+
+.drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+button.drawer-shade {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: rgb(0 0 0 / 0%);
+  transition: background-color var(--motion-slow) var(--ease-out);
+}
+
+.drawer-layer.is-open button.drawer-shade {
+  background: rgb(0 0 0 / 40%);
+}
+
+button.drawer-shade:active:not(:disabled) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--motion-base) linear;
+  }
+
+  .sheet-backdrop.is-open .sheet {
+    opacity: 1;
+  }
+}

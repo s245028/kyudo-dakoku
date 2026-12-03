@@ -11,6 +11,7 @@ import { TARGET_OPTIONS, type Target } from '../targets.ts';
 import { MemberRecords } from './MemberRecords.tsx';
 import { RankingTable } from './RankingTable.tsx';
 import { useRankingData } from './useRankingData.ts';
+import { Skeleton } from '../../../components/Skeleton.tsx';
 
 /** 的中の順位。開いたときと選び直したときは、自分の行を画面の中央にする */
 export function RankingView({
@@ -98,7 +99,7 @@ export function RankingView({
       <p className="form-error" role="alert">
         {error}
       </p>
-      {!ready && !error && <p className="empty">読み込み中…</p>}
+      {!ready && !error && <Skeleton shape="rows" count={6} />}
       {ready && ranked.length === 0 && <p className="empty">{minimum}射以上の人はまだいません</p>}
       {ranked.length > 0 && <RankingTable caption="順位" rows={ranked} {...table} />}
       {unranked.length > 0 && (

@@ -11,6 +11,8 @@ import {
 } from '@kyudo/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Header } from './components/Header.tsx';
+import { DoneCheck } from './components/DoneCheck.tsx';
+import { SlideScreen } from './components/SlideScreen.tsx';
 import { AttendanceTab } from './features/calendar/AttendanceTab.tsx';
 import { TabBar } from './components/TabBar.tsx';
 import type { TabId } from './components/tabs.ts';
@@ -28,6 +30,7 @@ import { startDraftSync } from './lib/hitSync.ts';
 import { useAppBadge } from './lib/useAppBadge.ts';
 import { describeHome, totalRemaining, type Home, type HomeData } from './lib/home.ts';
 import { useOfficerNavigation, type ViewId } from './lib/useOfficerNavigation.ts';
+import { usePenaltyCleared } from './lib/usePenaltyCleared.ts';
 import { useUnassignedPenalties } from './lib/useUnassignedPenalties.ts';
 
 type MainScreenProps = {
@@ -62,8 +65,8 @@ export function MainScreen(props: MainScreenProps) {
   );
   // 役職の画面を開いたまま役職がなくなったら、打刻の画面を出す
   const current = navigation.view === 'officer' && !officer ? 'scan' : navigation.view;
-  // 設定を開いている間は、どのタブの中身も出さない
-  const tab = settingsOpen ? null : current;
+  const tab = current;
+  const cleared = usePenaltyCleared(totalRemaining(view.penalties));
   const managesPenalties = canManagePenalties(member);
   const tasks = useUnassignedPenalties(
     managesPenalties,
@@ -122,91 +125,98 @@ export function MainScreen(props: MainScreenProps) {
             : undefined
         }
       />
-      <main className="app-main" ref={main}>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
-        {currentBrowser() === 'line' && (
-          <p className="notice">
-            LINEの中で開いています。このままだと、ホーム画面のアプリやいつものブラウザでは未登録になります。右上の歯車の「設定」から引き継ぎ番号を出して移してください。
-          </p>
-        )}
-        {/* 打刻タブは、結果の表示を残すために隠すだけにする */}
-        <div hidden={tab !== 'scan'}>
-          <PendingList
-            items={pendingItems(counts).filter((item) => sections.includes(item.section))}
-            onOpen={openSection}
-          />
-          <ScanTab
-            home={home}
-            view={view}
-            active={tab === 'scan'}
-            onHome={onHome}
-            onShowPenalties={() => select('penalty')}
-            onShowNotices={() => select('me')}
-          />
-        </div>
-        {tab === 'presence' && <PresenceTab />}
-        {tab === 'hits' && (
-          <HitsTab
-            viewer={{
-              memberId: member.id,
-              approved: member.approved,
-              canCorrect: canCorrectHits(member),
-            }}
-            startDate={home.settings.hitStartDate ?? null}
-            today={view.today}
-          />
-        )}
-        {tab === 'penalty' && (
-          <PenaltyTab
-            viewer={{ memberId: member.id, admin: member.isAdmin }}
-            mine={view.penalties}
-            today={view.today}
-            doublingDays={home.settings.penaltyDoublingDays}
-            onManage={managesPenalties ? () => openSection('penalties') : undefined}
-          />
-        )}
-        {tab === 'me' && <AttendanceTab home={home} view={view} onHome={onHome} />}
-        {settingsOpen && (
-          <SettingsScreen
-            home={home}
-            view={view}
-            initialPage={firstPage}
-            onHome={onHome}
-            onClose={() => {
-              setFirstPage(null);
-              setSettingsAt(null);
-            }}
-          />
-        )}
-        {tab === 'officer' && (
-          <LazyOfficerTab
-            today={view.today}
-            viewer={{ memberId: member.id, administers, isAdmin: member.isAdmin }}
-            section={navigation.section}
-            settings={home.settings}
-            onHome={onHome}
-          />
-        )}
-      </main>
+      <div className="app-body">
+        <main className="app-main" ref={main}>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          {currentBrowser() === 'line' && (
+            <p className="notice">
+              LINEの中で開いています。このままだと、ホーム画面のアプリやいつものブラウザでは未登録になります。右上の歯車の「設定」から引き継ぎ番号を出して移してください。
+            </p>
+          )}
+          {/* 打刻タブは、結果の表示を残すために隠すだけにする。出るたびにフェードする */}
+          <div hidden={tab !== 'scan'} className="fade-in">
+            <PendingList
+              items={pendingItems(counts).filter((item) => sections.includes(item.section))}
+              onOpen={openSection}
+            />
+            <ScanTab
+              home={home}
+              view={view}
+              active={tab === 'scan' && !settingsOpen}
+              onHome={onHome}
+              onShowPenalties={() => select('penalty')}
+              onShowNotices={() => select('me')}
+            />
+          </div>
+          {/* タブを切り替えたら、中身がフェードして出る */}
+          {tab !== 'scan' && (
+            <div key={tab === 'officer' ? navigation.section : tab} className="fade-in">
+              {tab === 'presence' && <PresenceTab />}
+              {tab === 'hits' && (
+                <HitsTab
+                  viewer={{
+                    memberId: member.id,
+                    approved: member.approved,
+                    canCorrect: canCorrectHits(member),
+                  }}
+                  startDate={home.settings.hitStartDate ?? null}
+                  today={view.today}
+                />
+              )}
+              {tab === 'penalty' && (
+                <PenaltyTab
+                  viewer={{ memberId: member.id, admin: member.isAdmin }}
+                  mine={view.penalties}
+                  today={view.today}
+                  doublingDays={home.settings.penaltyDoublingDays}
+                  onManage={managesPenalties ? () => openSection('penalties') : undefined}
+                />
+              )}
+              {tab === 'me' && <AttendanceTab home={home} view={view} onHome={onHome} />}
+              {tab === 'officer' && (
+                <LazyOfficerTab
+                  today={view.today}
+                  viewer={{ memberId: member.id, administers, isAdmin: member.isAdmin }}
+                  section={navigation.section}
+                  settings={home.settings}
+                  onHome={onHome}
+                />
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+      <SlideScreen open={settingsOpen}>
+        <SettingsScreen
+          home={home}
+          view={view}
+          initialPage={firstPage}
+          onHome={onHome}
+          onClose={() => {
+            setFirstPage(null);
+            setSettingsAt(null);
+          }}
+        />
+      </SlideScreen>
       <TabBar
-        current={tab === 'officer' ? null : tab}
+        current={settingsOpen || tab === 'officer' ? null : tab}
         tabs={MEMBER_TABS}
         penaltyCount={totalRemaining(view.penalties)}
         onSelect={select}
       />
-      {navigation.menuOpen && (
-        <OfficerMenu
-          sections={sections}
-          current={tab === 'officer' ? navigation.section : null}
-          counts={sectionCounts(counts)}
-          onSelect={openSection}
-          onClose={() => navigation.setMenuOpen(false)}
-        />
-      )}
+      <DoneCheck show={cleared} />
+      <OfficerMenu
+        open={navigation.menuOpen}
+        sections={sections}
+        current={tab === 'officer' ? navigation.section : null}
+        counts={sectionCounts(counts)}
+        onSelect={openSection}
+        onClose={() => navigation.setMenuOpen(false)}
+      />
     </>
   );
 }

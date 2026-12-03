@@ -12,6 +12,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { AttendanceRow } from './AttendanceRow.tsx';
 import { NightlyStatus } from './NightlyStatus.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 export function AttendanceSection({ today }: { today: string }) {
   const [date, setDate] = useState(today);
@@ -81,7 +82,7 @@ function AttendanceList({ date, isToday }: { date: string; isToday: boolean }) {
       {data && !data.current && (
         <p className="form-error">今の状態にできませんでした。前に判定した内容を表示しています。</p>
       )}
-      {!data && !error && <p className="empty">読み込み中…</p>}
+      {!data && !error && <Skeleton shape="rows" />}
       {data?.entries.length === 0 && <p className="empty">この日の出欠はありません</p>}
       {groups && data.entries.length > 0 && (
         <>

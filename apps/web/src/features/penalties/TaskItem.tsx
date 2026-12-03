@@ -14,6 +14,8 @@ export function TaskItem({
   completable: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  /** 消化を送った。一覧から消えるまでの間、チェックを出す */
+  const [done, setDone] = useState(false);
 
   if (!operations) {
     return (
@@ -52,6 +54,11 @@ export function TaskItem({
   }
   return (
     <div className="task">
+      {done && (
+        <span className="task-check jump" aria-hidden="true">
+          ✓
+        </span>
+      )}
       <span className="task-content">{task.content}</span>
       <span className="task-actions">
         <button type="button" className="small secondary" onClick={() => setDraft(task.content)}>
@@ -62,7 +69,10 @@ export function TaskItem({
             label="消化済み"
             className="small"
             disabled={sending}
-            onConfirm={() => void run('complete-task', { taskId: task.id })}
+            onConfirm={() => {
+              setDone(true);
+              void run('complete-task', { taskId: task.id }).then((ok) => !ok && setDone(false));
+            }}
           />
         )}
       </span>

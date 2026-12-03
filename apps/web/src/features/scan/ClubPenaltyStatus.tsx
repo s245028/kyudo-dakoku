@@ -4,6 +4,7 @@ import { callFunction } from '../../lib/api.ts';
 import { countPenalties, penaltyHolders, type Penalty } from '../../lib/home.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { CountUp } from '../../components/CountUp.tsx';
 
 const loadClubPenalties = async () => {
   const [board, freeDays] = await Promise.all([
@@ -45,12 +46,15 @@ export function ClubPenaltyStatus({
       <div className="club-penalty-free">
         <p>
           <small>部全体で</small>
-          <strong>罰ゼロ {streak.current}日目</strong>
+          <strong>
+            罰ゼロ <CountUp value={streak.current} />
+            日目
+          </strong>
         </p>
         <p className="club-penalty-best">
           これまでの最長
           <br />
-          {streak.best}日
+          <CountUp value={streak.best} />日
         </p>
       </div>
     );

@@ -26,7 +26,7 @@ export function NoticeForm({ day, kind, sending, onSubmit, onClose }: NoticeForm
   }
 
   return (
-    <form className="form notice-form" onSubmit={submit}>
+    <form className="form notice-form fade-in" onSubmit={submit}>
       <label>
         {label}の理由（必須）
         <textarea

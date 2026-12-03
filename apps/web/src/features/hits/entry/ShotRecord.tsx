@@ -27,10 +27,11 @@ const SHOT_NAMES = { hit: '中り', miss: '外れ', none: '未入力' };
 const nameOf = (shot: Shot) =>
   shot === 1 ? SHOT_NAMES.hit : shot === 0 ? SHOT_NAMES.miss : SHOT_NAMES.none;
 
-function Mark({ shot }: { shot: Shot }) {
+function Mark({ shot, bounce }: { shot: Shot; bounce: boolean }) {
   if (shot === null) return null;
+  const tone = shot ? 'shot-hit' : 'shot-miss';
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={shot ? 'shot-hit' : 'shot-miss'}>
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={bounce ? `${tone} jump` : tone}>
       {shot ? <circle cx="16" cy="16" r="12" /> : <path d="M6 6l20 20M26 6L6 26" />}
     </svg>
   );
@@ -49,6 +50,8 @@ export function ShotRecord({
 }) {
   /** 少なくとも出しておく段の数。足した段や、消して空になった段を残す */
   const [padding, setPadding] = useState(1);
+  /** 最後に押したマス。押すたびにマークが軽く跳ねる */
+  const [pressed, setPressed] = useState<string | null>(null);
   const stored: ShotRow[] = draft?.rows ?? record?.rows ?? [];
   const rows = displayRows(stored, padding);
 
@@ -57,13 +60,15 @@ export function ShotRecord({
     putDraft(target, trimRows(next), record?.revision ?? null);
   }
 
-  const press = (row: number, column: number) =>
+  const press = (row: number, column: number) => {
+    setPressed(`${row}:${column}`);
     change(
       rows.map((shots, r) =>
         r === row ? shots.map((shot, c) => (c === column ? nextShot(shot) : shot)) : shots,
       ),
       rows.length,
     );
+  };
 
   return (
     <section>
@@ -108,7 +113,7 @@ export function ShotRecord({
                   aria-label={`${row + 1}段目の${column + 1}射目：${nameOf(shot)}`}
                   onClick={() => press(row, column)}
                 >
-                  <Mark shot={shot} />
+                  <Mark key={String(shot)} shot={shot} bounce={pressed === `${row}:${column}`} />
                 </button>
               ))}
               <b>{entered ? `${hits}中` : ''}</b>

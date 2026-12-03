@@ -7,6 +7,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { EventRow } from './EventRow.tsx';
 import { ScheduleForm } from './ScheduleForm.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 /** 過ぎた予定をさかのぼって出す日数 */
 const HISTORY_DAYS = 30;
@@ -70,7 +71,7 @@ export function ScheduleSection({
   );
   const list = (items: Item[], empty: string) => (
     <ul className="list">
-      {!data && !error && <li className="empty">読み込み中…</li>}
+      {!data && !error && <Skeleton shape="rows" as="li" />}
       {data && items.length === 0 && <li className="empty">{empty}</li>}
       {items.map((item) =>
         'range' in item ? (

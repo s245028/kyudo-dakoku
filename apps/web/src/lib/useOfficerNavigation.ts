@@ -58,6 +58,7 @@ export function useOfficerNavigation(
     /** 役職の画面の項目を開く */
     openSection: (next: OfficerSection) => {
       setMenuOpen(false);
+      setVisit((count) => count + 1);
       setSection(next);
       setView('officer');
     },

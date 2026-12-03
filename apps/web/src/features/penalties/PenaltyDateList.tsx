@@ -1,5 +1,6 @@
 import { shortDate } from '../../lib/format.ts';
 import type { CountedPenalty } from '../../lib/home.ts';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 /** 残っている罰を、罰になった日の古い順に並べる。名前・理由・残りの数だけで、やることやメモは見せない */
 export function PenaltyDateList({
@@ -10,7 +11,7 @@ export function PenaltyDateList({
   penalties: CountedPenalty[] | null;
   viewerId: string | null;
 }) {
-  if (!penalties) return <p className="list empty">読み込み中…</p>;
+  if (!penalties) return <Skeleton shape="rows" />;
   if (penalties.length === 0) return <p className="list empty">いま罰がある人はいません</p>;
   return (
     <ul className="penalty-dates">

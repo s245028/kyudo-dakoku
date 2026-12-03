@@ -13,6 +13,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { MemberCard } from './MemberCard.tsx';
 import { PendingMember } from './PendingMember.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 type RosterSectionProps = { viewerIsAdmin: boolean; onHome: (home: Home) => void };
 
@@ -69,7 +70,7 @@ export function RosterSection({ viewerIsAdmin, onHome }: RosterSectionProps) {
         <ChoiceRow label="表示する部員" options={labels} value={group} onChange={setGroup} />
       )}
       <ul className="list roster-list">
-        {!roster.data && !roster.error && <li className="empty">読み込み中…</li>}
+        {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
         {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
         {shown.map((member) => (
           <MemberCard

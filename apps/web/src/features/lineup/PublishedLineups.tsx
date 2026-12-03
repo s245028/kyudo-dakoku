@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { LineupBoard } from './LineupBoard.tsx';
+import { Collapse } from '../../components/Collapse.tsx';
 
 type PublishedLineup = {
   part: Part;
@@ -60,9 +61,9 @@ export function PublishedLineups({ memberId, active }: { memberId: string; activ
                 {opened === part ? '閉じる' : '板を見る'}
               </button>
             </div>
-            {opened === part && (
+            <Collapse open={opened === part}>
               <LineupBoard format={format} columns={groups} highlighted={memberId} />
-            )}
+            </Collapse>
           </li>
         ))}
       </ul>

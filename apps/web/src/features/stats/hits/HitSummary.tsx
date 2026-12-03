@@ -1,11 +1,7 @@
-import {
-  formatHitRate,
-  hitRate,
-  rangeLabel,
-  type HitOverview,
-  type StatsPeriod,
-} from '@kyudo/core';
+import { hitRate, rangeLabel, type HitOverview, type StatsPeriod } from '@kyudo/core';
 import { signed } from '../format.ts';
+import { CountUp } from '../../../components/CountUp.tsx';
+import { RateCount } from '../../../components/RateCount.tsx';
 
 const NONE = '―';
 const grouped = (count: number) => count.toLocaleString('ja-JP');
@@ -52,23 +48,29 @@ export function HitSummary({
       <tbody>
         <tr>
           <th scope="row">射数</th>
-          <td className="main-value">{grouped(current.shots)}</td>
+          <td className="main-value">
+            <CountUp value={current.shots} format={(value) => grouped(Math.round(value))} />
+          </td>
           <td>{compare((overview) => overview.shots)}</td>
         </tr>
         <tr>
           <th scope="row">的中数</th>
-          <td className="main-value">{grouped(current.hits)}</td>
+          <td className="main-value">
+            <CountUp value={current.hits} format={(value) => grouped(Math.round(value))} />
+          </td>
           <td>{compare((overview) => overview.hits)}</td>
         </tr>
         <tr>
           <th scope="row">的中率</th>
-          <td className="main-value">{formatHitRate(current)}</td>
+          <td className="main-value">
+            <RateCount tally={current} />
+          </td>
           <td>{now && before ? rateDifference(now, before) : NONE}</td>
         </tr>
         <tr>
           <th scope="row">記録した人</th>
           <td className="main-value">
-            {current.recorders}/{members}人
+            <CountUp value={current.recorders} />/{members}人
           </td>
           <td>{compare((overview) => overview.recorders)}</td>
         </tr>

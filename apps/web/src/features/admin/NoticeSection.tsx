@@ -14,6 +14,7 @@ import { useRemote } from '../../lib/useRemote.ts';
 import { JoinSection } from './JoinSection.tsx';
 import { NoticeRow } from './NoticeRow.tsx';
 import { ProxyNoticeForm } from './ProxyNoticeForm.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
 
 /** 判断を変えられるように、さかのぼって出す日数 */
 const HISTORY_DAYS = 7;
@@ -53,7 +54,7 @@ export function NoticeSection({
 
   const list = (notices: StoredException[], empty: string) => (
     <ul className="list">
-      {!data && !error && <li className="empty">読み込み中…</li>}
+      {!data && !error && <Skeleton shape="rows" as="li" />}
       {data && notices.length === 0 && <li className="empty">{empty}</li>}
       {notices.map((notice) => (
         <NoticeRow

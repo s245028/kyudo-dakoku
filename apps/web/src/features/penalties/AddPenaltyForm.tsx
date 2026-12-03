@@ -54,7 +54,7 @@ export function AddPenaltyForm({
         {open ? '閉じる' : '＋ 罰をつける'}
       </button>
       {open && (
-        <form className="form add-penalty" onSubmit={(event) => void submit(event)}>
+        <form className="form add-penalty fade-in" onSubmit={(event) => void submit(event)}>
           <MemberPicker members={members} onChoose={setTarget} />
           <label>
             理由

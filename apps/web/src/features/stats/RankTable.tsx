@@ -1,5 +1,7 @@
 import { rankDescending } from '@kyudo/core';
 import { Fragment, useState, type ReactNode } from 'react';
+import { Collapse } from '../../components/Collapse.tsx';
+import { CountUp } from '../../components/CountUp.tsx';
 
 export type RankRow<K extends string> = {
   id: string;
@@ -36,6 +38,8 @@ export function RankTable<K extends string>({
     (row) => row.values[sorted],
   );
   const shown = all ? ranked : ranked.slice(0, FIRST_SHOWN);
+  // 「全員を表示」で増えた行は、表の行なので高さを伸ばさず、フェードして出す
+  const extra = new Set(all ? ranked.slice(FIRST_SHOWN).map((row) => row.id) : []);
 
   return (
     <>
@@ -67,7 +71,7 @@ export function RankTable<K extends string>({
         <tbody>
           {shown.map((row) => (
             <Fragment key={row.id}>
-              <tr>
+              <tr className={extra.has(row.id) ? 'fade-in' : undefined}>
                 <td className="rank">{row.rank}</td>
                 <th scope="row" className="name">
                   <button
@@ -81,15 +85,18 @@ export function RankTable<K extends string>({
                 </th>
                 {keys.map((key) => (
                   <td key={key} className={key === sorted ? 'sorted' : undefined}>
-                    {formats[key]?.(row.values[key]) ?? row.values[key]}
+                    <CountUp
+                      value={row.values[key]}
+                      format={formats[key] ?? ((value) => String(Math.round(value)))}
+                    />
                   </td>
                 ))}
               </tr>
-              {opened === row.id && (
-                <tr className="rank-detail">
-                  <td colSpan={keys.length + 2}>{row.detail}</td>
-                </tr>
-              )}
+              <tr className="rank-detail">
+                <td colSpan={keys.length + 2}>
+                  <Collapse open={opened === row.id}>{row.detail}</Collapse>
+                </td>
+              </tr>
             </Fragment>
           ))}
         </tbody>

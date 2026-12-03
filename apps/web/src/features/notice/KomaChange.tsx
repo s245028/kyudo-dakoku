@@ -85,7 +85,7 @@ export function KomaChangeForm({
   }
 
   return (
-    <form className="form notice-form" onSubmit={submit}>
+    <form className="form notice-form fade-in" onSubmit={submit}>
       <label>
         変更後の内容
         <select value={kind} onChange={(event) => setKind(event.target.value)}>

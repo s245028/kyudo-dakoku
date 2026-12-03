@@ -15,6 +15,8 @@ import type { RosterEntry } from '../../lib/queries.ts';
 import { DeleteMember } from './DeleteMember.tsx';
 import { Options } from './Options.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
+import { Collapse } from '../../components/Collapse.tsx';
+import { useSavedFlash } from '../../lib/useSavedFlash.ts';
 
 type MemberCardProps = {
   member: RosterEntry;
@@ -25,6 +27,7 @@ type MemberCardProps = {
 
 export function MemberCard({ member, viewerIsAdmin, sending, run }: MemberCardProps) {
   const [open, setOpen] = useState(false);
+  const saved = useSavedFlash();
   const refusal = adminOnlyRefusal({
     actorIsAdmin: viewerIsAdmin,
     targetIsAdmin: member.isAdmin,
@@ -35,11 +38,14 @@ export function MemberCard({ member, viewerIsAdmin, sending, run }: MemberCardPr
     const { isAdmin, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
     // 管理者の指定は、管理者だけが送る
     const changes = viewerIsAdmin ? { ...fields, isAdmin: isAdmin === 'on' } : fields;
-    if (await run('admin-update-member', { memberId: member.id, changes })) setOpen(false);
+    if (await run('admin-update-member', { memberId: member.id, changes })) {
+      setOpen(false);
+      saved.mark();
+    }
   }
 
   return (
-    <li className="expandable">
+    <li className={saved.flashing ? 'expandable flash' : 'expandable'}>
       <button
         type="button"
         className="expand-toggle"
@@ -57,53 +63,58 @@ export function MemberCard({ member, viewerIsAdmin, sending, run }: MemberCardPr
           {!member.linked && '・スマホ未登録'}
         </span>
       </button>
-      {open && refusal && <p className="row-note">{refusal}</p>}
-      {open && !refusal && (
-        <form className="form" onSubmit={(event) => void save(event)}>
-          <label>
-            名前
-            <input name="name" defaultValue={member.name} maxLength={30} required />
-          </label>
-          <label>
-            学年
-            <select name="grade" defaultValue={member.grade}>
-              <Options values={GRADES} labels={GRADE_LABELS} />
-            </select>
-          </label>
-          <label>
-            役職
-            <select name="role" defaultValue={member.role}>
-              <Options values={ROLES} labels={ROLE_LABELS} />
-            </select>
-          </label>
-          {viewerIsAdmin && (
-            <label className="check">
-              <input type="checkbox" name="isAdmin" defaultChecked={member.isAdmin} />
-              {ADMIN_LABEL}（アプリの管理。役職と別に指定します）
-            </label>
-          )}
-          <label>
-            状態
-            <select name="status" defaultValue={member.status}>
-              <Options values={MEMBER_STATUSES} labels={STATUS_LABELS} />
-            </select>
-          </label>
-          <label>
-            引退日（引退のとき。空なら今日）
-            <input type="date" name="retiredOn" defaultValue={member.retiredOn ?? ''} />
-          </label>
-          <button type="submit" disabled={sending}>
-            保存
-          </button>
-          <ConfirmButton
-            label="再登録を許可する（スマホを替えたとき）"
-            className="secondary"
-            disabled={sending || !member.linked}
-            onConfirm={() => void run('admin-reset-device', { memberId: member.id })}
-          />
-        </form>
-      )}
-      {open && !refusal && <DeleteMember member={member} sending={sending} run={run} />}
+      <Collapse open={open}>
+        {refusal ? (
+          <p className="row-note">{refusal}</p>
+        ) : (
+          <>
+            <form className="form" onSubmit={(event) => void save(event)}>
+              <label>
+                名前
+                <input name="name" defaultValue={member.name} maxLength={30} required />
+              </label>
+              <label>
+                学年
+                <select name="grade" defaultValue={member.grade}>
+                  <Options values={GRADES} labels={GRADE_LABELS} />
+                </select>
+              </label>
+              <label>
+                役職
+                <select name="role" defaultValue={member.role}>
+                  <Options values={ROLES} labels={ROLE_LABELS} />
+                </select>
+              </label>
+              {viewerIsAdmin && (
+                <label className="check">
+                  <input type="checkbox" name="isAdmin" defaultChecked={member.isAdmin} />
+                  {ADMIN_LABEL}（アプリの管理。役職と別に指定します）
+                </label>
+              )}
+              <label>
+                状態
+                <select name="status" defaultValue={member.status}>
+                  <Options values={MEMBER_STATUSES} labels={STATUS_LABELS} />
+                </select>
+              </label>
+              <label>
+                引退日（引退のとき。空なら今日）
+                <input type="date" name="retiredOn" defaultValue={member.retiredOn ?? ''} />
+              </label>
+              <button type="submit" disabled={sending}>
+                保存
+              </button>
+              <ConfirmButton
+                label="再登録を許可する（スマホを替えたとき）"
+                className="secondary"
+                disabled={sending || !member.linked}
+                onConfirm={() => void run('admin-reset-device', { memberId: member.id })}
+              />
+            </form>
+            <DeleteMember member={member} sending={sending} run={run} />
+          </>
+        )}
+      </Collapse>
     </li>
   );
 }

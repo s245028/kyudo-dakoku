@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { callAction, messageOf } from './api.ts';
+import { markSending } from './busy.ts';
 
 /** 書き込みの操作を実行する。成功したら true */
 export type RunAction = (action: string, params: object) => Promise<boolean>;
@@ -16,6 +17,7 @@ export function useAction() {
     done?: (reply: T) => unknown,
   ): Promise<boolean> {
     setSending(true);
+    markSending(true);
     setError('');
     try {
       const reply = await callAction<T>(action, params);
@@ -26,6 +28,7 @@ export function useAction() {
       return false;
     } finally {
       setSending(false);
+      markSending(false);
     }
   }
 
