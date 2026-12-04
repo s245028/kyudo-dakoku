@@ -1,4 +1,5 @@
-import { ownPenaltyRefusal } from '@kyudo/core';
+import { ownPenaltyRefusal, penaltyElapsedDays } from '@kyudo/core';
+import { ElapsedGauge } from './ElapsedGauge.tsx';
 import { shortDate } from '../../lib/format.ts';
 import { doublesTomorrow, type CountedPenalty } from '../../lib/home.ts';
 import type { PenaltyOperations, PenaltyViewer } from './operations.ts';
@@ -10,11 +11,15 @@ export function PenaltyItem({
   penalty,
   viewer,
   operations,
+  today,
+  doublingDays,
   onAssign,
 }: {
   penalty: CountedPenalty;
   viewer: PenaltyViewer;
   operations: PenaltyOperations;
+  today: string;
+  doublingDays: number;
   /** まだ決まっていないやることを、まとめて決める画面を開く */
   onAssign: () => void;
 }) {
@@ -23,7 +28,14 @@ export function PenaltyItem({
     actorIsAdmin: viewer.admin,
     ownerId: penalty.memberId,
   });
-  /** つけ間違いの取り消し。自分の罰や、1個でも消化した罰はできない */
+  const urgent = doublesTomorrow(penalty);
+  const elapsed = penaltyElapsedDays({
+    date: penalty.date,
+    countedFrom: penalty.countedFrom,
+    today,
+  });
+  const elapsedText = elapsed === 0 ? '当日' : `${elapsed}日経過`;
+  /** 取り消し（つけ間違い）。自分の罰や、1個でも消化した罰はできない */
   const cancellable = !refusal && penalty.paid === 0;
   return (
     <li className="penalty-item">
@@ -41,10 +53,10 @@ export function PenaltyItem({
         )}
       </div>
       <div className="penalty-item-body">
-        <p className="penalty-item-days" data-urgent={doublesTomorrow(penalty)}>
-          {doublesTomorrow(penalty)
-            ? '⚠ 明日、残りが2倍'
-            : `あと${penalty.daysToDouble}日で、残りが2倍`}
+        <p className="penalty-item-days" data-urgent={urgent}>
+          <span>{urgent ? `${elapsedText}・明日2倍` : elapsedText}</span>
+          <ElapsedGauge elapsedDays={elapsed} doublingDays={doublingDays} urgent={urgent} />
+          <span className="visually-hidden">次に2倍になるまで あと{penalty.daysToDouble}日</span>
           {penalty.countedFrom && (
             <span className="penalty-counted">（{shortDate(penalty.countedFrom)}から数える）</span>
           )}

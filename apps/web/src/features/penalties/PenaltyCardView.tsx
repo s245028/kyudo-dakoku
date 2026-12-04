@@ -9,12 +9,19 @@ export function PenaltyCardView({
   card,
   viewer,
   operations,
+  today,
+  doublingDays,
   onAssign,
+  onHistory,
 }: {
   card: PenaltyCard;
   viewer: PenaltyViewer;
   operations: PenaltyOperations;
+  today: string;
+  doublingDays: number;
   onAssign: (penalty: CountedPenalty) => void;
+  /** この人の履歴を開く */
+  onHistory: () => void;
 }) {
   const [open, setOpen] = useState(card.unassigned > 0 || card.doublesTomorrow);
   const waiting = card.unassigned === 0 && card.openTasks > 0;
@@ -51,10 +58,15 @@ export function PenaltyCardView({
               penalty={penalty}
               viewer={viewer}
               operations={operations}
+              today={today}
+              doublingDays={doublingDays}
               onAssign={() => onAssign(penalty)}
             />
           ))}
         </ul>
+        <button type="button" className="history-link" onClick={onHistory}>
+          この人の履歴 ›
+        </button>
       </Collapse>
     </li>
   );
