@@ -1,8 +1,10 @@
 import {
   canAdminister,
   canEditLineups,
+  canEnterNotices,
   canManageSelections,
   canRecordClubTachi,
+  canRunDailyDuties,
   canManagePenalties,
   isEnrolled,
   STATUS_LABELS,
@@ -39,9 +41,15 @@ export async function requireEnrolledMember(tx: Sql, userId: string): Promise<Me
  * 管理の操作をする人。`id` は部員の id で、管理者ログイン（部員ではない）は null。
  * 記録した人の列には、この `id` をそのまま入れる。
  * `isAdmin` は、管理者ログインか、管理者に指定された部員。
- * `administers` は、主将と同じ管理の操作もできるか。
+ * `administers` は、主将だけの操作（アプリの設定・代替わり・役職の変更・部員の削除）もできるか。
+ * `runsDaily` は、主将の代わりに毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）ができるか。
  */
-export type Actor = { id: string | null; isAdmin: boolean; administers: boolean };
+export type Actor = {
+  id: string | null;
+  isAdmin: boolean;
+  administers: boolean;
+  runsDaily: boolean;
+};
 
 export async function isAdmin(tx: Sql, userId: string): Promise<boolean> {
   const [admin] = await tx`select 1 from public.admins where auth_user_id = ${userId}`;
@@ -56,17 +64,43 @@ async function requireActor(
   allows: (member: MemberRow) => boolean,
   refusal: string,
 ): Promise<Actor> {
-  if (await isAdmin(tx, userId)) return { id: null, isAdmin: true, administers: true };
+  if (await isAdmin(tx, userId)) {
+    return { id: null, isAdmin: true, administers: true, runsDaily: true };
+  }
   const member = await findMemberByDevice(tx, userId);
   if (!member || !allows(member)) throw new AppError(refusal);
-  return { id: member.id, isAdmin: member.isAdmin, administers: canAdminister(member) };
+  return {
+    id: member.id,
+    isAdmin: member.isAdmin,
+    administers: canAdminister(member),
+    runsDaily: canRunDailyDuties(member),
+  };
 }
 
 export const requireOfficer = (tx: Sql, userId: string) =>
   requireActor(tx, userId, canManagePenalties, 'この操作ができるのは、副務と管理者だけです。');
 
+/** 主将だけの操作（アプリの設定・代替わり・役職の変更・部員の削除） */
 export const requireCaptain = (tx: Sql, userId: string) =>
   requireActor(tx, userId, canAdminister, 'この操作ができるのは、主将と管理者だけです。');
+
+/** 毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）。主将の代わりに、副将もできる */
+export const requireDailyDuty = (tx: Sql, userId: string) =>
+  requireActor(
+    tx,
+    userId,
+    canRunDailyDuties,
+    'この操作ができるのは、主将・男子副将・女子副将・管理者だけです。',
+  );
+
+/** 連絡と授業のコマを入れる。毎日の仕事ができる人と、主務（承認はしない） */
+export const requireNoticeEntry = (tx: Sql, userId: string) =>
+  requireActor(
+    tx,
+    userId,
+    canEnterNotices,
+    '連絡を入れられるのは、主将・男子副将・女子副将・主務・管理者だけです。',
+  );
 
 export const requireLineupEditor = (tx: Sql, userId: string) =>
   requireActor(

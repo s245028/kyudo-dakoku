@@ -251,7 +251,7 @@ describe('管理者に指定した部員', () => {
 describe('男子副将・女子副将・主務・会計', () => {
   const roles = ['men_vice_captain', 'women_vice_captain', 'chief_manager', 'treasurer'] as const;
 
-  it.each(roles)('%s を指定でき、権限は部員と同じ', async (role) => {
+  it.each(roles)('%s を指定できる。副将は毎日の仕事ができ、ほかは部員と同じ', async (role) => {
     const device = await signInDevice();
     const { id } = await insertMember(sql, { auth_user_id: device.userId });
     await insertMember(sql);
@@ -260,7 +260,9 @@ describe('男子副将・女子副将・主務・会計', () => {
       ok: true,
     });
     const { data } = await device.client.from('members').select('id');
-    expect(data).toEqual([{ id }]);
-    expect(await run('admin-rejudge', { date: DATE }, device.userId)).toMatchObject({ ok: false });
+    const vice = role === 'men_vice_captain' || role === 'women_vice_captain';
+    // 副将は名簿（全員）を読め、判定し直せる。主務・会計は部員と同じで、自分の行だけ
+    expect(data).toHaveLength(vice ? 2 : 1);
+    expect((await run('admin-rejudge', { date: DATE }, device.userId)).ok).toBe(vice);
   });
 });

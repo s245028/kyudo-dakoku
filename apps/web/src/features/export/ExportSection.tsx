@@ -6,7 +6,7 @@ export function ExportSection({
   canExportData,
 }: {
   today: string;
-  /** 記録の一覧も書き出せる人（主将と管理者）か */
+  /** 記録の一覧も書き出せる人（主将・副将・管理者）か */
   canExportData: boolean;
 }) {
   return (

@@ -149,7 +149,7 @@ export function NoticeCard({ day, sending, run }: { day: NoticeDay } & CardActio
   if (!notice) return null;
   const rejected = notice.state === 'rejected';
   const blocked = [
-    ...(notice.selfSubmitted ? [] : ['主将が入力した連絡のため、変更できません']),
+    ...(notice.selfSubmitted ? [] : ['役職が入力した連絡のため、変更できません']),
     CLOSED_MESSAGE,
   ];
 
@@ -299,7 +299,7 @@ function NoticeEditForm(props: {
           required
         />
       </label>
-      <p className="sent-note">送ると、主将の承認待ちに戻ります。</p>
+      <p className="sent-note">送ると、承認待ちに戻ります。</p>
       <EditButtons sending={props.sending} disabled={!reason.trim()} onClose={props.onClose} />
     </form>
   );
@@ -345,7 +345,7 @@ function KomaEditForm(props: {
           required
         />
       </label>
-      <p className="sent-note">送ると、主将の承認待ちに戻ります。</p>
+      <p className="sent-note">送ると、承認待ちに戻ります。</p>
       <EditButtons sending={props.sending} disabled={!reason.trim()} onClose={props.onClose} />
     </form>
   );

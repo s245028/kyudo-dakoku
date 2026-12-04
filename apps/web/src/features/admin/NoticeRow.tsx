@@ -17,10 +17,8 @@ import type { StoredException } from '../../lib/queries.ts';
 import type { RunAction } from '../../lib/useAction.ts';
 import { Collapse } from '../../components/Collapse.tsx';
 
-/** 承認の対象でない連絡の説明 */
-function untargetedLabel(notice: StoredException): string {
-  return notice.selfSubmitted ? '締め切り後（連絡遅れ）' : '主将の入力';
-}
+/** 承認の対象でない連絡（部員が締め切り後に出したもの）の説明 */
+const OVERDUE_LABEL = '締め切り後（連絡遅れ）';
 
 function contactText(contactedAt: string): string {
   const at = new Date(contactedAt);
@@ -69,9 +67,10 @@ export function NoticeRow({ notice, rules, name, sending, run, readOnly }: Notic
       <p className="notice-row-title">
         <strong>
           {dateWithWeekday(notice.date)} {name}
+          {notice.selfSubmitted && <small className="entered-tag">本人</small>}
         </strong>
         <span className={`notice-state notice-state-${approval ?? 'none'}`}>
-          {approval ? APPROVAL_LABELS[approval] : untargetedLabel(notice)}
+          {approval ? APPROVAL_LABELS[approval] : OVERDUE_LABEL}
         </span>
       </p>
       <p className="sub">

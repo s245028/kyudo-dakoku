@@ -44,7 +44,7 @@ export function NoticeForm({ day, kind, sending, onSubmit, onClose }: NoticeForm
       ) : (
         <p className="sub">
           締め切りは{dateWithWeekday(day.date)} {toClockTime(day.limit)}
-          です。主将が承認するまで「承認待ち」になります。
+          です。主将か副将が承認するまで「承認待ち」になります。
         </p>
       )}
       <button type="submit" disabled={sending || !reason.trim()}>

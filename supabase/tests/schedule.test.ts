@@ -238,9 +238,9 @@ describe('予定を読む', () => {
     return data?.map((row: { memo: string }) => row.memo);
   };
 
-  it('4役は役職の側が入れた予定だけを読め、理由のある連絡と申請は読めない', async () => {
-    expect(await memos('womenVice')).toEqual(['公欠']);
-    expect(await memos('chief')).toEqual(['公欠']);
+  it('主将・副将・主務は、連絡の承認のために連絡と申請も読める', async () => {
+    expect(await memos('womenVice')).toHaveLength(3);
+    expect(await memos('chief')).toHaveLength(3);
     expect(await memos('captain')).toHaveLength(3);
   });
 

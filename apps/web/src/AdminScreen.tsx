@@ -24,6 +24,8 @@ const VIEWER = { memberId: null, admin: true };
 const OFFICER_VIEWER = {
   memberId: null,
   administers: true,
+  runsDaily: true,
+  entersNotices: true,
   isAdmin: true,
   managesSelections: true,
   recordsClubTachi: true,
@@ -91,6 +93,7 @@ export function AdminScreen({
               section={navigation.section}
               settings={home.settings}
               onHome={onHome}
+              onOpenSection={openSection}
             />
             <NotificationCard
               description={`届いた連絡・申請・部員登録を知らせます。${ICON_BADGE_NOTE}`}

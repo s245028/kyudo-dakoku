@@ -10,11 +10,13 @@ type AttendanceRowProps = {
   entry: AttendanceEntry & { name: string };
   sending: boolean;
   run: RunAction;
+  /** 右上に、この人の判定を出す（要確認の中は見出しが判定ごとではないため） */
+  showJudgement?: boolean;
 };
 
 const clock = (instant: string | null) => (instant ? toClockTime(new Date(instant)) : '—');
 
-export function AttendanceRow({ entry, sending, run }: AttendanceRowProps) {
+export function AttendanceRow({ entry, sending, run, showJudgement = false }: AttendanceRowProps) {
   const [open, setOpen] = useState(false);
   const saved = useSavedFlash();
 
@@ -42,7 +44,10 @@ export function AttendanceRow({ entry, sending, run }: AttendanceRowProps) {
             {clock(entry.lastOut)}
           </small>
         </span>
-        {entry.manualResult && <small className="sub manual-mark">手動</small>}
+        <span className="row-side">
+          {showJudgement && <b>{JUDGEMENT_LABELS[entry.finalResult]}</b>}
+          {entry.manualResult && <small className="sub manual-mark">手動</small>}
+        </span>
       </button>
       {entry.note && <p className="row-note">{entry.note}</p>}
       <Collapse open={open}>

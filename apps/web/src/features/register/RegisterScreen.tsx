@@ -93,7 +93,7 @@ export function RegisterScreen({ onRegistered, onTransferred }: RegisterScreenPr
           登録する
         </button>
       </form>
-      <p className="hint">登録後に授業のコマを入力します。主将が承認すると打刻できます。</p>
+      <p className="hint">登録後に授業のコマを入力します。主将か副将が承認すると打刻できます。</p>
       <AdminLogin />
     </>
   );

@@ -1,5 +1,5 @@
 import {
-  canAdminister,
+  canRunDailyDuties,
   canManagePenalties,
   GRADE_LABELS,
   WEEK_START_LABELS,
@@ -135,12 +135,12 @@ export function SettingsScreen({ home, view, initialPage, onHome, onClose }: Set
           {page === 'notification' && (
             <NotificationCard
               description={[
-                canAdminister(member)
+                canRunDailyDuties(member)
                   ? '届いた連絡・申請・部員登録と、自分の分の承認・却下を知らせます。'
                   : '連絡・申請の承認と却下を知らせます。',
                 member.role === 'vice' ? '罰の割り当て待ちも知らせます。' : '',
                 // 数字を出す相手は、対応を待つものがある役職
-                canAdminister(member) || canManagePenalties(member) ? ICON_BADGE_NOTE : '',
+                canRunDailyDuties(member) || canManagePenalties(member) ? ICON_BADGE_NOTE : '',
               ].join('')}
             />
           )}

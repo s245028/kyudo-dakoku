@@ -21,6 +21,10 @@ export type OfficerTabProps = {
   viewer: {
     memberId: string | null;
     administers: boolean;
+    /** 主将の代わりに、毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）ができるか */
+    runsDaily: boolean;
+    /** 連絡と授業のコマを入れられるか（主務は入れるだけで、承認はしない） */
+    entersNotices: boolean;
     isAdmin: boolean;
     /** 選考の作成・設定・メンバーの印を変えられるか（副務は見るだけ） */
     managesSelections: boolean;
@@ -30,6 +34,8 @@ export type OfficerTabProps = {
   section: OfficerSection;
   settings: HomeData['settings'];
   onHome: (home: Home) => void;
+  /** ほかの項目を開く（出欠の判定から連絡の承認へ移るときに使う） */
+  onOpenSection: (section: OfficerSection) => void;
 };
 
 /** 役職のある人の画面。左上の3本線から項目を選ぶ */
@@ -42,10 +48,25 @@ export function OfficerTab(props: OfficerTabProps) {
   );
 }
 
-function SectionContent({ section, today, viewer, settings, onHome }: OfficerTabProps) {
+function SectionContent({
+  section,
+  today,
+  viewer,
+  settings,
+  onHome,
+  onOpenSection,
+}: OfficerTabProps) {
   switch (section) {
     case 'notices':
-      return <NoticeSection today={today} onHome={onHome} readOnly={!viewer.administers} />;
+      return (
+        <NoticeSection
+          today={today}
+          onHome={onHome}
+          canReview={viewer.runsDaily}
+          canEnter={viewer.entersNotices}
+          canEnterPast={viewer.runsDaily}
+        />
+      );
     case 'lineup':
       return <LineupSection />;
     case 'clubTachi':
@@ -59,7 +80,7 @@ function SectionContent({ section, today, viewer, settings, onHome }: OfficerTab
         />
       );
     case 'attendance':
-      return <AttendanceSection today={today} />;
+      return <AttendanceSection today={today} onOpenNotices={() => onOpenSection('notices')} />;
     case 'penalties':
       return (
         <PenaltyManage
@@ -73,22 +94,13 @@ function SectionContent({ section, today, viewer, settings, onHome }: OfficerTab
         />
       );
     case 'clubSchedule':
-    case 'memberSchedule':
-      return (
-        <ScheduleSection
-          // 部全体と部員ごとは、読み込み直して切り替える
-          key={section}
-          scope={section === 'clubSchedule' ? 'club' : 'member'}
-          today={today}
-          canEditPast={viewer.administers}
-        />
-      );
+      return <ScheduleSection today={today} canEditPast={viewer.administers} />;
     case 'roster':
       return <RosterSection viewerIsAdmin={viewer.isAdmin} onHome={onHome} />;
     case 'stats':
       return <StatsSection today={today} />;
     case 'export':
-      return <ExportSection today={today} canExportData={viewer.administers} />;
+      return <ExportSection today={today} canExportData={viewer.runsDaily} />;
     case 'practiceTimes':
       return <PracticeTimesSection />;
     case 'appSettings':

@@ -10,7 +10,7 @@ import {
   type NoticeRequest,
   type PushSubject,
 } from '../../../../packages/core/src/index.ts';
-import { requireCaptain, requireEnrolledMember, type RequestContext } from '../context.ts';
+import { requireDailyDuty, requireEnrolledMember, type RequestContext } from '../context.ts';
 import { inTransaction } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { judgeDate } from '../judge.ts';
@@ -88,7 +88,7 @@ export async function reviewNotice(context: RequestContext, params: Params) {
   const today = toPracticeDate(now);
 
   const reviewed = await inTransaction(sql, async (tx) => {
-    const reviewer = await requireCaptain(tx, userId);
+    const reviewer = await requireDailyDuty(tx, userId);
     // 打刻や本人の出し直しと重ならないよう、部員を先にロックする
     await tx`select 1 from public.members
       where id = (select member_id from public.exceptions where id = ${id}) for update`;

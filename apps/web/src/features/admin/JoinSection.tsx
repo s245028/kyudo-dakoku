@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { MemberPicker } from '../../components/MemberPicker.tsx';
 import { dateWithWeekday } from '../../lib/format.ts';
-import type { RosterEntry, StoredException } from '../../lib/queries.ts';
+import type { DirectoryEntry, StoredException } from '../../lib/queries.ts';
 import type { RunAction } from '../../lib/useAction.ts';
 
-/** 引退した人の、今日以降の参加。本人がアプリで登録するほか、主将が入れられる */
+/** 引退した人の、今日以降の参加。本人がアプリで登録するほか、主将・副将が入れられる */
 export function JoinSection({
   joins,
   members,
@@ -15,14 +15,14 @@ export function JoinSection({
   run,
 }: {
   joins: StoredException[];
-  members: RosterEntry[];
+  members: DirectoryEntry[];
   today: string;
   sending: boolean;
   readOnly: boolean;
   run: RunAction;
 }) {
   const [message, setMessage] = useState('');
-  const retired = members.filter((member) => member.approved && member.status === 'retired');
+  const retired = members.filter((member) => member.status === 'retired');
   const nameOf = (memberId: string | null) =>
     members.find((member) => member.id === memberId)?.name ?? '不明';
 

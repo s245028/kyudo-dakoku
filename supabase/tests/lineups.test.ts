@@ -159,7 +159,7 @@ const lineupDay = async (who: Who) => {
 
 describe('立ち順を作る人', () => {
   it.each(['men_vice_captain', 'women_vice_captain', 'chief_manager'])(
-    '%s は作れて、連絡の理由は読めない',
+    '%s は作れる。立ち順の材料には連絡の理由が入らない',
     async (role) => {
       await sql`update public.members set role = ${role} where id = ${ids.other}`;
       await sql`insert into public.exceptions (date, member_id, kind, memo)
@@ -170,7 +170,10 @@ describe('立ち順を作る人', () => {
       expect(day).toMatchObject({ lineups: [{ updatedBy: 'other' }] });
       expect(day!.exceptions).toHaveLength(1);
       expect(JSON.stringify(day)).not.toContain('ないしょ');
-      expect((await devices.other.client.from('exceptions').select('memo')).data).toEqual([]);
+      // 連絡の承認で読むための権限（副将・主務）。立ち順の材料の関数とは別
+      expect((await devices.other.client.from('exceptions').select('memo')).data).toEqual([
+        { memo: 'ないしょの事情' },
+      ]);
     },
   );
 

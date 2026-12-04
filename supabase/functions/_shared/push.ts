@@ -158,7 +158,7 @@ async function notifyOfficers(
   }
 }
 
-/** 主将と管理者に知らせる。 */
+/** 主将・副将・管理者に知らせる（連絡の承認待ちが増えたとき）。 */
 export const notifyManagers = (context: OfficerContext, message: PushMessage) =>
   notifyOfficers(context, loadManagers, message);
 
@@ -166,19 +166,21 @@ export const notifyManagers = (context: OfficerContext, message: PushMessage) =>
 export const notifyPenaltyWaiting = (context: OfficerContext) =>
   notifyOfficers(context, loadViceOfficers, PENALTY_WAITING_MESSAGE);
 
-/** 主将と管理者（部員と管理者ログイン） */
+/** 主将・副将・管理者（部員と管理者ログイン） */
 async function loadManagers(sql: Sql): Promise<Officer[]> {
   return sql<Officer[]>`
     select auth_user_id as "userId", role, is_admin as "isAdmin", status, approved
     from public.members
-    where approved and status in ('active', 'retired') and (role = 'captain' or is_admin)
+    where approved and status in ('active', 'retired')
+      and (role in ('captain', 'men_vice_captain', 'women_vice_captain') or is_admin)
       and auth_user_id is not null
     union all
     select auth_user_id, 'member', true, 'active', true from public.admins a
     where not exists (
       select 1 from public.members m
       where m.auth_user_id = a.auth_user_id and m.approved
-        and m.status in ('active', 'retired') and (m.role = 'captain' or m.is_admin))`;
+        and m.status in ('active', 'retired')
+        and (m.role in ('captain', 'men_vice_captain', 'women_vice_captain') or m.is_admin))`;
 }
 
 async function loadViceOfficers(sql: Sql): Promise<Officer[]> {

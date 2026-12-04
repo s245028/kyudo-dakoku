@@ -1,5 +1,7 @@
 import {
   canAdminister,
+  canEnterNotices,
+  canRunDailyDuties,
   canCorrectHits,
   canRecordClubTachi,
   canManagePenalties,
@@ -53,9 +55,10 @@ export function MainScreen(props: MainScreenProps) {
   const sections = officerSections(member);
   const officer = sections.length > 0;
   const administers = canAdminister(member);
+  const runsDaily = canRunDailyDuties(member);
   const pending = {
-    notices: administers ? (home.pendingNotices ?? 0) : 0,
-    members: administers ? (home.pendingMembers ?? 0) : 0,
+    notices: runsDaily ? (home.pendingNotices ?? 0) : 0,
+    members: runsDaily ? (home.pendingMembers ?? 0) : 0,
   };
   const navigation = useOfficerNavigation(props.initialTab, sections, pending);
   // 設定は、開いたときの画面の回数を覚えておく。タブを選ぶか通知で開き直すと回数が変わり、閉じる。
@@ -194,6 +197,8 @@ export function MainScreen(props: MainScreenProps) {
                   viewer={{
                     memberId: member.id,
                     administers,
+                    runsDaily,
+                    entersNotices: canEnterNotices(member),
                     isAdmin: member.isAdmin,
                     managesSelections: canManageSelections(member),
                     recordsClubTachi: canRecordClubTachi(member),
@@ -201,6 +206,7 @@ export function MainScreen(props: MainScreenProps) {
                   section={navigation.section}
                   settings={home.settings}
                   onHome={onHome}
+                  onOpenSection={openSection}
                 />
               )}
             </div>

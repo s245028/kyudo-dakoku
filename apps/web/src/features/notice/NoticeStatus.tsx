@@ -13,7 +13,7 @@ export function NoticeStatus({ notice }: { notice: SentNotice }) {
       </p>
       {notice.reason && <p className="sub">理由：{notice.reason}</p>}
       {notice.rejectionReason && <p className="sub">却下の理由：{notice.rejectionReason}</p>}
-      {!notice.selfSubmitted && <p className="sub">主将が入力した連絡です</p>}
+      {!notice.selfSubmitted && <p className="sub">役職が入力した連絡です</p>}
     </div>
   );
 }

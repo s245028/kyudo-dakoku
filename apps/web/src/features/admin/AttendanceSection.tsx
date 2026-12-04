@@ -4,7 +4,7 @@ import {
   groupAttendance,
   type AttendanceGroup,
 } from '@kyudo/core';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { callAction } from '../../lib/api.ts';
 import { loadAttendance, loadExceptionsOn, loadRoster } from '../../lib/queries.ts';
@@ -14,11 +14,33 @@ import { AttendanceRow } from './AttendanceRow.tsx';
 import { NightlyStatus } from './NightlyStatus.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 
-export function AttendanceSection({ today }: { today: string }) {
+export function AttendanceSection({
+  today,
+  onOpenNotices,
+}: {
+  today: string;
+  /** 連絡の承認を開く */
+  onOpenNotices?: () => void;
+}) {
   const [date, setDate] = useState(today);
+  /** 選んでいる日の、承認待ちの連絡の数 */
+  const [pendingNotices, setPendingNotices] = useState(0);
 
   return (
     <>
+      <p className="attendance-intro">
+        <strong>練習の当日</strong>に、打刻からだれが出席・遅刻・欠席かを見て、
+        <strong>違っていれば直します</strong>。
+      </p>
+      {pendingNotices > 0 &&
+        (onOpenNotices ? (
+          <button type="button" className="pending-notice-band" onClick={onOpenNotices}>
+            <span>この日に承認待ちの連絡が{pendingNotices}件あります</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        ) : (
+          <p className="pending-notice-band">この日に承認待ちの連絡が{pendingNotices}件あります</p>
+        ))}
       <div className="form">
         <label>
           日付
@@ -26,18 +48,35 @@ export function AttendanceSection({ today }: { today: string }) {
             type="date"
             value={date}
             max={today}
-            onChange={(event) => event.target.value && setDate(event.target.value)}
+            onChange={(event) => {
+              if (!event.target.value) return;
+              setPendingNotices(0);
+              setDate(event.target.value);
+            }}
           />
         </label>
       </div>
       {/* 日付を変えたら読み込み直す */}
-      <AttendanceList key={date} date={date} isToday={date === today} />
+      <AttendanceList
+        key={date}
+        date={date}
+        isToday={date === today}
+        onPendingNotices={setPendingNotices}
+      />
       <NightlyStatus />
     </>
   );
 }
 
-function AttendanceList({ date, isToday }: { date: string; isToday: boolean }) {
+function AttendanceList({
+  date,
+  isToday,
+  onPendingNotices,
+}: {
+  date: string;
+  isToday: boolean;
+  onPendingNotices: (count: number) => void;
+}) {
   const load = useCallback(async () => {
     // 今日の分は、読む前に今の状態にする。できなくても、前に判定した内容は見せる
     const current =
@@ -63,7 +102,13 @@ function AttendanceList({ date, isToday }: { date: string; isToday: boolean }) {
   const { data, error, reload } = useRemote(load);
   const action = useAction();
   const [message, setMessage] = useState('');
-  const [group, setGroup] = useState<AttendanceGroup>('unnotified');
+  const [group, setGroup] = useState<AttendanceGroup>('check');
+  const exceptions = data?.exceptions;
+  useEffect(() => {
+    if (exceptions) {
+      onPendingNotices(exceptions.filter((exception) => exception.approval === 'pending').length);
+    }
+  }, [exceptions, onPendingNotices]);
   const run = (name: string, params: object) => action.run(name, { date, ...params }, reload);
   const groups = data && groupAttendance(data.entries, data.exceptions);
   /** 人数を添えた、分け方の名前 */
@@ -100,6 +145,7 @@ function AttendanceList({ date, isToday }: { date: string; isToday: boolean }) {
                     entry={entry}
                     sending={action.sending}
                     run={run}
+                    showJudgement={group === 'check'}
                   />
                 ))}
               </ul>

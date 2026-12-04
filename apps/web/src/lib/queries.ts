@@ -1,4 +1,4 @@
-// 主将・副務が表を直接読む。読めるかどうかは、データベースの行単位の権限が決める。
+// 主将・副将・副務が表を直接読む。読めるかどうかは、データベースの行単位の権限が決める。
 import {
   NOTICE_KINDS,
   SCHEDULE_KINDS,
@@ -41,15 +41,20 @@ export type StoredException = Omit<PracticeException, 'contactedAt' | 'basePlan'
   contactedAt: string | null;
   /** コマ変更を申請したときの、変更前の集合時刻 */
   baseDeadline: string | null;
+  /** 入れた人（部員の id）。管理者ログインは null */
+  enteredBy: string | null;
 };
 
 const EXCEPTION_COLUMNS =
   'id, date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, baseDeadline:base_deadline';
 
-type ExceptionReply = Omit<StoredException, 'selfSubmitted'> & { createdBy: string | null };
+type ExceptionReply = Omit<StoredException, 'selfSubmitted' | 'enteredBy'> & {
+  createdBy: string | null;
+};
 
 const toStoredException = ({ createdBy, ...exception }: ExceptionReply): StoredException => ({
   ...exception,
+  enteredBy: createdBy,
   selfSubmitted: createdBy !== null && createdBy === exception.memberId,
 });
 
@@ -110,20 +115,18 @@ export async function loadRecentTaskContents(): Promise<string[]> {
 }
 
 /** 役職の側が入れた予定。部全体か部員ごとの、`since` 以降のもの */
-export const loadSchedule = (scope: 'club' | 'member', since: string) =>
+/** 部全体の予定（全員の休み・休講・補講）。部員ごとの予定は、連絡の承認で読む */
+export const loadSchedule = (since: string) =>
   readEveryRow<ScheduleEntry>(
     'exceptions',
     'id, date, memberId:member_id, kind, memo',
     ['date', 'id'],
-    (query) => {
-      const entered = query
+    (query) =>
+      query
         .in('kind', [...SCHEDULE_KINDS])
         .is('approval', null)
-        .gte('date', since);
-      return scope === 'club'
-        ? entered.is('member_id', null)
-        : entered.not('member_id', 'is', null);
-    },
+        .is('member_id', null)
+        .gte('date', since),
   );
 
 export type StoredEvent = { id: string; date: string; event: PracticeEvent };
@@ -176,13 +179,18 @@ export async function loadExceptionsOn(date: string): Promise<StoredException[]>
   return rows.map(toStoredException);
 }
 
-/** 欠席・遅刻の連絡と、コマ変更の申請。指定した日以降のものと、それより前の承認待ち。 */
+/**
+ * 部員の欠席・遅刻の連絡とコマ変更の申請、役職が入れた連絡・授業のコマ・前の部員ごとの公欠。
+ * 指定した日以降のものと、それより前の承認待ち。
+ */
 export async function loadNotices(since: string): Promise<StoredException[]> {
   const rows = await read<ExceptionReply[]>(() =>
     supabase()
       .from('exceptions')
       .select(EXCEPTION_COLUMNS)
-      .or(`kind.in.(${NOTICE_KINDS.join(',')}),approval.not.is.null`)
+      .or(
+        `kind.in.(${NOTICE_KINDS.join(',')}),approval.not.is.null,and(kind.in.(no_koma,koma4,koma5,day_off),member_id.not.is.null)`,
+      )
       .or(`approval.eq.pending,date.gte.${since}`)
       .order('date')
       .order('created_at'),

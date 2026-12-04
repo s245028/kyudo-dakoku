@@ -58,73 +58,108 @@ export const JUDGEMENT_LABELS: Record<Judgement, string> = {
   unregistered: '参加（登録なし）',
 };
 
-/** 出欠一覧の分け方。連絡の有無で分け、出席にはほかの判定しない人もまとめる */
-export const ATTENDANCE_GROUPS = ['unnotified', 'notified', 'present'] as const;
+/**
+ * 出欠一覧の分け方。主将が直す候補を先に集める。
+ * 要確認：罰になる人・連絡の結果が決まっていない人・まだ来ていない人。
+ * 連絡どおり：承認された連絡のとおりになった人。出席：出席のほか、対象外などもまとめる
+ */
+export const ATTENDANCE_GROUPS = ['check', 'asNotified', 'present'] as const;
 export type AttendanceGroup = (typeof ATTENDANCE_GROUPS)[number];
 
 export const ATTENDANCE_GROUP_LABELS: Record<AttendanceGroup, string> = {
-  unnotified: '連絡なし',
-  notified: '連絡あり',
+  check: '要確認',
+  asNotified: '連絡どおり',
   present: '出席',
 };
 
-/** 分け方ごとの判定。画面に出す順に並べる */
+/**
+ * 分け方ごとの判定。画面に出す順に並べる。
+ * 未到着は、遅刻の連絡の有無と承認の状態で、要確認の「決まっていない」「まだ来ていない」と、
+ * 連絡どおりに分かれる（ここでは要確認の先頭の見出しとして1か所だけ置く）
+ */
 export const GROUP_JUDGEMENTS: Record<AttendanceGroup, readonly Judgement[]> = {
-  unnotified: ['absent_unexcused', 'late', 'not_arrived'],
-  notified: [
-    'absent_pending',
-    'late_pending',
-    'absent_notified',
-    'late_notified',
+  check: [
+    'absent_unexcused',
+    'late',
     'absent_notice_overdue',
     'late_notice_overdue',
+    'absent_pending',
+    'late_pending',
+    'not_arrived',
   ],
+  asNotified: ['absent_notified', 'late_notified'],
   present: ['present', 'exempt', 'unregistered'],
 };
+
+/** 要確認の中の見出しと、そこに入る判定 */
+export const CHECK_HEADINGS = {
+  penalty: '罰になる',
+  undecided: '決まっていない',
+  waiting: 'まだ来ていない',
+} as const;
+const PENALTY_JUDGEMENTS: readonly Judgement[] = [
+  'absent_unexcused',
+  'late',
+  'absent_notice_overdue',
+  'late_notice_overdue',
+];
 
 export type AttendanceSection<T> = { label: string; entries: T[] };
 
 /**
- * 最終判定で分け、さらに判定ごとにまとめる。該当者のいない見出しは返さない。
- * 遅刻の連絡をしてまだ来ていない人は、判定は未到着でも「連絡あり」に入れる。
- * `exceptions` はその日の臨時変更。却下した連絡は、連絡がないのと同じ。
+ * 最終判定で分ける。該当者のいない見出しは返さない。
+ * 要確認は「罰になる」「決まっていない」「まだ来ていない」、連絡どおりと出席は判定ごと。
+ * 未到着の人は、遅刻の連絡の状態で分ける：承認待ちなら「決まっていない」、承認済みなら連絡どおり
+ * （見出し「未到着（遅刻の連絡あり）」）、連絡がないか却下されていれば「まだ来ていない」。
+ * `exceptions` はその日の臨時変更。
  */
 export function groupAttendance<T extends { memberId: string; finalResult: Judgement }>(
   entries: readonly T[],
   exceptions: readonly Pick<PracticeException, 'memberId' | 'kind' | 'approval'>[],
 ): Record<AttendanceGroup, AttendanceSection<T>[]> {
-  const awaited = new Set(
-    entries
-      .filter(
-        (entry) =>
-          entry.finalResult === 'not_arrived' &&
-          exceptions.some(
-            (exception) =>
-              exception.memberId === entry.memberId &&
-              exception.kind === 'late_notice' &&
-              exception.approval !== 'rejected',
-          ),
-      )
-      .map((entry) => entry.memberId),
-  );
-  const sections = (group: AttendanceGroup): AttendanceSection<T>[] =>
-    GROUP_JUDGEMENTS[group].map((judgement) => ({
-      label: JUDGEMENT_LABELS[judgement],
-      entries: entries.filter(
-        (entry) => entry.finalResult === judgement && !awaited.has(entry.memberId),
-      ),
-    }));
+  const noticeOf = (memberId: string): 'approved' | 'pending' | 'none' => {
+    const notices = exceptions.filter(
+      (exception) =>
+        exception.memberId === memberId &&
+        exception.kind === 'late_notice' &&
+        exception.approval !== 'rejected',
+    );
+    if (notices.length === 0) return 'none';
+    return notices.some((notice) => notice.approval !== 'pending') ? 'approved' : 'pending';
+  };
+  const arrived = (entry: T) => entry.finalResult === 'not_arrived';
+  const byJudgement = (group: AttendanceGroup): AttendanceSection<T>[] =>
+    GROUP_JUDGEMENTS[group]
+      .filter((judgement) => judgement !== 'not_arrived')
+      .map((judgement) => ({
+        label: JUDGEMENT_LABELS[judgement],
+        entries: entries.filter((entry) => entry.finalResult === judgement),
+      }));
   const filled = (list: AttendanceSection<T>[]) => list.filter((section) => section.entries.length);
+  const waiting = entries.filter(arrived);
+  const awaitedWith = (state: 'approved' | 'pending' | 'none') =>
+    waiting.filter((entry) => noticeOf(entry.memberId) === state);
+  const pendingJudgements: readonly Judgement[] = ['absent_pending', 'late_pending'];
   return {
-    unnotified: filled(sections('unnotified')),
-    notified: filled([
+    check: filled([
       {
-        label: '未到着（遅刻の連絡あり）',
-        entries: entries.filter((entry) => awaited.has(entry.memberId)),
+        label: CHECK_HEADINGS.penalty,
+        entries: entries.filter((entry) => PENALTY_JUDGEMENTS.includes(entry.finalResult)),
       },
-      ...sections('notified'),
+      {
+        label: CHECK_HEADINGS.undecided,
+        entries: [
+          ...entries.filter((entry) => pendingJudgements.includes(entry.finalResult)),
+          ...awaitedWith('pending'),
+        ],
+      },
+      { label: CHECK_HEADINGS.waiting, entries: awaitedWith('none') },
     ]),
-    present: filled(sections('present')),
+    asNotified: filled([
+      { label: '未到着（遅刻の連絡あり）', entries: awaitedWith('approved') },
+      ...byJudgement('asNotified'),
+    ]),
+    present: filled(byJudgement('present')),
   };
 }
 
