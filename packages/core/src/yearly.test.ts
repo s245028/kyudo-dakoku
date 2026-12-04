@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   adminOnlyRefusal,
   canAdminister,
+  canEnterNotices,
+  canRunDailyDuties,
+  canViewNotices,
+  waitingCount,
   canEditLineups,
   canManagePenalties,
   canManageSelections,
@@ -266,6 +270,41 @@ describe('役職と権限', () => {
   });
 });
 
+describe('毎日の仕事の権限', () => {
+  it('主将・副将・管理者が毎日の仕事ができ、主将と管理者だけが主将だけの操作ができる', () => {
+    const daily = ROLES.filter((role) => canRunDailyDuties(as(role)));
+    const captainOnly = ROLES.filter((role) => canAdminister(as(role)));
+
+    expect(daily).toEqual(['captain', 'men_vice_captain', 'women_vice_captain']);
+    expect(captainOnly).toEqual(['captain']);
+    expect(canRunDailyDuties(as('member', { isAdmin: true }))).toBe(true);
+    expect(canAdminister(as('men_vice_captain', { isAdmin: true }))).toBe(true);
+    expect(canRunDailyDuties(as('men_vice_captain', { approved: false }))).toBe(false);
+  });
+
+  it('主務は連絡を入れられるが承認はできない。副務は見るだけ。部員ごとの予定は、だれにも出ない', () => {
+    expect(canEnterNotices(as('chief_manager'))).toBe(true);
+    expect(canRunDailyDuties(as('chief_manager'))).toBe(false);
+    expect(canEnterNotices(as('vice'))).toBe(false);
+    expect(canViewNotices(as('vice'))).toBe(true);
+    expect(canViewNotices(as('treasurer'))).toBe(false);
+    for (const role of ROLES) {
+      expect(officerSections(as(role, { isAdmin: true }))).not.toContain('memberSchedule');
+    }
+  });
+
+  it('主将と副将だけが、連絡と新しい部員の承認待ちを数える。罰の管理は副務と管理者だけ', () => {
+    const counts = { notices: 2, members: 1, tasks: 3 };
+
+    expect(waitingCount(as('captain'), counts)).toBe(3);
+    expect(waitingCount(as('women_vice_captain'), counts)).toBe(3);
+    expect(waitingCount(as('chief_manager'), counts)).toBe(0);
+    expect(waitingCount(as('vice'), counts)).toBe(3);
+    expect(canManagePenalties(as('captain'))).toBe(false);
+    expect(canManagePenalties(as('men_vice_captain'))).toBe(false);
+  });
+});
+
 describe('選考の権限', () => {
   it('選考を扱えるのは主将・男女の副将・管理者。副務は見るだけで、補充は入れられる', () => {
     const managers = ROLES.filter((role) => canManageSelections(as(role)));
@@ -290,20 +329,27 @@ describe('役職の画面の項目', () => {
   });
 
   it('役職ごとに出すものが違う', () => {
-    expect(officerSections(as('men_vice_captain'))).toEqual([
+    // 副将は、主将の代わりに毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）ができる
+    const vices = [
+      'notices',
       'lineup',
       'clubTachi',
+      'attendance',
       'clubSchedule',
-      'memberSchedule',
+      'roster',
       'selections',
       'stats',
       'export',
-    ]);
+      'practiceTimes',
+    ];
+    expect(officerSections(as('men_vice_captain'))).toEqual(vices);
+    expect(officerSections(as('women_vice_captain'))).toEqual(vices);
+    // 主務は、連絡の承認の画面から連絡とコマを入れられる（承認はしない）
     expect(officerSections(as('chief_manager'))).toEqual([
+      'notices',
       'lineup',
       'clubTachi',
       'clubSchedule',
-      'memberSchedule',
     ]);
     expect(officerSections(as('vice'))).toEqual([
       'notices',

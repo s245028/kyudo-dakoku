@@ -3,6 +3,7 @@ import { AppError } from './errors.ts';
 import {
   addException,
   deleteException,
+  deleteExceptions,
   refreshAttendance,
   rejudge,
   setManualJudgement,
@@ -68,13 +69,15 @@ export const ACTIONS = {
   'edit-task': editTask,
   'complete-task': completeTask,
   'cancel-penalty': cancelPenalty,
-  // 主将
+  // 主将と副将（連絡の承認・出欠の判定・名簿・練習の時間）。連絡とコマを入れるのは主務も。
+  // 設定・罰の種類・代替わり・役職の変更・部員の削除は主将と管理者だけ
   'admin-approve': approveMember,
   'admin-update-member': updateMember,
   'admin-reset-device': resetDevice,
   'admin-delete-member': deleteMember,
   'admin-add-exception': addException,
   'admin-delete-exception': deleteException,
+  'admin-delete-exceptions': deleteExceptions,
   'admin-review-notice': reviewNotice,
   'admin-save-lineup': saveLineup,
   'admin-delete-lineup': deleteLineup,

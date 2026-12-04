@@ -220,3 +220,80 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* 連絡の承認：見出しの横の小さな説明、入れた人の印、役職が入れる欄 */
+.notice-heading small {
+  margin-left: 10px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.entered-tag {
+  display: inline-block;
+  margin-left: 8px;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.entered-tag-legacy {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.entered-disclosure summary {
+  padding: 12px 14px;
+  border: 2px dashed var(--green);
+  border-radius: var(--radius);
+  color: var(--green);
+  list-style: none;
+}
+
+.entered-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.entered-disclosure[open] summary {
+  margin-bottom: 10px;
+}
+
+.kind-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kind-choices legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.kind-choices button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.kind-choices button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}

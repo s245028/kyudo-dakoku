@@ -99,7 +99,7 @@ describe('コマ変更の申請', () => {
     await must(
       'captain',
       'admin-add-exception',
-      { date: DATE, memberId: ids.member, kind: 'koma4' },
+      { from: DATE, memberId: ids.member, kind: 'koma4' },
       at('09:00'),
     );
     await request();

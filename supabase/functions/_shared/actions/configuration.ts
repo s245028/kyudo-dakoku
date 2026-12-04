@@ -1,11 +1,11 @@
-// 設定・練習ルール・罰の種類（主将）
+// 設定・罰の種類（主将だけ）と、練習ルール（練習の時間。副将もできる）
 import {
   toPracticeDate,
   validatePenaltyType,
   validatePracticeRule,
   validateSettings,
 } from '../../../../packages/core/src/index.ts';
-import { requireCaptain, type RequestContext } from '../context.ts';
+import { requireCaptain, requireDailyDuty, type RequestContext } from '../context.ts';
 import { inTransaction } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { objectParam, uuidParam, type Params } from '../params.ts';
@@ -34,7 +34,7 @@ export async function saveRule({ sql, userId }: RequestContext, params: Params) 
   const { weekday, condition, part, deadline, startTime, endTime } = input.value;
 
   await inTransaction(sql, async (tx) => {
-    await requireCaptain(tx, userId);
+    await requireDailyDuty(tx, userId);
     await tx`insert into public.practice_rules ${tx({
       weekday,
       condition,
@@ -53,7 +53,7 @@ export async function saveRule({ sql, userId }: RequestContext, params: Params) 
 export async function deleteRule({ sql, userId }: RequestContext, params: Params) {
   const id = uuidParam(params, 'ruleId');
   await inTransaction(sql, async (tx) => {
-    await requireCaptain(tx, userId);
+    await requireDailyDuty(tx, userId);
     await tx`delete from public.practice_rules where id = ${id}`;
   });
   return {};

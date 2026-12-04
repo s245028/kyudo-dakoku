@@ -49,6 +49,52 @@ small.sub {
   flex-shrink: 0;
 }
 
+.row-side {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: end;
+  align-self: flex-start;
+  gap: 2px;
+  font-size: 13px;
+}
+
+/* 出欠の判定の上の説明と、承認待ちのお知らせ */
+.attendance-intro {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--green);
+  background: #fff;
+  font-size: 15px;
+}
+
+.attendance-intro strong {
+  color: var(--green);
+}
+
+.pending-notice-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+}
+
+button.pending-notice-band span:last-child {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--green);
+}
+
 .group-heading {
   margin: 18px 0 6px;
   font-size: 15px;

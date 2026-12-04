@@ -77,23 +77,27 @@ const newPenalty = () => ({
 });
 
 describe('権限', () => {
-  const adminActions = [
+  /** 主将と管理者だけ */
+  const captainActions = [
+    'admin-delete-member',
+    'admin-update-settings',
+    'admin-save-penalty-type',
+    'change-generation',
+    'promote-grades',
+  ];
+  /** 主将・副将・管理者（毎日の仕事） */
+  const dailyActions = [
     'admin-approve',
     'admin-update-member',
     'admin-reset-device',
-    'admin-delete-member',
-    'admin-add-exception',
     'admin-delete-exception',
+    'admin-delete-exceptions',
     'admin-review-notice',
     'admin-rejudge',
     'admin-refresh-attendance',
     'admin-set-manual',
-    'admin-update-settings',
     'admin-save-rule',
-    'admin-save-penalty-type',
     'admin-delete-rule',
-    'change-generation',
-    'promote-grades',
   ];
   /** 入力の確認を通り、権限の確認まで届く内容 */
   const valid = () => ({
@@ -101,7 +105,9 @@ describe('権限', () => {
     penaltyId: ids.member,
     exceptionId: ids.member,
     ruleId: ids.member,
+    exceptionIds: [ids.member],
     date: DATE,
+    from: DATE,
     kind: 'koma4',
     judgement: '',
     approval: 'approved',
@@ -130,11 +136,29 @@ describe('権限', () => {
     retiringGrade: 'B3',
   });
 
-  it.each(adminActions)('%s は副務と部員にはできない', async (action) => {
+  it.each(captainActions)('%s は副務と部員にはできない', async (action) => {
     for (const who of ['vice', 'member'] as const) {
       expect(await run(who, action, valid())).toEqual({
         ok: false,
         error: 'この操作ができるのは、主将と管理者だけです。',
+      });
+    }
+  });
+
+  it.each(dailyActions)('%s は副務と部員にはできない', async (action) => {
+    for (const who of ['vice', 'member'] as const) {
+      expect(await run(who, action, valid())).toEqual({
+        ok: false,
+        error: 'この操作ができるのは、主将・男子副将・女子副将・管理者だけです。',
+      });
+    }
+  });
+
+  it('admin-add-exception は副務と部員にはできない', async () => {
+    for (const who of ['vice', 'member'] as const) {
+      expect(await run(who, 'admin-add-exception', valid())).toEqual({
+        ok: false,
+        error: '連絡を入れられるのは、主将・男子副将・女子副将・主務・管理者だけです。',
       });
     }
   });
@@ -315,7 +339,7 @@ describe('名簿の操作', () => {
     await sql`insert into public.punches (member_id, punched_at, kind, via)
       values (${ids.vice}, ${at('16:00')}, 'in', 'app')`;
     await must('vice', 'add-penalty', newPenalty());
-    await must('captain', 'admin-add-exception', { date: DATE, memberId: ids.vice, kind: 'koma4' });
+    await must('captain', 'admin-add-exception', { from: DATE, memberId: ids.vice, kind: 'koma4' });
 
     await must('captain', 'admin-delete-member', { memberId: ids.vice, deleteRecords: true });
 
@@ -350,7 +374,7 @@ describe('臨時変更と出欠一覧', () => {
     expect(await penalties()).toHaveLength(3);
 
     await must('captain', 'admin-add-exception', {
-      date: DATE,
+      from: DATE,
       memberId: ids.member,
       kind: 'absent_notice',
       contactedAt: '2026-11-30T12:00:00+09:00',

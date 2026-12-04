@@ -2,7 +2,7 @@ import { addDays, groupSchedule, scheduleLabel, type ScheduleRange } from '@kyud
 import { useCallback } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { dateWithWeekday } from '../../lib/format.ts';
-import { loadDirectory, loadEvents, loadSchedule, type StoredEvent } from '../../lib/queries.ts';
+import { loadEvents, loadSchedule, type StoredEvent } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { EventRow } from './EventRow.tsx';
@@ -18,46 +18,35 @@ const period = ({ from, to }: ScheduleRange) =>
 /** 一覧の1件。期間の予定か、行事 */
 type Item = { from: string; to: string } & ({ range: ScheduleRange } | { event: StoredEvent });
 
-/** 部全体の予定か、部員ごとの予定 */
+/** 部全体の予定（全員の休み・休講・補講・行事）。部員ごとの休みやコマは、連絡の承認から入れる */
 export function ScheduleSection({
-  scope,
   today,
   canEditPast,
 }: {
-  scope: 'club' | 'member';
   today: string;
   /** 過ぎた日の予定も変えられる人（主将と管理者）か */
   canEditPast: boolean;
 }) {
   const since = canEditPast ? addDays(today, -HISTORY_DAYS) : today;
   const load = useCallback(async () => {
-    const [entries, events, directory] = await Promise.all([
-      loadSchedule(scope, since),
-      scope === 'club' ? loadEvents(since) : [],
-      scope === 'member' ? loadDirectory() : null,
-    ]);
+    const [entries, events] = await Promise.all([loadSchedule(since), loadEvents(since)]);
     const items: Item[] = [
       ...groupSchedule(entries).map((range) => ({ from: range.from, to: range.to, range })),
       ...events.map((event) => ({ from: event.date, to: event.date, event })),
     ].sort((a, b) => a.from.localeCompare(b.from));
-    return { items, directory };
-  }, [scope, since]);
+    return { items };
+  }, [since]);
   const { data, error, reload } = useRemote(load);
   const action = useAction();
   const run = (name: string, params: object) => action.run(name, params, reload);
-  const nameOf = (memberId: string | null) =>
-    memberId === null
-      ? '全員'
-      : (data?.directory?.find((member) => member.id === memberId)?.name ?? '不明');
-
   const rangeRow = (range: ScheduleRange) => (
     <li className="list-row" key={range.ids[0]}>
       <span>
         <strong>
-          {period(range)} {scheduleLabel(range.kind, range.memberId)}
+          {period(range)} {scheduleLabel(range.kind, null)}
         </strong>
         <small className="sub">
-          {nameOf(range.memberId)}
+          全員
           {range.memo && `・${range.memo}`}
         </small>
       </span>
@@ -90,9 +79,6 @@ export function ScheduleSection({
   );
   const items = data?.items ?? [];
   const past = items.filter((item) => item.to < today);
-  const members = data?.directory?.filter(
-    (member) => member.status === 'active' || member.status === 'retired',
-  );
 
   return (
     <>
@@ -100,7 +86,6 @@ export function ScheduleSection({
         {action.error || error}
       </p>
       <ScheduleForm
-        members={scope === 'member' ? (members ?? []) : undefined}
         today={today}
         earliest={canEditPast ? undefined : today}
         sending={action.sending}
@@ -117,7 +102,7 @@ export function ScheduleSection({
             過ぎた予定（{HISTORY_DAYS}日前から・{past.length}件）
           </summary>
           <p className="hint">
-            過ぎた日の予定を変えたときは、「出欠」でその日の出欠を計算し直してください。
+            過ぎた日の予定を変えたときは、「出欠の判定」でその日の出欠を計算し直してください。
           </p>
           {list(past, 'ありません')}
         </details>

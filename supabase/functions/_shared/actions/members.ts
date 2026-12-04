@@ -1,10 +1,10 @@
-// 名簿の操作（主将）
+// 名簿の操作。承認・名前や状態などの変更・再登録の許可は主将と副将、役職の変更と削除は主将だけ
 import {
   adminOnlyRefusal,
   toPracticeDate,
   validateMemberUpdate,
 } from '../../../../packages/core/src/index.ts';
-import { requireCaptain, type Actor, type RequestContext } from '../context.ts';
+import { requireCaptain, requireDailyDuty, type Actor, type RequestContext } from '../context.ts';
 import { inTransaction, type Sql } from '../db.ts';
 import { AppError, refuseIf } from '../errors.ts';
 import { booleanParam, objectParam, uuidParam, type Params } from '../params.ts';
@@ -30,13 +30,15 @@ async function changeMember(
   context: RequestContext,
   params: Params,
   change: (tx: Sql, target: MemberRow, actor: Actor) => Promise<void>,
+  /** 主将だけの操作か。そうでなければ、副将も（毎日の仕事として）できる */
+  captainOnly = false,
 ) {
   const { sql, userId, now } = context;
   const memberId = uuidParam(params, 'memberId');
 
   await inTransaction(sql, async (tx) => {
     const roster = await lockRoster(tx);
-    const actor = await requireCaptain(tx, userId);
+    const actor = await (captainOnly ? requireCaptain : requireDailyDuty)(tx, userId);
     const target = roster.find((member) => member.id === memberId);
     if (!target) throw new AppError('部員が見つかりません。画面を開き直してください。');
     const requested = objectParam(params, 'changes')['isAdmin'];
@@ -61,13 +63,21 @@ export const approveMember = (context: RequestContext, params: Params) =>
   });
 
 export const updateMember = (context: RequestContext, params: Params) =>
-  changeMember(context, params, async (tx, target) => {
+  changeMember(context, params, async (tx, target, actor) => {
     const update = validateMemberUpdate(
       objectParam(params, 'changes'),
       target,
       toPracticeDate(context.now),
     );
     if (!update.ok) throw new AppError(update.message);
+    // 役職を変えられるのは主将と管理者だけ（副将が、自分や他の人を主将にすることはできない）
+    if (
+      update.value.role !== undefined &&
+      update.value.role !== target.role &&
+      !actor.administers
+    ) {
+      throw new AppError('役職の変更は、主将と管理者だけができます。');
+    }
     const { retiredOn, isAdmin, ...rest } = update.value;
     const columns = {
       ...rest,
@@ -124,10 +134,15 @@ async function removeMember(tx: Sql, memberId: string): Promise<void> {
  * 記録がある人は、`deleteRecords` を指定したときだけ削除する（承認待ちの一覧からの誤操作を防ぐ）。
  */
 export const deleteMember = (context: RequestContext, params: Params) =>
-  changeMember(context, params, async (tx, target, actor) => {
-    if (target.id === actor.id) throw new AppError('自分は削除できません。');
-    if (!booleanParam(params, 'deleteRecords') && (await hasRecords(tx, target.id))) {
-      throw new AppError('記録がある人です。承認してから、部員名簿で削除してください。');
-    }
-    await removeMember(tx, target.id);
-  });
+  changeMember(
+    context,
+    params,
+    async (tx, target, actor) => {
+      if (target.id === actor.id) throw new AppError('自分は削除できません。');
+      if (!booleanParam(params, 'deleteRecords') && (await hasRecords(tx, target.id))) {
+        throw new AppError('記録がある人です。承認してから、部員名簿で削除してください。');
+      }
+      await removeMember(tx, target.id);
+    },
+    true,
+  );

@@ -33,3 +33,4 @@ export * from './stats.ts';
 export * from './transfer.ts';
 export * from './validation.ts';
 export * from './yearly.ts';
+export * from './entered-notice.ts';

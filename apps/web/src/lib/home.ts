@@ -63,9 +63,9 @@ export type HomeData = {
   exceptions: (Omit<PracticeException, 'contactedAt'> & { contactedAt: string | null })[];
   punches: { id: number; at: string; kind: PunchKind; canceledAt: string | null }[];
   penalties: Penalty[];
-  /** 承認を待っている連絡の数。主将と管理者以外は 0 */
+  /** 承認を待っている連絡の数。主将・副将・管理者以外は 0 */
   pendingNotices?: number;
-  /** 承認を待っている部員の数。主将と管理者以外は 0 */
+  /** 承認を待っている部員の数。主将・副将・管理者以外は 0 */
   pendingMembers?: number;
 };
 

@@ -88,7 +88,7 @@ export function ScanTab(props: ScanTabProps) {
     <>
       {!approved && (
         <p className="notice">
-          <strong>主将の承認待ちです。</strong>
+          <strong>主将・副将の承認待ちです。</strong>
           <br />
           承認されると、ここから打刻できるようになります。先に右上の歯車の「設定」で授業のコマを入力しておいてください。
         </p>

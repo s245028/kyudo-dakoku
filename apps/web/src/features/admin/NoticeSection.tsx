@@ -1,76 +1,148 @@
-import { addDays } from '@kyudo/core';
-import { useCallback } from 'react';
+import {
+  addDays,
+  groupEntered,
+  ROLE_LABELS,
+  type EnteredEntry,
+  type EnteredRange,
+} from '@kyudo/core';
+import { useCallback, useState } from 'react';
 import type { Home } from '../../lib/home.ts';
 import {
+  loadDirectory,
   loadJoins,
   loadNotices,
   loadRoster,
   loadRules,
-  type RosterEntry,
   type StoredException,
 } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { EnteredNoticeForm } from './EnteredNoticeForm.tsx';
+import { EnteredRow } from './EnteredRow.tsx';
 import { JoinSection } from './JoinSection.tsx';
 import { NoticeRow } from './NoticeRow.tsx';
-import { ProxyNoticeForm } from './ProxyNoticeForm.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 
-/** 判断を変えられるように、さかのぼって出す日数 */
-const HISTORY_DAYS = 7;
+/** 過ぎた連絡をさかのぼって出す日数 */
+const HISTORY_DAYS = 30;
 
-/** 欠席・遅刻の連絡、コマ変更の申請、引退した人の参加。承認待ちを承認・却下する。 */
-const canSendNotice = (member: RosterEntry) =>
-  member.approved && (member.status === 'active' || member.status === 'retired');
+/** 役職が入れた連絡・授業のコマ・前の公欠（承認の対象でなく、部員が出した連絡遅れでもないもの） */
+const isEntered = (notice: StoredException) =>
+  notice.approval === null && !notice.selfSubmitted && notice.memberId !== null;
 
+/** 一覧の1件。部員が出した連絡か、役職が入れた期間 */
+type Item = { from: string; to: string } & ({ notice: StoredException } | { range: EnteredRange });
+
+/**
+ * 連絡の承認。部員がアプリで出した連絡・申請を承認・却下し、役職が連絡や授業のコマを入れる。
+ * 引退した人の参加（OB・OGの参加）もここ。
+ */
 export function NoticeSection({
   today,
   onHome,
-  readOnly = false,
+  canReview,
+  canEnter,
+  canEnterPast,
 }: {
   today: string;
   onHome: (home: Home) => void;
-  /** 副務は見るだけで、承認・却下も入力もできない */
-  readOnly?: boolean;
+  /** 承認・却下・削除ができる（主将・副将）。副務は見るだけ、主務は入れるだけ */
+  canReview: boolean;
+  /** 連絡とコマを入れられる（主将・副将・主務） */
+  canEnter: boolean;
+  /** 過ぎた日にも入れられる（主将・副将） */
+  canEnterPast: boolean;
 }) {
   const load = useCallback(async () => {
     const since = addDays(today, -HISTORY_DAYS);
-    const [members, notices, joins, rules] = await Promise.all([
-      loadRoster(),
+    const [directory, roster, notices, joins, rules] = await Promise.all([
+      loadDirectory(),
+      // 役職の名前は、名簿を読める人にだけ出る（読めない人には空）
+      loadRoster().catch(() => []),
       loadNotices(since),
       loadJoins(today),
       loadRules(),
     ]);
-    return { members, notices, joins, rules };
+    return { directory, roster, notices, joins, rules };
   }, [today]);
   const { data, error, reload } = useRemote(load);
   const action = useAction();
+  const [enteredMessage, setEnteredMessage] = useState('');
 
   const run = (name: string, params: object) =>
     action.run<{ home?: Home }>(name, params, async ({ home }) => {
       if (home) onHome(home);
       await reload();
     });
+  const runEntered = (name: string, params: object) => {
+    setEnteredMessage('');
+    return action.run<{ entered?: number; skipped?: number }>(name, params, async (reply) => {
+      const { entered = 0, skipped = 0 } = reply;
+      setEnteredMessage(
+        skipped > 0
+          ? `${entered}日分を入れました（${skipped}日分は、本人が連絡を出しているため入れていません）`
+          : `${entered}日分を入れました`,
+      );
+      await reload();
+    });
+  };
 
-  const list = (notices: StoredException[], empty: string) => (
-    <ul className="list">
-      {!data && !error && <Skeleton shape="rows" as="li" />}
-      {data && notices.length === 0 && <li className="empty">{empty}</li>}
-      {notices.map((notice) => (
-        <NoticeRow
-          key={notice.id}
-          notice={notice}
-          rules={data?.rules ?? []}
-          name={data?.members.find((member) => member.id === notice.memberId)?.name ?? '不明'}
-          sending={action.sending}
-          run={run}
-          readOnly={readOnly}
-        />
-      ))}
-    </ul>
-  );
+  const nameOf = (memberId: string | null) =>
+    data?.directory.find((member) => member.id === memberId)?.name ?? '不明';
+  const enteredBy = (id: string | null) => {
+    if (id === null) return '管理者が入力';
+    const role = data?.roster.find((member) => member.id === id)?.role;
+    return `${role && role !== 'member' ? ROLE_LABELS[role] : '役職'}が入力`;
+  };
+
   const notices = data?.notices ?? [];
   const pending = notices.filter((notice) => notice.approval === 'pending');
+  const items: Item[] = [
+    ...notices
+      .filter((notice) => notice.approval !== 'pending' && !isEntered(notice))
+      .map((notice) => ({ from: notice.date, to: notice.date, notice })),
+    ...groupEntered(
+      notices.filter(isEntered).map((notice): EnteredEntry => ({
+        id: notice.id,
+        date: notice.date,
+        memberId: notice.memberId!,
+        kind: notice.kind,
+        memo: notice.memo,
+        enteredBy: notice.enteredBy,
+      })),
+    ).map((range) => ({ from: range.from, to: range.to, range })),
+  ].sort((a, b) => a.from.localeCompare(b.from));
+
+  const row = (item: Item) =>
+    'notice' in item ? (
+      <NoticeRow
+        key={item.notice.id}
+        notice={item.notice}
+        rules={data?.rules ?? []}
+        name={nameOf(item.notice.memberId)}
+        sending={action.sending}
+        run={run}
+        readOnly={!canReview}
+      />
+    ) : (
+      <EnteredRow
+        key={item.range.ids[0]}
+        range={item.range}
+        name={nameOf(item.range.memberId)}
+        enteredBy={enteredBy(item.range.enteredBy)}
+        sending={action.sending}
+        run={run}
+        readOnly={!canReview}
+      />
+    );
+  const list = (shown: Item[], empty: string) => (
+    <ul className="list">
+      {!data && !error && <Skeleton shape="rows" as="li" />}
+      {data && shown.length === 0 && <li className="empty">{empty}</li>}
+      {shown.map(row)}
+    </ul>
+  );
+  const past = items.filter((item) => item.to < today);
 
   return (
     <>
@@ -82,33 +154,54 @@ export function NoticeSection({
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
-      <h3>承認待ち{data && `（${pending.length}件）`}</h3>
+      <h3 className="notice-heading">
+        承認待ち{data && `（${pending.length}件）`}
+        <small>部員がアプリで出したもの</small>
+      </h3>
       <p className="hint">
-        {readOnly
-          ? '承認と却下は主将が行います。承認か却下をするまで、その人の罰は保留します。'
-          : '承認か却下をするまで、その人の罰は保留します。却下は、連絡や申請がないのと同じ扱いです。'}
+        {canReview
+          ? '承認か却下をするまで、その人の罰は保留します。却下は、連絡や申請がないのと同じ扱いです。'
+          : '承認と却下は、主将・副将が行います。承認か却下をするまで、その人の罰は保留します。'}
       </p>
-      {list(pending, '承認待ちはありません')}
-      <h3>事前連絡</h3>
       {list(
-        notices.filter((notice) => notice.approval !== 'pending'),
+        pending.map((notice) => ({ from: notice.date, to: notice.date, notice })),
+        '承認待ちはありません',
+      )}
+      {canEnter && data && (
+        <EnteredNoticeForm
+          members={data.directory.filter(
+            (member) => member.status === 'active' || member.status === 'retired',
+          )}
+          today={today}
+          earliest={canEnterPast ? undefined : today}
+          sending={action.sending}
+          message={enteredMessage}
+          run={runEntered}
+        />
+      )}
+      <h3>これからの連絡</h3>
+      {list(
+        items.filter((item) => item.to >= today),
         'ありません',
       )}
-      {!readOnly && (
-        <ProxyNoticeForm
-          members={data?.members.filter(canSendNotice) ?? []}
-          today={today}
-          sending={action.sending}
-          run={run}
-        />
+      {past.length > 0 && (
+        <details className="past">
+          <summary>
+            過ぎた連絡（{HISTORY_DAYS}日前から・{past.length}件）
+          </summary>
+          <p className="hint">
+            過ぎた日の連絡を変えたときは、「出欠の判定」でその日の出欠を計算し直してください。
+          </p>
+          {list(past, 'ありません')}
+        </details>
       )}
       {data && (
         <JoinSection
           joins={data.joins}
-          members={data.members}
+          members={data.directory}
           today={today}
           sending={action.sending}
-          readOnly={readOnly}
+          readOnly={!canReview}
           run={run}
         />
       )}

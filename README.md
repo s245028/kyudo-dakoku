@@ -103,7 +103,7 @@ select id from auth.users where email = 'メールアドレス';
 3. アプリの部員登録画面か、右上の歯車（設定）の下にある **管理者ログイン** から入ります。戻るときは **ログアウト** を押します。
 
 権限を外すときは `delete from public.admins;` を実行します。
-夜の自動処理が動いたかは、3本線 →「出欠」の下に表示されます。
+夜の自動処理が動いたかは、3本線 →「出欠の判定」の下に表示されます。
 
 一時停止対策は、GitHub の **Settings → Secrets and variables → Actions → Variables** に `SUPABASE_URL` と `SUPABASE_PUBLISHABLE_KEY` を追加すると動きます。**Actions** の「Keep Supabase awake」を **Run workflow** で実行して確認できます。
 

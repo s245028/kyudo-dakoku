@@ -130,7 +130,7 @@ describe('連絡を送る', () => {
     await must(
       'captain',
       'admin-add-exception',
-      { date: DATE, memberId: ids.member, kind: 'absent_notice' },
+      { from: DATE, memberId: ids.member, kind: 'absent_notice' },
       at('12:00'),
     );
     const [entered] = await notices();
@@ -166,7 +166,10 @@ describe('承認と却下', () => {
         { exceptionId: notice!.id, approval: 'approved' },
         at('12:00'),
       ),
-    ).toEqual({ ok: false, error: 'この操作ができるのは、主将と管理者だけです。' });
+    ).toEqual({
+      ok: false,
+      error: 'この操作ができるのは、主将・男子副将・女子副将・管理者だけです。',
+    });
   });
 
   it('遅刻の連絡が承認待ちの間は罰を保留し、却下でつき、承認で外れる', async () => {

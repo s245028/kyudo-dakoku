@@ -4,7 +4,7 @@ import { messageOf } from '../../lib/api.ts';
 import { saveFile } from '../../lib/saveFile.ts';
 import { DATASETS, type DatasetId } from './datasets.ts';
 
-/** 記録の一覧を CSV で書き出す。個人情報を含むので、主将と管理者だけ */
+/** 記録の一覧を CSV で書き出す。個人情報を含むので、主将・副将・管理者だけ */
 export function DataExport({ today }: { today: string }) {
   /** 作成して、保存を待っているファイル */
   const [file, setFile] = useState<File | null>(null);

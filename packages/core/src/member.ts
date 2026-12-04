@@ -92,12 +92,34 @@ export function roleLabels(member: Pick<WithRole, 'role' | 'isAdmin'>): string[]
   ];
 }
 
-/** 承認・名簿・判定・設定などを操作できるか。主将と管理者。 */
+/**
+ * 主将だけの操作（アプリの設定・代替わり・役職の変更・部員の削除）ができるか。主将と管理者。
+ * 毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）は `canRunDailyDuties`。
+ */
 export function canAdminister(member: WithRole): boolean {
   return isApprovedMember(member) && (member.role === 'captain' || member.isAdmin);
 }
 
-/** 立ち順を作り、部全体と部員ごとの予定を変えられるか。4役と管理者。 */
+/** 主将の代わりに、毎日の仕事（連絡の承認・出欠の判定・名簿・練習の時間）ができるか。主将・副将・管理者。 */
+export function canRunDailyDuties(member: WithRole): boolean {
+  return (
+    canAdminister(member) ||
+    (isApprovedMember(member) &&
+      (member.role === 'men_vice_captain' || member.role === 'women_vice_captain'))
+  );
+}
+
+/** 連絡と授業のコマを、承認なしで入れられるか。毎日の仕事ができる人と、主務（承認はしない）。 */
+export function canEnterNotices(member: WithRole): boolean {
+  return canRunDailyDuties(member) || (isApprovedMember(member) && member.role === 'chief_manager');
+}
+
+/** 連絡の承認の画面を開けるか。入れられる人に加えて、副務（見るだけ）。 */
+export function canViewNotices(member: WithRole): boolean {
+  return canEnterNotices(member) || (isApprovedMember(member) && member.role === 'vice');
+}
+
+/** 立ち順を作り、部全体の予定を変えられるか。4役と管理者。 */
 export function canEditLineups(member: WithRole): boolean {
   return canAdminister(member) || (isApprovedMember(member) && LEADER_ROLES.includes(member.role));
 }
@@ -136,7 +158,6 @@ export const OFFICER_SECTIONS = [
   'attendance',
   'penalties',
   'clubSchedule',
-  'memberSchedule',
   'roster',
   'selections',
   'stats',
@@ -154,19 +175,21 @@ export function officerSections(member: WithRole): OfficerSection[] {
     // 罰は、主将は扱わない
     return OFFICER_SECTIONS.filter((section) => section !== 'penalties' || penalties);
   }
-  const vice = isApprovedMember(member) && member.role === 'vice';
+  const daily = canRunDailyDuties(member);
   const allowed: Partial<Record<OfficerSection, boolean>> = {
-    // 副務は、出欠の連絡を見るだけ
-    notices: vice,
+    // 副務は見るだけ、主務は入れるだけ、主将と副将は承認もする
+    notices: canViewNotices(member),
+    attendance: daily,
     penalties,
     lineup: canEditLineups(member),
     clubTachi: canRecordClubTachi(member),
+    roster: daily,
     selections: canViewSelections(member),
     clubSchedule: canEditLineups(member),
-    memberSchedule: canEditLineups(member),
     stats: canViewStats(member),
-    // 張り出す順位は、集計を見られる人が出せる。データの書き出しは主将と管理者だけ
+    // 張り出す順位は、集計を見られる人が出せる。データの書き出しは、毎日の仕事ができる人が出せる
     export: canViewStats(member),
+    practiceTimes: daily,
   };
   return OFFICER_SECTIONS.filter((section) => allowed[section]);
 }
@@ -181,7 +204,7 @@ export type WaitingCounts = { notices: number; members: number; tasks: number };
 
 /** その人が対応する分の合計。3本線の赤丸とアイコンの数字に出す。 */
 export function waitingCount(member: WithRole, counts: WaitingCounts): number {
-  const approvals = canAdminister(member) ? counts.notices + counts.members : 0;
+  const approvals = canRunDailyDuties(member) ? counts.notices + counts.members : 0;
   return approvals + (canManagePenalties(member) ? counts.tasks : 0);
 }
 

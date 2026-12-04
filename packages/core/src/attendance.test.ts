@@ -342,43 +342,85 @@ describe('出欠一覧の分け方', () => {
     memberId,
     finalResult,
   });
+  const sections = (list: { label: string; entries: { memberId: string }[] }[]) =>
+    list.map((section) => [section.label, section.entries.map((item) => item.memberId)]);
 
-  it('どの判定も、どれか1つの分け方に入る', () => {
+  it('どの判定も、どれか1つの分け方に入る（未到着は要確認に置き、連絡の状態で分ける）', () => {
     expect(Object.values(GROUP_JUDGEMENTS).flat().sort()).toEqual([...JUDGEMENTS].sort());
   });
 
-  it('判定ごとにまとめ、該当者のいない判定は出さない', () => {
+  it('罰になる判定は、要確認の「罰になる」に入る。連絡遅れもここ', () => {
     const groups = groupAttendance(
       [
-        entry('a', 'late'),
-        entry('b', 'absent_unexcused'),
-        entry('c', 'late'),
-        entry('d', 'present'),
+        entry('a', 'absent_unexcused'),
+        entry('b', 'late'),
+        entry('c', 'absent_notice_overdue'),
+        entry('d', 'late_notice_overdue'),
+        entry('e', 'present'),
       ],
       [],
     );
 
-    expect(groups.unnotified.map((section) => [section.label, section.entries.length])).toEqual([
-      ['無断欠席', 1],
-      ['遅刻', 2],
-    ]);
-    expect(groups.notified).toEqual([]);
-    expect(groups.present).toHaveLength(1);
+    expect(sections(groups.check)).toEqual([['罰になる', ['a', 'b', 'c', 'd']]]);
+    expect(sections(groups.present)).toEqual([['出席', ['e']]]);
+    expect(groups.asNotified).toEqual([]);
   });
 
-  it('遅刻の連絡をして来ていない人は、連絡あり。却下した連絡は数えない', () => {
+  it('承認待ちの欠席・遅刻と、承認待ちの遅刻の連絡がある未到着は、「決まっていない」に入る', () => {
     const groups = groupAttendance(
-      [entry('a', 'not_arrived'), entry('b', 'not_arrived')],
+      [entry('a', 'absent_pending'), entry('b', 'late_pending'), entry('c', 'not_arrived')],
+      [{ memberId: 'c', kind: 'late_notice', approval: 'pending' }],
+    );
+
+    expect(sections(groups.check)).toEqual([['決まっていない', ['a', 'b', 'c']]]);
+  });
+
+  it('承認済み（自動で承認も含む）の遅刻の連絡がある未到着は、連絡どおりに入る', () => {
+    const groups = groupAttendance(
+      [entry('a', 'not_arrived'), entry('b', 'not_arrived'), entry('c', 'late_notified')],
       [
-        { memberId: 'a', kind: 'late_notice', approval: 'pending' },
-        { memberId: 'b', kind: 'late_notice', approval: 'rejected' },
+        { memberId: 'a', kind: 'late_notice', approval: 'approved' },
+        { memberId: 'b', kind: 'late_notice', approval: null },
       ],
     );
 
-    expect(groups.notified).toMatchObject([
-      { label: '未到着（遅刻の連絡あり）', entries: [{ memberId: 'a' }] },
+    expect(sections(groups.asNotified)).toEqual([
+      ['未到着（遅刻の連絡あり）', ['a', 'b']],
+      ['遅刻（連絡済）', ['c']],
     ]);
-    expect(groups.unnotified).toMatchObject([{ label: '未到着', entries: [{ memberId: 'b' }] }]);
+    expect(groups.check).toEqual([]);
+  });
+
+  it('却下された遅刻の連絡は、連絡がないのと同じで「まだ来ていない」に入る', () => {
+    const groups = groupAttendance(
+      [entry('a', 'not_arrived'), entry('b', 'not_arrived')],
+      [{ memberId: 'a', kind: 'late_notice', approval: 'rejected' }],
+    );
+
+    expect(sections(groups.check)).toEqual([['まだ来ていない', ['a', 'b']]]);
+    expect(groups.asNotified).toEqual([]);
+  });
+
+  it('欠席・遅刻の連絡済みは連絡どおり、対象外などは出席に入る。該当者のいない見出しは出さない', () => {
+    const groups = groupAttendance(
+      [
+        entry('a', 'absent_notified'),
+        entry('b', 'late_notified'),
+        entry('c', 'exempt'),
+        entry('d', 'unregistered'),
+      ],
+      [],
+    );
+
+    expect(sections(groups.asNotified)).toEqual([
+      ['欠席（連絡済）', ['a']],
+      ['遅刻（連絡済）', ['b']],
+    ]);
+    expect(sections(groups.present)).toEqual([
+      ['対象外', ['c']],
+      ['参加（登録なし）', ['d']],
+    ]);
+    expect(groups.check).toEqual([]);
   });
 });
 

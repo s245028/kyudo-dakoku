@@ -3,7 +3,7 @@ export function SignupSteps({ komaSaved }: { komaSaved: boolean }) {
   const steps = [
     { label: '部員登録', done: true },
     { label: 'コマ表を保存', done: komaSaved },
-    { label: '主将の承認', done: false },
+    { label: '主将・副将の承認', done: false },
   ];
   const current = steps.findIndex((step) => !step.done);
 
@@ -23,7 +23,7 @@ export function SignupSteps({ komaSaved }: { komaSaved: boolean }) {
       </ol>
       <p>
         {komaSaved
-          ? '主将の承認を待っています。承認されると打刻できます。'
+          ? '主将・副将の承認を待っています。承認されると打刻できます。'
           : '「授業のコマ」にチェックして保存してください。授業がなくても保存します。'}
       </p>
     </div>
