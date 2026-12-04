@@ -37,22 +37,6 @@
   margin: 0;
 }
 
-.lineup-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 14px 0 8px;
-}
-
-.lineup-tools label {
-  display: grid;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .board {
   margin: 0;
   padding: 0;
@@ -119,6 +103,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  min-height: 44px;
 }
 
 .bench .tag {
@@ -198,57 +183,6 @@ button.lineup-add {
 button.lineup-discard {
   display: block;
   margin-top: 14px;
-}
-
-/* 板が長くても、いつでも保存できるように下に固定する */
-.lineup-bar {
-  position: sticky;
-  bottom: -24px;
-  margin: 14px -16px 0;
-  padding: 10px 16px;
-  background: var(--card);
-  border-top: 1px solid var(--divider);
-}
-
-.lineup-bar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.lineup-conflict {
-  margin: 0 0 10px;
-}
-
-.lineup-bar .form-error {
-  margin-bottom: 8px;
-}
-
-.lineup-bar .form-error:empty {
-  display: none;
-}
-
-.lineup-publish {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.lineup-status {
-  flex: 1;
-  white-space: nowrap;
-  color: var(--sub);
-  font-size: 13px;
-  text-align: right;
-}
-
-.lineup-status-dirty {
-  color: var(--red);
-  font-weight: 700;
 }
 
 /* 板の中の列も li なので、区分の行だけに当てる */
@@ -336,22 +270,605 @@ button.lineup-discard {
   cursor: grabbing;
 }
 
-.bench-area {
-  margin: 0 -6px;
-  padding: 0 6px 6px;
-  border-radius: 10px;
+/* 見出し */
+.lineup-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-.bench-over {
-  background: var(--soft);
-  outline: 2px dashed var(--accent);
+.lineup-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  text-align: left;
 }
 
-.bench-guide {
+.lineup-head h2 small {
+  margin-left: 8px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+button.lineup-icon-button {
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.lineup-head button.small {
+  min-height: 44px;
+}
+
+/* 進み具合 */
+.lineup-steps {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.lineup-steps li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
   color: var(--sub);
   font-size: 13px;
 }
 
-.bench {
-  min-height: 44px;
+.lineup-step-mark {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--divider);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lineup-steps li[data-state='done'] .lineup-step-mark {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.lineup-steps li[data-state='now'] {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.lineup-steps li[data-state='now'] .lineup-step-mark {
+  background: var(--green);
+  color: #fff;
+}
+
+/* 並べる前の手順 */
+.lineup-setup {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.lineup-card {
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.lineup-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.lineup-card h3 .lineup-step-mark {
+  background: var(--green);
+  color: #fff;
+}
+
+.lineup-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lineup-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+.lineup-choices button small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lineup-choices button[aria-checked='true'] {
+  background: var(--green-soft);
+  box-shadow:
+    0 0 0 2px var(--green),
+    var(--shadow-1);
+}
+
+.lineup-choices button:disabled {
+  background: var(--surface-sunken);
+  box-shadow: none;
+  color: var(--sub);
+  opacity: 0.6;
+}
+
+.lineup-note,
+.lineup-result {
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.lineup-result strong {
+  color: var(--ink);
+}
+
+.lineup-label {
+  margin: 12px 0 4px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lineup-card .choice-row {
+  margin: 0;
+  background: var(--surface-sunken);
+  box-shadow: none;
+}
+
+.lineup-manual {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.lineup-manual label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button.lineup-arrange {
+  min-height: 56px;
+  margin: 0;
+  border-radius: 999px;
+  box-shadow: var(--shadow-primary);
+  font-size: 17px;
+}
+
+button.lineup-arrange.danger {
+  box-shadow: var(--shadow-danger);
+}
+
+/* 並べたあとに畳んだ設定 */
+.lineup-folded {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.lineup-folded p {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lineup-folded + .lineup-setup {
+  margin-bottom: 12px;
+}
+
+/* 直し方の絵つきの1行 */
+.lineup-howto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lineup-howto small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.lineup-howto-pics {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.lineup-howto-pics i {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 26px;
+}
+
+.lineup-howto-pics i::before,
+.lineup-howto-pics i::after {
+  position: absolute;
+  top: 0;
+  width: 13px;
+  height: 26px;
+  border: 1px solid #c6a875;
+  border-radius: 3px;
+  background: var(--wood);
+  content: '';
+}
+
+.lineup-howto-pics i::before {
+  left: 2px;
+}
+
+.lineup-howto-pics i::after {
+  right: 2px;
+}
+
+.howto-swap::before {
+  outline: 2px solid var(--accent);
+}
+
+.howto-between {
+  background: linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat;
+}
+
+/* 札掛け：濃い木の面に、立ちごとに札を並べる */
+.rack {
+  padding: 10px 6px 12px;
+  border-radius: 10px;
+  background: var(--wood-rack);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.rack .board-label {
+  color: var(--wood);
+}
+
+.rack .board-groups li {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.rack .board-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.rack .board-group-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 6px 3px;
+  border-radius: 4px;
+  background: var(--wood-label);
+  color: var(--wood);
+  font-size: 12px;
+  font-weight: 700;
+  text-orientation: upright;
+  writing-mode: vertical-rl;
+}
+
+.rack button.board-warned {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  background: var(--red);
+  box-shadow: none;
+  color: #fff;
+}
+
+.rack button.board-group-name.board-warned {
+  border-radius: 4px;
+}
+
+.rack button.board-label.board-warned {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.lineup-selecting {
+  margin-top: 8px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 札箱と保存の欄は、画面の下に固定する */
+.lineup-dock {
+  position: sticky;
+  bottom: -24px;
+  z-index: 3;
+  margin: 14px -16px 0;
+}
+
+.lineup-bench {
+  position: relative;
+  min-height: 0;
+  padding: 8px 16px 10px;
+  background: var(--wood-box);
+  color: var(--wood);
+}
+
+.bench-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bench-head h3 {
+  margin: 0;
+  color: var(--wood);
+  font-size: 14px;
+}
+
+button.bench-away {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--wood);
+  font-size: 12px;
+}
+
+.lineup-bench .bench {
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: 6px 0;
+  overflow-x: auto;
+}
+
+.lineup-bench .bench .tag {
+  flex-shrink: 0;
+  /* 「選考の対象外」などの印がついても、名前が切れない高さ */
+  height: 108px;
+}
+
+.lineup-bench.bench-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.bench-remove-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dock-away {
+  padding: 8px 16px 10px;
+  border-top: 1px solid rgb(255 255 255 / 20%);
+  background: var(--wood-box);
+  color: var(--wood);
+  font-size: 12px;
+}
+
+.dock-away .bench {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+/* 保存の欄 */
+.lineup-bar {
+  position: sticky;
+  bottom: -24px;
+  margin: 14px -16px 0;
+  padding: 10px 16px;
+  background: var(--surface);
+  box-shadow:
+    0 -1px 0 rgb(20 50 35 / 6%),
+    0 -4px 14px rgb(20 50 35 / 6%);
+}
+
+.lineup-dock .lineup-bar {
+  position: static;
+  margin: 0;
+}
+
+.lineup-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lineup-conflict {
+  margin: 0 0 10px;
+}
+
+.lineup-bar .form-error {
+  margin-bottom: 8px;
+}
+
+.lineup-bar .form-error:empty {
+  display: none;
+}
+
+.lineup-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lineup-status-dirty {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.lineup-publish {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lineup-publish input[role='switch'] {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  appearance: none;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+.lineup-publish input[role='switch']::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  content: '';
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.lineup-publish input[role='switch']:checked {
+  background: var(--green);
+}
+
+.lineup-publish input[role='switch']:checked::after {
+  transform: translateX(18px);
+}
+
+/* ドラッグ中に出る吹き出しと、短く押したときのメニュー */
+.drag-ghost {
+  position: relative;
+  display: inline-block;
+}
+
+.drop-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--green);
+  box-shadow: var(--shadow-2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lineup-menu {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ink);
+  box-shadow: var(--shadow-2);
+  transform: translateX(-50%);
+}
+
+.lineup-menu button {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 使い方 */
+.lineup-help {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 16px;
+}
+
+.lineup-help li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lineup-help b {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+}
+
+.lineup-help small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
 }

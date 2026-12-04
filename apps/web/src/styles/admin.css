@@ -192,21 +192,165 @@ button.pending-notice-band span:last-child {
   margin-top: 22px;
 }
 
+/* 練習の時間：曜日ごとのカード */
+.rule-intro {
+  margin: 0 0 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.rule-days {
+  display: grid;
+  gap: 12px;
+}
+
+.rule-day {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.rule-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 8px;
+}
+
+.rule-day-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.rule-day-head small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
 .rule-item {
-  border-bottom: 1px solid var(--divider);
+  border-top: 1px solid var(--divider);
 }
 
-.rule-item:last-child {
-  border-bottom: 0;
+button.rule-row {
+  display: grid;
+  grid-template-columns: 5.2em minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 12px 8px 16px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
 }
 
-.rule-item .list-row {
-  border-bottom: 0;
+.rule-condition {
+  color: var(--sub);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.rule-times {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.rule-times b {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rule-times small {
+  color: var(--sub);
+  font-size: 10.5px;
+}
+
+.rule-times i {
+  margin: 0 2px;
+  color: var(--line);
+  font-style: normal;
+}
+
+.rule-part {
+  padding: 2px 10px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rule-part-first {
+  border-color: var(--green-soft);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.rule-part-second {
+  border-color: var(--blue-soft);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.rule-chevron {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border: solid var(--line);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.rule-chevron[data-open='true'] {
+  margin-top: -4px;
+  transform: rotate(135deg);
 }
 
 .rule-form {
-  border: 0;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
   border-top: 1px solid var(--divider);
-  border-radius: 0;
-  background: var(--soft);
+  background: var(--surface-sunken);
+}
+
+.rule-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rule-form-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.rule-form-actions button {
+  margin: 0;
+}
+
+button.rule-delete {
+  color: var(--red);
+}
+
+button.rule-delete.danger {
+  color: #fff;
 }

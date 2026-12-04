@@ -1,13 +1,12 @@
 import {
   arrangeLineup,
-  GROUP_SIZES,
   groupSizeOf,
   isAway,
   isLineupStale,
-  MAX_GROUP_SIZE,
+  lineupColumnCount,
+  lineupColumnWarnings,
   LINEUP_FORMAT_LABELS,
-  LINEUP_FORMATS,
-  lineupWarnings,
+  MAX_GROUP_SIZE,
   MAX_GROUPS,
   toClockTime,
   type GroupSize,
@@ -23,9 +22,17 @@ import { readLineupDraft, writeLineupDraft, type LineupDraft } from '../../lib/l
 import type { SavedLineup } from '../../lib/lineupQueries.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useNow } from '../../lib/useNow.ts';
+import {
+  CANDIDATE_LABELS,
+  CANDIDATE_MODES,
+  lineupCandidates,
+  type CandidateMode,
+} from './candidates.ts';
 import { LineupCanvas } from './LineupCanvas.tsx';
+import { LineupSetup } from './LineupSetup.tsx';
+import { LineupSteps } from './LineupSteps.tsx';
+import { ParticipantSummary } from './ParticipantSummary.tsx';
 import type { Tag } from './TagFace.tsx';
-import { Options } from '../admin/Options.tsx';
 
 /** 戻せる操作の数 */
 const HISTORY_LIMIT = 30;
@@ -51,7 +58,6 @@ type LineupEditorProps = {
 /** 区分1つぶんの立ち順を作る。 */
 export function LineupEditor(props: LineupEditorProps) {
   const { date, part, participants, members, saved, defaultFormat, onSaved } = props;
-  type CandidateMode = 'pending' | 'selection' | 'all' | 'manual';
   const [chosenMode, setChosenMode] = useState<CandidateMode | null>(null);
   const candidateMode = chosenMode ?? (props.selectionActive ? 'pending' : 'all');
   const [manualIds, setManualIds] = useState<ReadonlySet<string>>(
@@ -100,22 +106,35 @@ export function LineupEditor(props: LineupEditorProps) {
     const previous = history.at(-1);
     keep(previous ? { ...edited, lineup: previous, history: history.slice(0, -1) } : null);
   }
+  /** 並べる人の候補。画面の人数と、実際に並べる人を、同じ関数で決める */
+  const sources = {
+    pending: props.selectionPending,
+    selection: props.selectionAll,
+    manual: manualIds,
+  };
+  const candidatesFor = (mode: CandidateMode) => lineupCandidates(participants, mode, sources, now);
+  const counts = Object.fromEntries(
+    CANDIDATE_MODES.map((mode) => [mode, candidatesFor(mode).length]),
+  ) as Record<CandidateMode, number>;
+  const chosenPeople = candidatesFor(candidateMode);
+  /** 並べ終えたあと、設定を畳んだ行に出す内容 */
+  const [arrangedMode, setArrangedMode] = useState<CandidateMode | null>(null);
+  /** 並べたあとに、設定を開き直している */
+  const [setupOpen, setSetupOpen] = useState(false);
+
   /** 練習が始まったあとは、道場にいる人だけで並べる */
   function arrange() {
-    const at = new Date();
-    const present = participants.filter(
-      (entry) =>
-        !isAway(entry, at) &&
-        (candidateMode === 'all' ||
-          (candidateMode === 'pending' && props.selectionPending.has(entry.person.id)) ||
-          (candidateMode === 'selection' && props.selectionAll.has(entry.person.id)) ||
-          (candidateMode === 'manual' && manualIds.has(entry.person.id))),
-    );
     edit({
       format,
-      groups: arrangeLineup(format, present, groupSize),
+      groups: arrangeLineup(
+        format,
+        lineupCandidates(participants, candidateMode, sources, new Date()),
+        groupSize,
+      ),
       published: draft?.published ?? false,
     });
+    setArrangedMode(candidateMode);
+    setSetupOpen(false);
   }
 
   const tagOf = (id: string): Tag => {
@@ -142,7 +161,7 @@ export function LineupEditor(props: LineupEditorProps) {
   const tagsWhere = (away: boolean) =>
     unplaced.filter((entry) => isAway(entry, now) === away).map((entry) => tagOf(entry.person.id));
   const warnings = draft
-    ? lineupWarnings(
+    ? lineupColumnWarnings(
         draft.format,
         draft.groups,
         (id) => members.find((member) => member.id === id)?.role,
@@ -183,80 +202,114 @@ export function LineupEditor(props: LineupEditorProps) {
     if (!ok) await onSaved();
   }
 
+  const showSize = format === 'groups' || draft?.format === 'groups';
+  const setup = (
+    <>
+      <ParticipantSummary participants={participants} />
+      <LineupSetup
+        participants={participants}
+        mode={candidateMode}
+        onMode={setChosenMode}
+        counts={counts}
+        selectionActive={props.selectionActive}
+        manualIds={manualIds}
+        onManual={setManualIds}
+        format={format}
+        onFormat={setFormat}
+        groupSize={groupSize}
+        onGroupSize={chooseGroupSize}
+        showSize={showSize}
+        total={chosenPeople.length}
+        groupCount={lineupColumnCount(format, chosenPeople, groupSize)}
+        rearrange={draft !== null}
+        onArrange={arrange}
+      />
+    </>
+  );
+  const bar = (
+    <div className="lineup-bar" hidden={!draft && !stale && !action.error}>
+      {stale && edited && (
+        <div className="notice lineup-conflict" role="alert">
+          <p>ほかの人が{saved ? '保存' : '削除'}しました。このまま保存すると上書きになります。</p>
+          <div className="notice-actions">
+            <button type="button" className="small" onClick={() => keep(null)}>
+              相手の内容を表示する
+            </button>
+            <button
+              type="button"
+              className="small secondary"
+              onClick={() => keep({ ...edited, base: savedAt })}
+            >
+              自分の内容を残す
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="form-error" role="alert">
+        {!stale && action.error}
+      </p>
+      {draft && (
+        <div className="lineup-bar-row">
+          <span className={dirty ? 'lineup-status lineup-status-dirty' : 'lineup-status'}>
+            {dirty ? '未保存' : '保存済み'}
+          </span>
+          <label className="lineup-publish">
+            公開
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={draft.published}
+              checked={draft.published}
+              onChange={(event) => edit({ ...draft, published: event.target.checked })}
+            />
+          </label>
+          <button
+            type="button"
+            className="small secondary"
+            disabled={action.sending || !dirty}
+            onClick={undo}
+          >
+            ↶ 戻す
+          </button>
+          <button
+            type="button"
+            className="small"
+            disabled={action.sending || !dirty || stale}
+            onClick={() => void save()}
+          >
+            保存する
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
-      <div className="lineup-candidates">
-        <label>
-          並べる人
-          <select
-            value={candidateMode}
-            onChange={(event) => setChosenMode(event.target.value as CandidateMode)}
+      <LineupSteps current={draft ? 3 : 1} />
+      {draft ? (
+        <div className="lineup-folded">
+          <p>
+            <span aria-hidden="true">✓ </span>
+            {[
+              arrangedMode ? CANDIDATE_LABELS[arrangedMode] : null,
+              LINEUP_FORMAT_LABELS[draft.format],
+              draft.format === 'groups' ? `${editingSize}人まで` : null,
+            ]
+              .filter(Boolean)
+              .join('・')}
+          </p>
+          <button
+            type="button"
+            className="small secondary"
+            aria-expanded={setupOpen}
+            onClick={() => setSetupOpen(!setupOpen)}
           >
-            <option value="pending" disabled={!props.selectionActive}>
-              選考に参加する人だけ
-            </option>
-            <option value="selection" disabled={!props.selectionActive}>
-              選考の対象の人全員
-            </option>
-            <option value="all">今日の参加者全員</option>
-            <option value="manual">手で選ぶ</option>
-          </select>
-        </label>
-        {candidateMode === 'manual' && (
-          <div className="lineup-manual">
-            {participants
-              .filter((entry) => entry.status !== 'absent')
-              .map((entry) => (
-                <label key={entry.person.id}>
-                  <input
-                    type="checkbox"
-                    checked={manualIds.has(entry.person.id)}
-                    onChange={(event) => {
-                      const next = new Set(manualIds);
-                      if (event.target.checked) next.add(entry.person.id);
-                      else next.delete(entry.person.id);
-                      setManualIds(next);
-                    }}
-                  />
-                  {entry.person.name}
-                </label>
-              ))}
-          </div>
-        )}
-      </div>
-      <div className="lineup-tools">
-        <label>
-          並べ方
-          <select
-            value={format}
-            onChange={(event) => setFormat(event.target.value as LineupFormat)}
-          >
-            <Options values={LINEUP_FORMATS} labels={LINEUP_FORMAT_LABELS} />
-          </select>
-        </label>
-        {(format === 'groups' || draft?.format === 'groups') && (
-          <label>
-            1立ちの人数
-            <select
-              value={groupSize}
-              onChange={(event) => chooseGroupSize(Number(event.target.value) as GroupSize)}
-            >
-              {GROUP_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}人まで
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {draft ? (
-          <ConfirmButton label="自動で並べ直す" className="small secondary" onConfirm={arrange} />
-        ) : (
-          <button type="button" className="small" onClick={arrange}>
-            自動で並べる
+            ⚙ 変える
           </button>
-        )}
-      </div>
+        </div>
+      ) : null}
+      {(!draft || setupOpen) && setup}
 
       {saved && (
         <p className="sub lineup-saved">
@@ -267,8 +320,15 @@ export function LineupEditor(props: LineupEditorProps) {
 
       {draft && (
         <>
-          <p className="hint">
-            右端が先頭です。札は長押ししてドラッグします。札の中央に置くと入れ替わり、札と札の境目に置くと間に入ります。押してから、入れ替える札か「＋」を押しても直せます。
+          <p className="lineup-howto">
+            <span className="lineup-howto-pics" aria-hidden="true">
+              <i className="howto-swap" />
+              <i className="howto-between" />
+            </span>
+            <span>
+              札の上＝入れ替え&emsp;札の間＝間に入る
+              <small>長押しで持ち上げて動かす。短く押すとメニュー</small>
+            </span>
           </p>
           <LineupCanvas
             draft={draft}
@@ -276,7 +336,9 @@ export function LineupEditor(props: LineupEditorProps) {
             bench={tagsWhere(false)}
             away={tagsWhere(true)}
             tagOf={tagOf}
+            warnings={warnings}
             onChange={(groups) => edit({ ...draft, groups })}
+            footer={bar}
           >
             {draft.format === 'groups' && draft.groups.length < MAX_GROUPS && (
               <button
@@ -288,81 +350,29 @@ export function LineupEditor(props: LineupEditorProps) {
               </button>
             )}
             {warnings.map((warning) => (
-              <p className="form-error" key={warning}>
-                {warning}
+              <p className="form-error" key={warning.message}>
+                {warning.message}
               </p>
             ))}
+            {dirty && (
+              <ConfirmButton
+                label="保存していない変更を捨てる"
+                className="small secondary lineup-discard"
+                onConfirm={() => keep(null)}
+              />
+            )}
+            {saved && !dirty && (
+              <ConfirmButton
+                label="この立ち順を削除する"
+                className="small secondary lineup-discard"
+                disabled={action.sending}
+                onConfirm={() => void remove()}
+              />
+            )}
           </LineupCanvas>
-          {dirty && (
-            <ConfirmButton
-              label="保存していない変更を捨てる"
-              className="small secondary lineup-discard"
-              onConfirm={() => keep(null)}
-            />
-          )}
-          {saved && !dirty && (
-            <ConfirmButton
-              label="この立ち順を削除する"
-              className="small secondary lineup-discard"
-              disabled={action.sending}
-              onConfirm={() => void remove()}
-            />
-          )}
         </>
       )}
-      <div className="lineup-bar" hidden={!draft && !stale && !action.error}>
-        {stale && edited && (
-          <div className="notice lineup-conflict" role="alert">
-            <p>ほかの人が{saved ? '保存' : '削除'}しました。このまま保存すると上書きになります。</p>
-            <div className="notice-actions">
-              <button type="button" className="small" onClick={() => keep(null)}>
-                相手の内容を表示する
-              </button>
-              <button
-                type="button"
-                className="small secondary"
-                onClick={() => keep({ ...edited, base: savedAt })}
-              >
-                自分の内容を残す
-              </button>
-            </div>
-          </div>
-        )}
-        <p className="form-error" role="alert">
-          {!stale && action.error}
-        </p>
-        {draft && (
-          <div className="lineup-bar-row">
-            <label className="lineup-publish">
-              <input
-                type="checkbox"
-                checked={draft.published}
-                onChange={(event) => edit({ ...draft, published: event.target.checked })}
-              />
-              公開
-            </label>
-            <span className={dirty ? 'lineup-status lineup-status-dirty' : 'lineup-status'}>
-              {dirty ? '未保存' : '保存済み'}
-            </span>
-            <button
-              type="button"
-              className="small secondary"
-              disabled={action.sending || !dirty}
-              onClick={undo}
-            >
-              戻す
-            </button>
-            <button
-              type="button"
-              className="small"
-              disabled={action.sending || !dirty || stale}
-              onClick={() => void save()}
-            >
-              保存する
-            </button>
-          </div>
-        )}
-      </div>
+      {!draft && bar}
     </>
   );
 }

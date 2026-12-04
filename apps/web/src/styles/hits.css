@@ -1,4 +1,9 @@
 /* 的中の入力・順位・分析。表とグラフの基本は stats.css を使う */
+.hits {
+  /* 順位の上に残る絞り込みの枠の高さ。表の見出しをその下に残すのに使う */
+  --ranking-filter-height: 118px;
+}
+
 .hits > .choice-row:first-child {
   margin-top: 0;
 }
@@ -321,37 +326,22 @@ button.text-button {
 .hit-filters {
   position: sticky;
   top: -16px;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr 1fr;
-  align-content: center;
-  gap: 8px;
-  height: 84px;
+  z-index: 2;
+  height: var(--ranking-filter-height);
+  /* 面のまわりのすき間から、下の表の行が透けないよう、地の色でうめる */
   margin: 6px -16px 0;
-  padding: 0 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
+  padding: 16px 16px 10px;
+  background: var(--bg-app);
 }
 
-.hit-filters label,
-.hit-selects label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 700;
+.hit-filters .filter-panel {
+  height: 100%;
+  margin-top: 0;
+  align-content: center;
 }
 
-.hit-filters select,
-.hit-selects select {
-  padding: 8px;
-  border-color: var(--ink);
-}
-
-.hit-selects {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 10px;
+.hit-filters .filter-row {
+  grid-template-columns: 1.1fr 0.9fr 1fr;
 }
 
 .data-table.ranking-table {
@@ -364,8 +354,8 @@ button.text-button {
 
 .ranking-table thead th {
   position: sticky;
-  /* 上の選択欄（84px）のすぐ下。画面の内側の余白（16px）を引く */
-  top: 68px;
+  /* 上の選択欄のすぐ下。画面の内側の余白（16px）を引く */
+  top: calc(var(--ranking-filter-height) - 16px);
   z-index: 1;
 }
 

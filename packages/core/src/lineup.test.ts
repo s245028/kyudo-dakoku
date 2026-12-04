@@ -8,6 +8,8 @@ import {
   groupSizeOf,
   isLineupStale,
   lineupColumnName,
+  lineupColumnCount,
+  lineupColumnWarnings,
   lineupWarnings,
   moveInLineup,
   SEPARATED_ROLES,
@@ -408,5 +410,52 @@ describe('9的の立ち', () => {
     expect(dropInLineup('groups', full, '9', before, 9)[0]![0]).toBe('9');
     expect(groupSizeOf(full)).toBe(8);
     expect(groupSizeOf(dropInLineup('groups', full, '9', column, 9))).toBe(9);
+  });
+});
+
+describe('自動で並べたときの列の数', () => {
+  it('立ちは、1立ちの人数で割った数。欠席は数えない', () => {
+    expect(lineupColumnCount('groups', many(51), 8)).toBe(7);
+    expect(lineupColumnCount('groups', many(51), 9)).toBe(6);
+    expect(lineupColumnCount('groups', [...many(16), entry('x', { status: 'absent' })], 8)).toBe(2);
+  });
+
+  it('人がいなくても1立ち。20立ちを超えない', () => {
+    expect(lineupColumnCount('groups', [], 8)).toBe(1);
+    expect(lineupColumnCount('groups', many(400), 8)).toBe(20);
+  });
+
+  it('分ける役職の人が多いときは、その人数まで増える', () => {
+    expect(lineupColumnCount('groups', [...leaders.slice(4), ...many(3)], 8)).toBe(3);
+  });
+
+  it('的割りは9的', () => {
+    expect(lineupColumnCount('targets', many(3), 8)).toBe(9);
+  });
+
+  it('自動で並べた結果の列の数と一致する', () => {
+    for (const people of [many(51), [...leaders, ...many(20)], many(9)]) {
+      for (const size of [8, 9] as const) {
+        expect(arrangeLineup('groups', people, size)).toHaveLength(
+          lineupColumnCount('groups', people, size),
+        );
+      }
+    }
+  });
+});
+
+describe('注意のある列', () => {
+  const roleOf = (id: string) => leaders.find((leader) => leader.person.id === id)?.person.role;
+
+  it('同じ立ちに幹部が2人いる列の番号と文を返す', () => {
+    const groups = [['a'], ['captain', 'men_vice_captain'], ['v1']];
+    expect(lineupColumnWarnings('groups', groups, roleOf)).toEqual([
+      { column: 1, message: '2立ち目に主将と男子副将がいます' },
+    ]);
+    expect(lineupWarnings('groups', groups, roleOf)).toEqual(['2立ち目に主将と男子副将がいます']);
+  });
+
+  it('注意がなければ空', () => {
+    expect(lineupColumnWarnings('groups', [['captain'], ['v1']], roleOf)).toEqual([]);
   });
 });

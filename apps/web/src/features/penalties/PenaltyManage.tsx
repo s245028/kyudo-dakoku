@@ -130,7 +130,7 @@ export function PenaltyManage({
           <>
             {totals ? (
               <dl className="penalty-totals">
-                <div className="penalty-total penalty-total-gold">
+                <div className="penalty-total">
                   <dd>{totals.unassigned}</dd>
                   <dt>やること未定</dt>
                 </div>

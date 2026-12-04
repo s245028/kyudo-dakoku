@@ -26,7 +26,7 @@ export function PenaltyCardView({
   const [open, setOpen] = useState(card.unassigned > 0 || card.doublesTomorrow);
   const waiting = card.unassigned === 0 && card.openTasks > 0;
   return (
-    <li className={card.mine ? 'penalty-card penalty-card-mine' : 'penalty-card'}>
+    <li className="penalty-card" data-urgent={card.doublesTomorrow}>
       <button
         type="button"
         className="penalty-card-head"
@@ -42,12 +42,12 @@ export function PenaltyCardView({
         </strong>
         <span className="penalty-card-chevron" aria-hidden="true" data-open={open} />
         <span className="penalty-tags">
-          {card.doublesTomorrow && <span className="tag tag-urgent">明日2倍</span>}
+          {card.doublesTomorrow && <span className="penalty-tag penalty-tag-urgent">明日2倍</span>}
           {card.unassigned > 0 && (
-            <span className="tag tag-gold">やること未定 {card.unassigned}</span>
+            <span className="penalty-tag">やること未定 {card.unassigned}</span>
           )}
-          {waiting && <span className="tag tag-green">消化待ち {card.openTasks}</span>}
-          {card.mine && <span className="tag tag-plain">自分の罰</span>}
+          {waiting && <span className="penalty-tag">消化待ち {card.openTasks}</span>}
+          {card.mine && <span className="penalty-tag">自分の罰</span>}
         </span>
       </button>
       <Collapse open={open}>

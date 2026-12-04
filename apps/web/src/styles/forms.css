@@ -264,3 +264,61 @@ button.link-button {
 .sent-edit .seg button {
   box-shadow: none;
 }
+
+/* 絞り込みの枠：面の中に、名前を上にした欄を入れる */
+.filter-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.filter-panel label {
+  display: grid;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filter-panel select,
+.filter-panel input:not([type='checkbox'], [type='radio']) {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* 札を面の中に入れるときは、面の中のくぼみにする */
+.filter-panel .choice-row {
+  margin: 0;
+  background: var(--surface-sunken);
+  box-shadow: none;
+}
+
+.filter-panel .period-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.filter-panel .period-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.filter-slot:empty {
+  display: none;
+}

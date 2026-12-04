@@ -18,18 +18,22 @@ type LineupBoardProps = {
   highlighted?: string | null;
   /** 指定すると、札を押したりドラッグしたりして直せる（`DndContext` の中で使う） */
   editing?: {
-    onTag: (id: string) => void;
+    onTag: (id: string, element: HTMLElement) => void;
     onSlot: (target: LineupTarget) => void;
     /** 札を移す先の「＋」を出す（札を選んでいる間と、ドラッグの間） */
     slots: boolean;
     /** ドラッグ中の札を、どの札のどこに落とすか */
     hint: { id: string; place: DropHint } | null;
   };
+  /** 注意のある列（列の番号と、その注意の文）。指定すると、列の名前を押して文を見られる */
+  warnings?: { column: number; message: string }[];
+  onWarning?: (column: number) => void;
 };
 
 /** 木札を並べた板。右端が大前（先頭）で、的割りの列の中は上から引く順 */
 export function LineupBoard(props: LineupBoardProps) {
-  const { format, columns, highlighted, editing } = props;
+  const { format, columns, highlighted, editing, warnings = [], onWarning } = props;
+  const warned = (index: number) => warnings.some((warning) => warning.column === index);
   /** 立ちの横の位置の数。8か9 */
   const positions = Math.max(
     props.groupSize ?? GROUP_SIZE,
@@ -42,7 +46,7 @@ export function LineupBoard(props: LineupBoardProps) {
         tag={face}
         selected={face.id === highlighted}
         hint={editing.hint?.id === face.id ? editing.hint.place : null}
-        onClick={() => editing.onTag(face.id)}
+        onClick={(element) => editing.onTag(face.id, element)}
       />
     ) : (
       <span key={face.id} className={face.id === highlighted ? 'tag tag-highlighted' : 'tag'}>
@@ -60,12 +64,29 @@ export function LineupBoard(props: LineupBoardProps) {
       />
     );
 
+  /** 列の名前。注意のある列は、赤にして ⚠ を付け、押すと注意の文を見られる */
+  const columnName = (index: number, className: string) => {
+    const name = lineupColumnName(format, index);
+    if (!warned(index)) return <span className={className}>{name}</span>;
+    return (
+      <button
+        type="button"
+        className={`${className} board-warned`}
+        aria-label={`${name}に注意があります`}
+        onClick={() => onWarning?.(index)}
+      >
+        <span aria-hidden="true">⚠</span>
+        {name}
+      </button>
+    );
+  };
+
   if (format === 'targets') {
     return (
       <ol className="board board-targets">
         {columns.map((column, index) => (
           <li key={index} className="board-column">
-            <span className="board-label">{lineupColumnName(format, index)}</span>
+            {columnName(index, 'board-label')}
             {column.map(tag)}
             {slot(index)}
           </li>
@@ -77,7 +98,7 @@ export function LineupBoard(props: LineupBoardProps) {
     <ol className="board board-groups">
       {columns.map((column, index) => (
         <li key={index}>
-          <span className="board-group-name">{lineupColumnName(format, index)}</span>
+          {columnName(index, 'board-group-name')}
           <div className={positions > GROUP_SIZE ? 'board-row board-row-wide' : 'board-row'}>
             {Array.from({ length: positions }, (_, at) => {
               const face = column[at];

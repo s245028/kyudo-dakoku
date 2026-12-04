@@ -83,6 +83,26 @@ const smallest = <T>(candidates: readonly T[], keys: (candidate: T) => number[])
   });
 
 /**
+ * 自動で並べたときの列の数。的割りは的の数、立ちは1立ち `groupSize` 人までで足りる立ちの数
+ * （分ける役職の人が多いときは、その人数。20立ちまで）。
+ */
+export function lineupColumnCount(
+  format: LineupFormat,
+  participants: readonly Participant[],
+  groupSize: GroupSize = GROUP_SIZE,
+): number {
+  if (format === 'targets') return TARGET_NAMES.length;
+  const people = participants.filter((entry) => entry.status !== 'absent');
+  const largestSeparated = Math.max(
+    0,
+    ...SEPARATED_ROLES.map(
+      (roles) => people.filter((entry) => roles.includes(entry.person.role)).length,
+    ),
+  );
+  return Math.min(MAX_GROUPS, Math.max(1, Math.ceil(people.length / groupSize), largestSeparated));
+}
+
+/**
  * 参加者（欠席を除く）を自動で並べる。
  * 的割りは9的に均等に、立ちは1立ち `groupSize` 人までで人数をそろえる。
  * 分ける役職の人は別の列にし、遅刻者は列の後ろ（立ちでは後の立ち）にする。
@@ -93,16 +113,7 @@ export function arrangeLineup(
   groupSize: GroupSize = GROUP_SIZE,
 ): LineupGroups {
   const people = participants.filter((entry) => entry.status !== 'absent');
-  const largestSeparated = Math.max(
-    0,
-    ...SEPARATED_ROLES.map(
-      (roles) => people.filter((entry) => roles.includes(entry.person.role)).length,
-    ),
-  );
-  const count =
-    format === 'targets'
-      ? TARGET_NAMES.length
-      : Math.min(MAX_GROUPS, Math.max(1, Math.ceil(people.length / groupSize), largestSeparated));
+  const count = lineupColumnCount(format, participants, groupSize);
   const columns: Participant[][] = Array.from({ length: count }, () => []);
   const capacity = (index: number) =>
     Math.floor(people.length / count) + (index < people.length % count ? 1 : 0);
@@ -134,23 +145,32 @@ export function arrangeLineup(
   return columns.map((column) => column.sort(compareForOrder).map((entry) => entry.person.id));
 }
 
-/** 分ける役職の人が同じ列にいれば、その注意を返す。手で並べたものは止めない。 */
-export function lineupWarnings(
+/** 分ける役職の人が同じ列にいる列と、その注意。手で並べたものは止めない。 */
+export function lineupColumnWarnings(
   format: LineupFormat,
   groups: LineupGroups,
   roleOf: (memberId: string) => Role | undefined,
-): string[] {
-  return groups.flatMap((group, index) =>
+): { column: number; message: string }[] {
+  return groups.flatMap((group, column) =>
     SEPARATED_ROLES.flatMap((roles) => {
       const found = group.flatMap((id) => {
         const role = roleOf(id);
         return role && roles.includes(role) ? [ROLE_LABELS[role]] : [];
       });
       return found.length > 1
-        ? [`${lineupColumnName(format, index)}に${found.join('と')}がいます`]
+        ? [{ column, message: `${lineupColumnName(format, column)}に${found.join('と')}がいます` }]
         : [];
     }),
   );
+}
+
+/** 分ける役職の人が同じ列にいれば、その注意を返す。手で並べたものは止めない。 */
+export function lineupWarnings(
+  format: LineupFormat,
+  groups: LineupGroups,
+  roleOf: (memberId: string) => Role | undefined,
+): string[] {
+  return lineupColumnWarnings(format, groups, roleOf).map((warning) => warning.message);
 }
 
 /** 2人を入れ替える。片方が列にいなければ、その人が場所を引き継ぎ、もう片方は外れる。 */
