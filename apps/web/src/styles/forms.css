@@ -4,18 +4,26 @@ button {
   margin-top: 14px;
   padding: 14px 18px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--green);
   color: #fff;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
+/* いちばん押してほしいボタン：緑の塗り・丸い端・影 */
+button:where(:not([class])),
+button[class='small'],
+button.import-button {
+  border-radius: 999px;
+  box-shadow: var(--shadow-primary);
+}
+
 button.secondary {
-  background: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   color: var(--ink);
-  border: 1px solid var(--line);
 }
 
 button.small {
@@ -23,13 +31,15 @@ button.small {
   min-height: 38px;
   margin: 0;
   padding: 6px 14px;
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-control);
   font-size: 14px;
   white-space: nowrap;
 }
 
 button.danger {
+  border-radius: 999px;
   background: var(--red);
+  box-shadow: var(--shadow-danger);
   color: #fff;
 }
 
@@ -46,9 +56,9 @@ button:disabled {
   display: grid;
   gap: 14px;
   padding: 18px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
 }
 
 .form label {
@@ -68,7 +78,7 @@ textarea {
   width: 100%;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-control);
   background: #fff;
   color: var(--ink);
   font: inherit;
@@ -108,9 +118,9 @@ input[type='radio'] {
   justify-content: center;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: #fff;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .form .segmented label:has(input:checked) {
@@ -139,15 +149,15 @@ input[type='radio'] {
   width: 100%;
   overflow: hidden;
   border-collapse: collapse;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
 }
 
 .koma th,
 .koma td {
   padding: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
   text-align: center;
 }
 
@@ -202,7 +212,7 @@ button.link-button {
 }
 
 .member-options li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .member-options button,
@@ -238,4 +248,19 @@ button.link-button {
 
 .unit-input input {
   flex: 1;
+}
+
+/* 主ボタンの影は、自分で形を決めているボタンには付けない */
+.cal-nav button,
+.club-selection-list button,
+.club-round-actions button,
+.club-form-actions button,
+.club-reason-edit button,
+.club-compare-bar button,
+.member-options button,
+.bulk-table td button,
+.practice-days button,
+.rank-table button,
+.sent-edit .seg button {
+  box-shadow: none;
 }

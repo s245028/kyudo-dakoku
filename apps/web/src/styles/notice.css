@@ -16,10 +16,10 @@
   gap: 2px;
   margin: 0 0 10px;
   padding: 10px 12px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border-radius: var(--radius-card);
   font-size: 13px;
+  box-shadow: var(--shadow-1);
 }
 
 .deadline-rules div {
@@ -45,9 +45,9 @@
 
 .day-card {
   padding: 12px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
 }
 
 .practice-days button {
@@ -58,7 +58,7 @@
   min-height: 44px;
   padding: 10px;
   background: var(--card);
-  border-color: var(--line);
+  border-color: var(--divider);
 }
 
 .practice-days button.danger {
@@ -80,7 +80,7 @@
 
 .practice-days textarea,
 .practice-days select {
-  border-color: var(--line);
+  border-color: var(--divider);
 }
 
 /* 並べたボタン。奇数の最後は横いっぱいにする */
@@ -122,7 +122,7 @@
 .practice-days .notice-state {
   flex-shrink: 0;
   padding: 3px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius-small);
   font-size: 13px;
   font-weight: 800;
@@ -208,7 +208,7 @@
 
 .notice-row {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .notice-row:last-child {
@@ -234,7 +234,7 @@
   margin-left: 8px;
   white-space: nowrap;
   padding: 1px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 999px;
   color: var(--sub);
   font-size: 12px;
@@ -284,11 +284,11 @@
   min-height: 44px;
   margin: 0;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   color: var(--ink);
   font-weight: 400;
+  box-shadow: var(--shadow-1);
 }
 
 .kind-choices button[aria-pressed='true'] {

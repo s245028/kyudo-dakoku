@@ -79,8 +79,9 @@
   gap: 10px;
   padding: 10px 12px;
   border: 1.5px solid var(--red);
-  border-radius: 10px;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .penalty-date {
@@ -151,9 +152,9 @@
   flex-direction: column;
   align-items: center;
   padding: 10px 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .penalty-total dd {
@@ -197,7 +198,7 @@
 
 .penalty-card {
   border: 1.5px solid var(--red);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--card);
   overflow: hidden;
 }
@@ -278,7 +279,7 @@
 
 .tag {
   padding: 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 999px;
   background: var(--card);
   color: var(--sub);
@@ -306,12 +307,12 @@
 
 /* カードの中の罰1件 */
 .penalty-items {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .penalty-item {
   padding: 12px 14px;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--divider);
 }
 
 .penalty-item:last-child {
@@ -441,7 +442,7 @@ button.penalty-menu-button {
   z-index: 5;
   min-width: 11em;
   padding: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 10px;
   background: var(--card);
   box-shadow: 0 6px 18px rgb(20 28 24 / 18%);
@@ -466,15 +467,18 @@ button.penalty-cancel.danger {
   gap: 8px;
   padding: 8px 10px;
   background: var(--soft);
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 10px;
   font-size: 14px;
 }
 
 .task-editing {
   grid-template-columns: 1fr;
-  border: 2px solid var(--ink);
-  background: var(--card);
+  border: 0;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 2px var(--green),
+    var(--shadow-1);
 }
 
 .task-edit-actions {
@@ -558,7 +562,7 @@ button.assign-chip {
   min-height: 40px;
   margin: 0;
   padding: 6px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 999px;
   background: var(--soft);
   color: var(--ink);
@@ -608,14 +612,14 @@ button.assign-chip {
 }
 
 .history-rows {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   overflow: hidden;
+  box-shadow: var(--shadow-1);
 }
 
 .history-rows li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 button.history-row,
@@ -690,7 +694,7 @@ button.history-link {
   min-height: 40px;
   margin: 0;
   padding: 8px 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   border-radius: 0;
   background: transparent;
   color: var(--sub);
@@ -713,7 +717,7 @@ button.history-back {
 .history-summary {
   padding: 14px;
   border: 1.5px solid var(--red);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--card);
 }
 
@@ -780,10 +784,10 @@ button.history-back {
 }
 
 .history-box {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   overflow: hidden;
+  box-shadow: var(--shadow-1);
 }
 
 .history-box[data-status='open'] {
@@ -795,7 +799,7 @@ button.history-box-head {
 }
 
 .history-box[data-open='true'] button.history-box-head {
-  border-bottom: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--divider);
 }
 
 .history-box[data-status='canceled'] .history-row-main b {
@@ -834,7 +838,7 @@ button.history-box-head {
   width: 12px;
   height: 12px;
   box-sizing: border-box;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--sub);
   border-radius: 50%;
   background: var(--card);
   content: '';
@@ -868,7 +872,7 @@ button.history-box-head {
 
 .history-flow .flow-cancel::before,
 .history-flow .flow-recount::before {
-  border-color: var(--line);
+  border-color: var(--divider);
   background: var(--soft);
 }
 

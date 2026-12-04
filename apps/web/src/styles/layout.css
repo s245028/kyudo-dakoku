@@ -68,6 +68,7 @@
   margin: 0 auto;
   overflow: auto;
   padding: 16px 16px 24px;
+  background: var(--bg-app);
 }
 
 .blocker {
@@ -79,8 +80,10 @@
 .tabbar {
   display: flex;
   padding-bottom: max(env(safe-area-inset-bottom), 4px);
-  background: var(--card);
-  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow:
+    0 -1px 0 rgb(20 50 35 / 6%),
+    0 -4px 14px rgb(20 50 35 / 6%);
 }
 
 .tab {

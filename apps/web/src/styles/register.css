@@ -40,7 +40,7 @@
 .signup-steps {
   margin-bottom: 18px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .signup-steps ol {
