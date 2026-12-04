@@ -51,7 +51,10 @@ export function ClubTachiSection({ today }: { today: string }) {
   });
   /** 公開された立ち順も記録もない日に、記録する区分 */
   const [pickedPart, setPickedPart] = useState<Part>('whole');
+  /** 今日の回数。全部の立ちに出す表の数 */
   const [roundCount, setRoundCount] = useState(1);
+  /** 立ちごとに足した回数（「今日の回数」は変えない）。キーは日付・区分・立ち */
+  const [ownRounds, setOwnRounds] = useState<Readonly<Record<string, number>>>({});
   /** 消した回の表を、空の状態から作り直すための印（回ごと） */
   const [resets, setResets] = useState<Readonly<Record<string, number>>>({});
   /** 画面に出ている回ごとの保存の状態（空の回は含めない） */
@@ -149,14 +152,24 @@ export function ClubTachiSection({ today }: { today: string }) {
       groupsOf(target).length,
       ...roundsOf(target).map((round) => round.tachi),
     );
-  // 今日の回数は、保存済みのいちばん多い回数より少なくしない
-  const dayRoundCount = Math.max(roundCount, ...regularRounds.map((round) => round.round));
-  const visibleCount = Math.max(
-    dayRoundCount,
-    ...roundsOf(part)
-      .filter((round) => round.tachi === tachi)
-      .map((round) => round.round),
+  // 立ちごとの、保存済みのいちばん後ろの回
+  const savedLast = (target: Part, number: number) =>
+    Math.max(
+      0,
+      ...roundsOf(target)
+        .filter((round) => round.tachi === number)
+        .map((round) => round.round),
+    );
+  // 今日の回数は、どの立ちにも保存してある回数より少なくしない（一部の立ちだけ足した回は含めない）
+  const commonSaved = Math.min(
+    ...dayParts.flatMap((target) =>
+      Array.from({ length: tachiCount(target) }, (_, index) => savedLast(target, index + 1)),
+    ),
   );
+  const dayRoundCount = Math.max(roundCount, commonSaved);
+  const ownKey = `${date}:${part}:${tachi}`;
+  // この立ちの表の数。この立ちだけに足した回と、保存してある回も出す
+  const visibleCount = Math.max(dayRoundCount, savedLast(part, tachi), ownRounds[ownKey] ?? 0);
   const names = new Map(data?.directory.map((person) => [person.id, person.name]) ?? []);
   const tachiLabel = (target: Part, number: number) =>
     dayParts.length > 1 ? `${PART_LABELS[target]} ${number}立ち目` : `${number}立ち目`;
@@ -268,9 +281,7 @@ export function ClubTachiSection({ today }: { today: string }) {
                 <button
                   type="button"
                   aria-label="回数を減らす"
-                  disabled={
-                    dayRoundCount <= Math.max(1, ...regularRounds.map((round) => round.round))
-                  }
+                  disabled={dayRoundCount <= Math.max(1, commonSaved)}
                   onClick={() => setRoundCount(dayRoundCount - 1)}
                 >
                   −
@@ -318,7 +329,11 @@ export function ClubTachiSection({ today }: { today: string }) {
                     onRemoved={() => {
                       // 消した回は空の表に戻す。いちばん後ろの回なら、回数も減らす（番号は隠さない）
                       setResets((before) => ({ ...before, [slot]: (before[slot] ?? 0) + 1 }));
-                      if (last) setRoundCount(Math.max(1, keptElsewhere, number - 1));
+                      if (!last) return;
+                      // この立ちだけに足した回なら、その立ちの数だけ減らす
+                      if (number > dayRoundCount) {
+                        setOwnRounds((before) => ({ ...before, [ownKey]: number - 1 }));
+                      } else setRoundCount(Math.max(1, keptElsewhere, number - 1));
                     }}
                   />
                 );
@@ -326,9 +341,12 @@ export function ClubTachiSection({ today }: { today: string }) {
               <button
                 type="button"
                 className="club-round-add"
-                onClick={() => setRoundCount(visibleCount + 1)}
+                onClick={() =>
+                  setOwnRounds((before) => ({ ...before, [ownKey]: visibleCount + 1 }))
+                }
               >
                 ＋ {visibleCount + 1}回目を足す
+                <small>この立ちだけに足します</small>
               </button>
             </div>
             <p className="club-key-help">
