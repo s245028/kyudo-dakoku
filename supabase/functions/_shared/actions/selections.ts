@@ -8,7 +8,7 @@ import {
 import { requireSelectionManager, type RequestContext } from '../context.ts';
 import { inTransaction, type Sql } from '../db.ts';
 import { AppError } from '../errors.ts';
-import { stringParam, type Params } from '../params.ts';
+import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
 
 type StoredSelection = {
   id: string;
@@ -146,5 +146,70 @@ export async function deleteSelection(context: RequestContext, params: Params) {
     }
     if (existing) await tx`delete from public.selections where id = ${id}`;
     return { conflict: false };
+  });
+}
+
+/** 一度に比べられる人数 */
+const COMPARE_MAX = 8;
+
+type CompareCategory = 'standing' | 'drill' | 'self';
+
+/**
+ * 選考の比較用に、選んだ人の普段の練習の的中と罰の記録を返す。
+ * 他の人の的中の内訳や罰は、ふだんは読めないので、選考を扱う人だけに渡す。
+ * 期間は、選考の開始日から補充の期限まで。
+ */
+export async function compareSelectionMembers(context: RequestContext, params: Params) {
+  const id = uuidParam(params, 'selectionId');
+  const memberIds = uuidListParam(params, 'memberIds');
+  if (memberIds.length > COMPARE_MAX)
+    throw new AppError(`比べられるのは${COMPARE_MAX}人までです。`);
+  return inTransaction(context.sql, async (tx) => {
+    await requireSelectionManager(tx, context.userId);
+    const [selection] = await tx<{ from: string; until: string }[]>`
+      select date_from::text as "from", supplement_until::text as until
+      from public.selections where id = ${id}`;
+    if (!selection) throw new AppError('選考が見つかりません。');
+    const hits = await tx<
+      { memberId: string; category: CompareCategory; shots: number; hits: number }[]
+    >`
+      select member_id as "memberId", category, sum(shots)::int as shots, sum(hits)::int as hits
+      from public.hit_records
+      where member_id in ${tx(memberIds)}
+        and practice_date between ${selection.from} and ${selection.until}
+        -- 部の立ちの記録は選考の集計に入っているので、普段の練習からは外す
+        and source = 'manual'
+      group by member_id, category`;
+    const penalties = await tx<
+      {
+        memberId: string;
+        date: string;
+        reason: string;
+        baseCount: number;
+        completed: boolean;
+      }[]
+    >`
+      select member_id as "memberId", practice_date::text as date, reason,
+        base_count as "baseCount", completed_on is not null as completed
+      from public.penalties
+      where member_id in ${tx(memberIds)}
+        and practice_date between ${selection.from} and ${selection.until}
+      order by practice_date, created_at`;
+    return {
+      members: memberIds.map((memberId) => ({
+        memberId,
+        hits: hits
+          .filter((row) => row.memberId === memberId)
+          .map(({ category, shots, hits: count }) => ({ category, shots, hits: count })),
+        penalties: penalties
+          .filter((row) => row.memberId === memberId)
+          .map(({ date, reason, baseCount, completed }) => ({
+            date,
+            reason,
+            baseCount,
+            completed,
+          })),
+      })),
+    };
   });
 }

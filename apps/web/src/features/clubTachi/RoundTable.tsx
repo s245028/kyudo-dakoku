@@ -11,6 +11,9 @@ import {
 import { useState } from 'react';
 import type { DirectoryEntry } from '../../lib/queries.ts';
 
+/** 名前の下に出す、選考での状態。表示がない人は、いま続いている選考の対象ではない */
+export type SelectionMark = { label: string; finished: boolean };
+
 /** 匿名の欄（部員を削除した人）の選択肢の値 */
 const ANONYMOUS_VALUE = '__anonymous__';
 const columnKey = (archer: ClubArcher, index: number) => archer.memberId ?? `anonymous-${index}`;
@@ -47,7 +50,7 @@ function nameLines(name: string) {
 export function RoundTable({
   record,
   directory,
-  completedIds,
+  marks,
   editable = false,
   selfId,
   onChange,
@@ -55,7 +58,7 @@ export function RoundTable({
 }: {
   record: ClubRound;
   directory?: readonly DirectoryEntry[];
-  completedIds?: ReadonlySet<string>;
+  marks?: ReadonlyMap<string, SelectionMark>;
   editable?: boolean;
   selfId?: string | null;
   onChange?: (archers: ClubArcher[]) => void;
@@ -210,8 +213,16 @@ export function RoundTable({
                 ) : (
                   <span className="club-name">{nameLines(archer.name)}</span>
                 )}
-                {archer.memberId !== null && completedIds?.has(archer.memberId) && (
-                  <small className="club-complete-mark">選考 済</small>
+                {archer.memberId !== null && marks?.get(archer.memberId) && (
+                  <small
+                    className={
+                      marks.get(archer.memberId)!.finished
+                        ? 'club-complete-mark'
+                        : 'club-complete-mark club-ongoing-mark'
+                    }
+                  >
+                    {marks.get(archer.memberId)!.label}
+                  </small>
                 )}
               </td>
             ))}

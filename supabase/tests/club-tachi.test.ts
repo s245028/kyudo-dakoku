@@ -424,6 +424,38 @@ describe('選考', () => {
     });
   });
 
+  it('選考の比較は選考を扱う人だけが読め、手入力の的中と罰を返す', async () => {
+    const saved = await run('captain', 'selection-save', {
+      selection: selection(),
+      baseRevision: null,
+    });
+    expect(saved).toMatchObject({ ok: true, conflict: false });
+    const [row] = await sql<{ id: string }[]>`select id from public.selections`;
+    await run('member', 'save-hits', {
+      date: TODAY,
+      entries: [{ category: 'drill', mode: 'total', shots: 20, hits: 12, baseRevision: null }],
+    });
+    await sql`insert into public.penalties (practice_date, member_id, reason, base_count)
+      values (${TODAY}, ${ids.member}, '遅刻', 1)`;
+    const ask = { selectionId: row!.id, memberIds: [ids.member] };
+    for (const who of ['member', 'vice', 'chief'] as const)
+      expect(await run(who, 'selection-compare', ask)).toMatchObject({ ok: false });
+    expect(await run('menVice', 'selection-compare', ask)).toMatchObject({
+      ok: true,
+      members: [
+        {
+          memberId: ids.member,
+          hits: [{ category: 'drill', shots: 20, hits: 12 }],
+          penalties: [{ date: TODAY, reason: '遅刻', baseCount: 1, completed: false }],
+        },
+      ],
+    });
+    const many = Array.from({ length: 9 }, () => ids.member);
+    expect(await run('captain', 'selection-compare', { ...ask, memberIds: many })).toMatchObject({
+      ok: false,
+    });
+  });
+
   it('立ち順は翌日の夜間処理でも残る', async () => {
     await sql`insert into public.lineups (practice_date, part, format, groups, published, updated_at, updated_by) values (${TODAY}, 'first', 'groups', ${sql.json([[ids.member]])}, true, ${NOW}, ${ids.captain})`;
     await runNightly(sql, toInstant(addDays(TODAY, 1), '22:15'));

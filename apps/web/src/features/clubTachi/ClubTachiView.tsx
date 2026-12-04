@@ -5,6 +5,7 @@ import {
   PARTS,
   rankDescending,
   roundTally,
+  SUPPLEMENT_TACHI_BASE,
   type ClubRound,
   type Part,
 } from '@kyudo/core';
@@ -57,9 +58,15 @@ function TachiGroup({
         onClick={() => setOpen(!open)}
       >
         <strong>
-          {supplemental && '補充・'}
-          {part && `${PART_LABELS[part]} `}
-          {number}立ち目
+          {supplemental && number >= SUPPLEMENT_TACHI_BASE ? (
+            `補充の立ち ${number - SUPPLEMENT_TACHI_BASE + 1}`
+          ) : (
+            <>
+              {supplemental && '補充・'}
+              {part && `${PART_LABELS[part]} `}
+              {number}立ち目
+            </>
+          )}
         </strong>
         <span className="club-view-meta">
           {people}人・{rounds.length}回{kaichu > 0 && `・皆中 ${kaichu}`}

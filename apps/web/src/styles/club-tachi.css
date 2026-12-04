@@ -241,6 +241,27 @@ button.club-round-add {
 .club-round-head span {
   font-size: 12px;
 }
+.club-round-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.club-round-head .club-save-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 700;
+}
+.club-round-head .club-save-saving,
+.club-round-head .club-save-unsaved {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+.club-round-head .club-save-error {
+  background: var(--red-soft);
+  color: var(--red);
+}
 .club-round-foot {
   display: grid;
   gap: 8px;
@@ -264,12 +285,6 @@ button.club-round-add {
 .club-round-actions select {
   width: auto;
   min-height: 38px;
-  font-size: 14px;
-}
-.club-supplemental {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-size: 14px;
 }
 .club-conflict {
@@ -376,13 +391,13 @@ button.club-round-add {
 }
 button.club-shot-cell {
   width: 100%;
-  height: 40px;
-  min-height: 40px;
+  height: 48px;
+  min-height: 48px;
   border: 0;
 }
 button.club-shot-cell svg {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 button.club-shot-cell:focus {
   outline: 3px solid var(--blue);
@@ -581,21 +596,21 @@ button.club-view-toggle {
 /* 選考 */
 .club-selection-intro,
 .club-selection-form,
-.club-breakdown-detail {
+.club-person-sheet {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
 }
 .club-summary-scroll .club-selection-table,
-.club-summary-scroll .club-breakdown-table {
+.club-summary-scroll .club-compare-table {
   min-width: 0;
   font-size: 13px;
 }
 .club-summary-scroll .club-selection-table th,
 .club-summary-scroll .club-selection-table td,
-.club-summary-scroll .club-breakdown-table th,
-.club-summary-scroll .club-breakdown-table td {
+.club-summary-scroll .club-compare-table th,
+.club-summary-scroll .club-compare-table td {
   padding: 8px 4px;
 }
 .club-selection-table td,
@@ -653,16 +668,7 @@ button.club-view-toggle {
 .club-status-tie {
   margin-left: 4px;
 }
-.club-breakdown-table th small {
-  display: block;
-  font-size: 10px;
-  font-weight: 400;
-}
-.club-breakdown-table .club-chosen th,
-.club-breakdown-table .club-chosen td {
-  background: var(--gold-soft);
-}
-.club-breakdown-detail h3 {
+.club-person-sheet h3 {
   margin: 0 0 8px;
 }
 .club-breakdown-band {
@@ -740,21 +746,6 @@ button.club-view-toggle {
 .club-breakdown-rates .club-rate-high {
   background: var(--green-soft);
 }
-.club-reasons {
-  display: grid;
-  gap: 8px;
-}
-.club-reasons > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.club-reason-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 @media (max-width: 420px) {
   .club-round-table .club-name-row td {
     font-size: 11px;
@@ -801,4 +792,167 @@ button.club-view-toggle {
 .club-replace-confirm p {
   margin-bottom: 8px;
   font-weight: 700;
+}
+
+/* 保存の状態。記録の画面の上に付けておく */
+.club-save-bar-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+.club-save-bar {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+.club-save-bar.club-save-text-saving,
+.club-save-bar.club-save-text-unsaved {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+.club-save-bar.club-save-text-error {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.club-round-foot .club-save-text-error {
+  color: var(--red);
+  font-weight: 700;
+}
+.club-ongoing-mark {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+/* 補充の記録 */
+.club-supplement {
+  display: grid;
+  gap: 12px;
+}
+.club-supplement-help {
+  margin: 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.club-supplement-people {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.club-supplement-people li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--card);
+}
+.club-supplement-people span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.club-supplement-group {
+  display: grid;
+  gap: 6px;
+}
+.club-supplement-group h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* 選考：名前から開く詳細と、人の比較 */
+.club-reason-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.club-person-sheet {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  padding: 4px 0 0;
+}
+.club-person-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.club-reason-edit {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.club-reason-edit h4,
+.club-reason-text,
+.club-reason-edit .hint {
+  margin: 0;
+}
+.club-reason-edit button {
+  width: auto;
+  justify-self: start;
+}
+.club-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.club-compare-bar button {
+  width: auto;
+  margin: 0;
+}
+.club-compare-bar small {
+  color: var(--sub);
+}
+.club-compare-table th[scope='row'] {
+  text-align: left;
+  white-space: nowrap;
+}
+.club-compare-table td small {
+  display: block;
+  color: var(--sub);
+  font-size: 10px;
+}
+.club-compare-penalties span {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.club-status-legend {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+.club-status-legend div {
+  display: flex;
+  gap: 8px;
+}
+.club-status-legend dt {
+  flex: none;
+  min-width: 4.5em;
+  font-weight: 700;
+}
+.club-status-legend dd {
+  margin: 0;
 }

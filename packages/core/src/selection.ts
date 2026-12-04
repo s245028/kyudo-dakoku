@@ -69,6 +69,12 @@ export const SELECTION_STATUS = {
 } as const;
 export type SelectionStatus = keyof typeof SELECTION_STATUS;
 
+/**
+ * 補充の立ちを保存するときの立ちの番号の始まり。普段の立ち（1立ち目から）と番号が重ならないようにする。
+ * 補充の1つめが100、2つめが101になる
+ */
+export const SUPPLEMENT_TACHI_BASE = 100;
+
 const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
