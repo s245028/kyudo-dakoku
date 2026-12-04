@@ -18,7 +18,15 @@ import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
 export type OfficerTabProps = {
   today: string;
   /** 見ている人と、できること。管理者ログインの `memberId` は null */
-  viewer: { memberId: string | null; administers: boolean; isAdmin: boolean };
+  viewer: {
+    memberId: string | null;
+    administers: boolean;
+    isAdmin: boolean;
+    /** 選考の作成・設定・メンバーの印を変えられるか（副務は見るだけ） */
+    managesSelections: boolean;
+    /** 立ちの記録係か */
+    recordsClubTachi: boolean;
+  };
   section: OfficerSection;
   settings: HomeData['settings'];
   onHome: (home: Home) => void;
@@ -43,7 +51,13 @@ function SectionContent({ section, today, viewer, settings, onHome }: OfficerTab
     case 'clubTachi':
       return <ClubTachiSection today={today} />;
     case 'selections':
-      return <SelectionSection today={today} manageable />;
+      return (
+        <SelectionSection
+          today={today}
+          manageable={viewer.managesSelections}
+          canRecord={viewer.recordsClubTachi}
+        />
+      );
     case 'attendance':
       return <AttendanceSection today={today} />;
     case 'penalties':

@@ -4,9 +4,14 @@ import {
   ANONYMOUS_ARCHER_NAME,
   archersFromLineup,
   hasShots,
+  inSupplementPeriod,
+  isSupplementRound,
   replaceArcher,
   selectionResults,
   selectionsOverlap,
+  supplementPeople,
+  supplementTargets,
+  SUPPLEMENT_TACHI_BASE,
   swapArchers,
   validateClubRound,
   validateSelection,
@@ -234,5 +239,51 @@ describe('立ちの記録の入力', () => {
     ).toBe(true);
     expect(validateClubRound(base([archer('a', blank), archer('a', blank)])).ok).toBe(false);
     expect(validateClubRound(base([archer('a', blank)], 'noon')).ok).toBe(false);
+  });
+
+  describe('補充', () => {
+    const withReason = (change: Partial<Selection> = {}) =>
+      selection({
+        members: [{ ...member('a', '授業のため') }, member('b'), { ...member('c', '病気のため') }],
+        ...change,
+      });
+    const rounds = [
+      round('2026-12-02', 1, { a: [1, 1, 0, 1], b: [1, 0, 0, 0], c: [1, 1, 1, 1] }),
+      round('2026-12-03', 1, { c: [1, 1, 1, 0] }),
+    ];
+
+    it('期間は、終了日の翌日から期限まで', () => {
+      const target = withReason();
+      expect(inSupplementPeriod(target, '2026-12-10')).toBe(false);
+      expect(inSupplementPeriod(target, '2026-12-11')).toBe(true);
+      expect(inSupplementPeriod(target, '2026-12-15')).toBe(true);
+      expect(inSupplementPeriod(target, '2026-12-16')).toBe(false);
+    });
+
+    it('補充できるのは、理由があり、数える射まで引いていない人だけ（規定本数に届いた人も残す）', () => {
+      const target = withReason({ requiredShots: 4 });
+      const results = selectionResults(target, rounds, '2026-12-12');
+      // a: 4射（規定OK、数える8射には届かない）、b: 理由なし、c: 8射（終了）
+      expect(
+        supplementTargets(target, results, '2026-12-12').map((r) => r.member.memberId),
+      ).toEqual(['a']);
+      expect(supplementTargets(target, results, '2026-12-10')).toEqual([]);
+      expect(supplementTargets(target, results, '2026-12-16')).toEqual([]);
+    });
+
+    it('その日に補充する人の、前と後の射数を返す', () => {
+      const target = withReason();
+      const supplement = {
+        ...round('2026-12-12', 1, { a: [1, 1, 1, 1] }),
+        tachi: SUPPLEMENT_TACHI_BASE,
+        supplemental: true,
+      };
+      const people = supplementPeople(target, [...rounds, supplement], '2026-12-12');
+      expect(people.map((person) => [person.member.memberId, person.before, person.after])).toEqual(
+        [['a', 4, 8]],
+      );
+      expect(isSupplementRound(supplement)).toBe(true);
+      expect(isSupplementRound(rounds[0]!)).toBe(false);
+    });
   });
 });

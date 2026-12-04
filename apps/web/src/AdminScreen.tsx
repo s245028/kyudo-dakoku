@@ -19,9 +19,15 @@ import { useOfficerNavigation } from './lib/useOfficerNavigation.ts';
 import { useUnassignedPenalties } from './lib/useUnassignedPenalties.ts';
 
 const ADMIN_TABS: TabId[] = ['presence', 'hits', 'penalty'];
-const HIT_VIEWER = { memberId: null, approved: true, canCorrect: true };
+const HIT_VIEWER = { memberId: null, approved: true, canCorrect: true, recordsClubTachi: true };
 const VIEWER = { memberId: null, admin: true };
-const OFFICER_VIEWER = { memberId: null, administers: true, isAdmin: true };
+const OFFICER_VIEWER = {
+  memberId: null,
+  administers: true,
+  isAdmin: true,
+  managesSelections: true,
+  recordsClubTachi: true,
+};
 
 /** 管理者の画面。打刻はせず、左上の3本線の管理の項目と、在室・的中・罰を使う。 */
 export function AdminScreen({

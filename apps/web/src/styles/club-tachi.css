@@ -831,43 +831,207 @@ button.club-view-toggle {
   color: var(--ink);
 }
 
-/* 補充の記録 */
-.club-supplement {
-  display: grid;
-  gap: 12px;
+/* 選考の画面の「補充」の箱 */
+.supplement-box {
+  margin: 12px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
 }
-.club-supplement-help {
-  margin: 0;
-  color: var(--sub);
-  font-size: 14px;
-}
-.club-supplement-people {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.club-supplement-people li {
+.supplement-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--card);
+  padding: 10px 14px;
+  background: var(--gold-soft);
+  border-bottom: 1px solid var(--gold-line);
+  color: var(--gold-ink);
 }
-.club-supplement-people span {
+.supplement-head h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.supplement-head span {
+  font-size: 13px;
+  font-weight: 700;
+}
+.supplement-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.supplement-list > li {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.supplement-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.supplement-person-info {
+  min-width: 0;
+}
+.supplement-person-info strong {
+  font-size: 16px;
+}
+.supplement-person-info p {
+  margin: 2px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.supplement-person-info b {
+  color: var(--gold-ink);
+}
+.supplement-person-info b.supplement-ok,
+.supplement-ok {
+  color: var(--green);
+}
+button.supplement-enter {
+  flex-shrink: 0;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* 進み具合。縦線が規定本数の位置 */
+.supplement-bar {
+  position: relative;
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: var(--bg-section);
+}
+.supplement-bar-done {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--green);
+}
+.supplement-bar-required {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.supplement-recorded {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.supplement-recorded h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.supplement-recorded ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.supplement-recorded li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.supplement-note {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--bg);
   color: var(--sub);
   font-size: 13px;
 }
-.club-supplement-group {
+
+/* 補充を入れる画面 */
+.supplement-entry {
+  display: grid;
+  gap: 12px;
+}
+.supplement-entry-head {
+  margin: 0;
+  font-size: 14px;
+}
+.supplement-entry-label {
+  margin: 4px 0 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.supplement-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.supplement-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-weight: 700;
+}
+.supplement-chip[data-checked='true'] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.supplement-chip small {
+  color: var(--sub);
+  font-weight: 400;
+}
+.supplement-chip input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+button.supplement-add {
+  min-height: 56px;
+  margin: 0;
+  border: 2px dashed var(--green);
+  background: transparent;
+  color: var(--green);
+  font-size: 16px;
+}
+.supplement-result {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.supplement-result h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.supplement-result ul {
   display: grid;
   gap: 6px;
-}
-.club-supplement-group h3 {
   margin: 0;
-  font-size: 15px;
+  padding: 0;
+  list-style: none;
+}
+.supplement-result li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.supplement-result strong {
+  margin-left: 8px;
 }
 
 /* 選考：名前から開く詳細と、人の比較 */

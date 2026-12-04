@@ -5,15 +5,18 @@ import {
   highRoundRate,
   selectionRate,
   selectionResults,
+  supplementTargets,
   type Selection,
   type SelectionResult,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { CountUp } from '../../components/CountUp.tsx';
 import { RateCount } from '../../components/RateCount.tsx';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
+import { SlideScreen } from '../../components/SlideScreen.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { callAction, messageOf } from '../../lib/api.ts';
 import {
@@ -24,14 +27,17 @@ import {
 import { loadDirectory, type DirectoryEntry } from '../../lib/queries.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { useChanges } from '../../lib/useChanges.ts';
+import { MOTION_MS } from '../../lib/motion.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { SupplementBox } from './SupplementBox.tsx';
+import { SupplementEntry } from './SupplementEntry.tsx';
 
 type Data = { selections: StoredSelection[]; directory: DirectoryEntry[] };
 const percent = (value: number | null) => (value === null ? '—' : `${(value * 100).toFixed(1)}%`);
 const statusLabel = (result: SelectionResult) =>
   result.status === 'remaining'
     ? `選考中 あと${result.remainingShots}射`
-    : { finished: '引き終え', qualified: '規定OK', insufficient: '不足', supplementing: '補充中' }[
+    : { finished: '終了', qualified: '規定OK', insufficient: '不足', supplementing: '補充中' }[
         result.status
       ];
 
@@ -597,13 +603,23 @@ function SelectionResults({
   selection,
   today,
   manageable,
+  canRecord,
+  directory,
   reload,
 }: {
   selection: StoredSelection;
   today: string;
   manageable: boolean;
+  /** 補充を入れられるか（立ちの記録係） */
+  canRecord: boolean;
+  directory: DirectoryEntry[];
   reload: () => Promise<unknown>;
 }) {
+  /** 補充を入れる画面。閉じるときの動きのため、開いたあとも中身は残す */
+  const [entry, setEntry] = useState<{ date: string; memberId: string | null } | null>(null);
+  const [entryOpen, setEntryOpen] = useState(false);
+  /** 補充を入れて戻ったとき、順位表で光らせる人 */
+  const [flashIds, setFlashIds] = useState<string[]>([]);
   const [personId, setPersonId] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -662,8 +678,28 @@ function SelectionResults({
           : before,
     );
   const chosen = results.find((result) => result.member.memberId === personId);
+  const targets = rounds ? supplementTargets(selection, results, today) : [];
+  const closeEntry = (savedIds: string[]) => {
+    setEntryOpen(false);
+    if (savedIds.length === 0) return;
+    setFlashIds(savedIds);
+    window.setTimeout(() => setFlashIds([]), MOTION_MS.flash);
+  };
   return (
     <>
+      {rounds && targets.length > 0 && (
+        <SupplementBox
+          selection={selection}
+          rounds={rounds}
+          targets={targets}
+          today={today}
+          canRecord={canRecord}
+          onEnter={(date, memberId) => {
+            setEntry({ date, memberId });
+            setEntryOpen(true);
+          }}
+        />
+      )}
       {/* メンバーの印を付けるのは、選考を扱う人だけ。部員には、選ぶよう促さない */}
       {tie && manageable && (
         <p className="notice">⚠ 同率の人が選考線をまたいでいます。メンバーを選んでください。</p>
@@ -726,13 +762,16 @@ function SelectionResults({
               {results.map((result, index) => (
                 <tr
                   key={result.member.memberId}
-                  className={
+                  className={[
                     index === selection.places - 1
                       ? tie
                         ? 'club-cutoff club-cutoff-pending'
                         : 'club-cutoff'
-                      : ''
-                  }
+                      : '',
+                    flashIds.includes(result.member.memberId) ? 'flash' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
                   {comparing && (
                     <td>
@@ -826,7 +865,7 @@ function SelectionResults({
           <dd>期間中。数える射まで、あと何射か</dd>
         </div>
         <div>
-          <dt>引き終え</dt>
+          <dt>終了</dt>
           <dd>数える射をすべて引いた</dd>
         </div>
         <div>
@@ -858,11 +897,38 @@ function SelectionResults({
       <p className="form-error" role="alert">
         {error}
       </p>
+      {rounds &&
+        entry &&
+        createPortal(
+          <SlideScreen open={entryOpen}>
+            <SupplementEntry
+              key={`${entry.date}:${entry.memberId ?? ''}`}
+              selection={selection}
+              today={today}
+              rounds={rounds}
+              directory={directory}
+              reload={reloadRounds}
+              initialDate={entry.date}
+              initialMemberId={entry.memberId}
+              onClose={closeEntry}
+            />
+          </SlideScreen>,
+          document.body,
+        )}
     </>
   );
 }
 
-export function SelectionSection({ today, manageable }: { today: string; manageable: boolean }) {
+export function SelectionSection({
+  today,
+  manageable,
+  canRecord,
+}: {
+  today: string;
+  manageable: boolean;
+  /** 補充を入れられるか（立ちの記録係） */
+  canRecord: boolean;
+}) {
   const load = useCallback(async (): Promise<Data> => {
     const [selections, directory] = await Promise.all([loadSelections(), loadDirectory()]);
     return { selections, directory };
@@ -1021,6 +1087,8 @@ export function SelectionSection({ today, manageable }: { today: string; managea
                 selection={chosen}
                 today={today}
                 manageable={manageable}
+                canRecord={canRecord}
+                directory={data.directory}
                 reload={reload}
               />
             </>
