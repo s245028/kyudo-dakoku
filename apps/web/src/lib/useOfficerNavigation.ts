@@ -13,6 +13,7 @@ const DESTINATIONS: Record<OpenTarget, { view: ViewId; section?: OfficerSection 
   members: { view: 'officer', section: 'roster' },
   penalties: { view: 'officer', section: 'penalties' },
   me: { view: 'me' },
+  scan: { view: 'scan' },
 };
 
 /**
