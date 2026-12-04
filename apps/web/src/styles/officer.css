@@ -67,7 +67,7 @@ button.header-settings {
 }
 
 .pending-list li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 button.pending-item {
@@ -137,7 +137,7 @@ button.pending-item {
 }
 
 .drawer li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 button.drawer-item {

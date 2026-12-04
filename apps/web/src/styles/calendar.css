@@ -4,21 +4,25 @@
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
-  background: var(--bg-section);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .seg button {
   min-height: 44px;
   margin: 0;
   padding: 0;
+  border-radius: 9px;
   background: transparent;
-  color: var(--sub);
+  box-shadow: none;
+  color: var(--ink);
 }
 
 .seg button.seg-current {
-  background: var(--card);
-  color: var(--ink);
+  background: var(--green);
+  box-shadow: 0 2px 6px rgb(31 90 64 / 35%);
+  color: #fff;
 }
 
 .cal-nav {
@@ -46,9 +50,9 @@
 .cal {
   margin-top: 6px;
   padding: 10px 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .cal-grid {
@@ -83,7 +87,7 @@ button.cal-cell {
   min-height: 66px;
   margin: 0;
   padding: 4px 2px 3px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 8px;
   background: var(--soft);
   color: var(--ink);
@@ -322,7 +326,7 @@ button.sheet-button-koma {
   align-items: center;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .sheet-row > div {
@@ -412,7 +416,7 @@ button.sheet-button-koma {
 .sent-card {
   margin-top: 4px;
   padding: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 14px;
   background: var(--card);
 }

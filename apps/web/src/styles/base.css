@@ -1,10 +1,10 @@
 :root {
-  --bg: #f4f1ea;
-  --bg-section: #e8e2d4;
+  --bg: #eef2ef;
+  --bg-section: #e6ece8;
   --ink: #1d2b24;
   --sub: #45504a;
   --card: #fff;
-  --soft: #faf8f3;
+  --soft: #f3f6f4;
   --line: #b9b2a2;
   --green: #1f5a40;
   --green-soft: #e4efe8;
@@ -25,8 +25,20 @@
   --content-width: 520px;
   --club-content-width: 1280px;
   --wood: #f4e1bd;
-  --radius: 8px;
-  --radius-small: 6px;
+  --radius: 14px;
+  --radius-small: 10px;
+
+  /* 立体感：うすい色の地の上に、影のついた白い面が浮く */
+  --bg-app: #eef2ef;
+  --surface: #fff;
+  --surface-sunken: #f3f6f4;
+  --divider: #e7ece9;
+  --shadow-1: 0 1px 2px rgb(20 50 35 / 8%), 0 4px 12px rgb(20 50 35 / 7%);
+  --shadow-2: 0 2px 4px rgb(0 0 0 / 8%), 0 8px 20px rgb(20 50 35 / 12%);
+  --shadow-primary: 0 2px 4px rgb(31 90 64 / 25%), 0 8px 18px rgb(31 90 64 / 28%);
+  --shadow-danger: 0 2px 4px rgb(161 41 31 / 25%), 0 8px 18px rgb(161 41 31 / 28%);
+  --radius-card: 14px;
+  --radius-control: 12px;
 }
 
 * {
@@ -56,7 +68,7 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background: var(--bg-app);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
   line-height: 1.5;
@@ -64,12 +76,14 @@ body {
 }
 
 h2 {
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 900;
   margin: 4px 0 12px;
 }
 
 h3 {
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 900;
   margin: 22px 0 10px;
 }
 
@@ -88,7 +102,7 @@ ul {
 .section {
   margin-top: 22px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .section h3 {
@@ -96,10 +110,10 @@ ul {
 }
 
 .card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border-radius: var(--radius-card);
   padding: 14px 16px;
+  box-shadow: var(--shadow-1);
 }
 
 .notice {
@@ -126,9 +140,9 @@ ul {
 
 .list {
   overflow: hidden;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
 }
 
 .list-row {
@@ -137,7 +151,7 @@ ul {
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .list-row:last-child {
@@ -159,24 +173,26 @@ ul {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
+  gap: 2px;
   margin: 18px 0 4px;
-  border: 1px solid var(--choice, var(--ink));
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .choice-row button {
   min-height: 44px;
   margin: 0;
   padding: 8px 4px;
-  border-radius: 0;
-  background: #fff;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
   color: var(--choice, var(--ink));
-}
-
-.choice-row button + button {
-  border-left: 1px solid var(--choice, var(--ink));
 }
 
 .choice-row button[aria-pressed='true'] {
   background: var(--choice, var(--ink));
+  box-shadow: 0 2px 6px rgb(31 90 64 / 35%);
   color: #fff;
 }

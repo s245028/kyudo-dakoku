@@ -1,8 +1,4 @@
-/* 統計は、資料として読めるように、白地・濃い文字・罫線の表にする */
-.app-main:has(.stats) {
-  background: #fff;
-}
-
+/* 統計は、資料として読めるように、濃い文字・面の表にする。地はほかの画面と同じ */
 .stats {
   --sub: #3d4741;
   --line: #b8bdb9;
@@ -55,9 +51,11 @@
 .data-table {
   width: 100%;
   margin-top: 16px;
-  border-collapse: collapse;
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -71,7 +69,7 @@
 .data-table th,
 .data-table td {
   padding: 8px 4px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
   text-align: right;
 }
 
@@ -80,8 +78,8 @@
 }
 
 .data-table thead th {
-  border-bottom: 1px solid var(--ink);
-  background: var(--head);
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface-sunken);
   font-size: 12px;
 }
 
@@ -91,7 +89,7 @@
 
 .data-table tfoot th,
 .data-table tfoot td {
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--divider);
   border-bottom: 0;
   font-weight: 700;
 }
@@ -282,7 +280,7 @@
 }
 
 .penalty-details li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .penalty-details li span:last-child {
@@ -293,7 +291,7 @@
 .stats-notes {
   margin: 24px 0 0;
   padding: 10px 0 0 20px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   color: var(--sub);
   font-size: 12px;
 }
@@ -308,7 +306,9 @@
   grid-template-columns: auto minmax(0, 1fr);
   margin: 8px 0 0;
   padding-block: 4px;
-  border-block: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .member-bars svg {
@@ -330,7 +330,9 @@
   max-height: 70vh;
   margin-top: 8px;
   overflow: auto;
-  border-block: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .matrix-table {
@@ -344,8 +346,8 @@
 .matrix-table td {
   min-width: 46px;
   padding: 6px 4px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
   text-align: center;
 }
 
@@ -392,4 +394,18 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 0;
+}
+
+/* 表を面にしたので、角の丸みに合わせて、上下の角のセルを丸める */
+.data-table thead tr:first-child > :first-child {
+  border-top-left-radius: var(--radius-card);
+}
+
+.data-table thead tr:first-child > :last-child {
+  border-top-right-radius: var(--radius-card);
+}
+
+.data-table tbody tr:last-child > th,
+.data-table tbody tr:last-child > td {
+  border-bottom: 0;
 }

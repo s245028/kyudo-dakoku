@@ -16,10 +16,16 @@
   min-height: 44px;
   margin: 0;
   padding: 0;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--line);
   font-size: 20px;
+  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-control);
+}
+
+.date-pager button:disabled {
+  background: var(--surface-sunken);
+  box-shadow: none;
 }
 
 .date-pager strong {
@@ -30,8 +36,8 @@
 .hit-cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin-top: 10px;
-  border-block: 2px solid var(--ink);
 }
 
 .hit-card,
@@ -39,23 +45,21 @@ button.hit-card {
   display: block;
   min-height: 0;
   margin: 0;
-  padding: 7px 2px 8px;
+  padding: 10px 2px 11px;
   border: 0;
-  border-radius: 0;
-  background: #fff;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   color: var(--ink);
   font-size: 13px;
   font-weight: 400;
   text-align: center;
 }
 
-.hit-card + .hit-card {
-  border-left: 1px solid var(--line);
-}
-
 .hit-card b {
   display: block;
-  font-size: 18px;
+  font-size: 21px;
+  font-weight: 800;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
@@ -68,7 +72,7 @@ button.hit-card {
 
 .hit-card-total,
 button.hit-card.hit-card-total {
-  background: var(--ink);
+  background: linear-gradient(160deg, #2a4a3b, #1a2f25);
   color: #fff;
 }
 
@@ -88,9 +92,11 @@ button.hit-card.hit-card-total {
 }
 
 button.hit-card.hit-card-total[aria-pressed='true'] {
-  background: var(--ink);
+  background: linear-gradient(160deg, #2a4a3b, #1a2f25);
   color: #fff;
-  box-shadow: inset 0 -4px var(--data);
+  box-shadow:
+    inset 0 -4px var(--data),
+    var(--shadow-1);
 }
 
 button.hit-card-total[aria-pressed='true'] .summary-tag {
@@ -99,16 +105,17 @@ button.hit-card-total[aria-pressed='true'] .summary-tag {
   font-weight: 700;
 }
 
-button.hit-card[aria-pressed='true'] {
+button.hit-card[aria-pressed='true']:not(.hit-card-total) {
   background: var(--green-soft);
-  box-shadow: inset 0 -4px var(--data);
+  box-shadow:
+    0 0 0 2px var(--green),
+    var(--shadow-1);
   font-weight: 800;
 }
 
 button.import-button {
-  background: #fff;
-  color: var(--data);
-  border: 2px solid var(--data);
+  background: var(--green);
+  color: #fff;
 }
 
 .entry-head {
@@ -122,7 +129,8 @@ button.import-button {
 
 .entry-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 900;
 }
 
 .save-state {
@@ -132,16 +140,24 @@ button.import-button {
 
 .shot-rows {
   margin: 8px 0 0;
-  padding: 0;
+  padding: 4px 12px;
   list-style: none;
-  border-top: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .shot-row {
   display: grid;
   grid-template-columns: 24px repeat(4, minmax(0, 1fr)) 40px 52px;
   align-items: stretch;
-  border-bottom: 1px solid var(--line);
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.shot-row:last-child {
+  border-bottom: 0;
 }
 
 .shot-number,
@@ -167,15 +183,11 @@ button.shot-cell {
   margin: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  background: #fff;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  box-shadow: none;
   /* 続けて押しても拡大しない */
   touch-action: manipulation;
-}
-
-button.shot-cell:nth-of-type(4) {
-  border-right: 1px solid var(--line);
 }
 
 button.shot-cell:active:not(:disabled) {
@@ -251,7 +263,7 @@ button.add-row {
 .total-figure {
   margin-top: 10px;
   padding: 12px 0;
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--divider);
   font-size: 24px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -317,8 +329,8 @@ button.text-button {
   height: 84px;
   margin: 6px -16px 0;
   padding: 0 16px;
-  background: #fff;
-  border-bottom: 2px solid var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .hit-filters label,
@@ -412,7 +424,7 @@ button.text-button {
   display: grid;
   gap: 2px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .hit-total {
@@ -421,7 +433,7 @@ button.text-button {
   justify-content: space-between;
   margin-top: 14px;
   padding: 10px 0;
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--divider);
   font-variant-numeric: tabular-nums;
 }
 
@@ -460,9 +472,9 @@ button.text-button {
 
 .summary-card {
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .summary-card-head {
@@ -471,7 +483,7 @@ button.text-button {
   gap: 8px;
   min-height: 42px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .summary-card-head h3 {
@@ -520,7 +532,7 @@ button.text-button {
   align-items: center;
   min-height: 40px;
   padding: 4px 12px 4px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .summary-shots:last-child {

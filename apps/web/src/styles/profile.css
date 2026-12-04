@@ -4,7 +4,7 @@
 }
 
 .menu-list li + li {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 button.menu-item {

@@ -17,7 +17,7 @@ small.sub {
 }
 
 .expandable {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .expandable:last-child {
@@ -40,7 +40,7 @@ small.sub {
 
 .expandable .form {
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   border-radius: 0;
   background: var(--soft);
 }
@@ -193,7 +193,7 @@ button.pending-notice-band span:last-child {
 }
 
 .rule-item {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .rule-item:last-child {
@@ -206,7 +206,7 @@ button.pending-notice-band span:last-child {
 
 .rule-form {
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   border-radius: 0;
   background: var(--soft);
 }

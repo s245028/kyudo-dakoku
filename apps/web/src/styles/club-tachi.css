@@ -111,11 +111,11 @@ button.club-tachi-add {
   min-height: 36px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--card);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   color: var(--ink);
   font-size: 18px;
+  box-shadow: var(--shadow-1);
 }
 .club-stepper b {
   min-width: 2.5em;
@@ -151,16 +151,16 @@ button.club-round-add small {
   display: none;
   margin: 0;
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   color: var(--sub);
   font-size: 13px;
+  box-shadow: var(--shadow-1);
 }
 .club-key-help kbd {
   margin: 0 2px;
   padding: 0 5px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: 3px;
   background: var(--soft);
   font-family: inherit;
@@ -178,9 +178,10 @@ button.club-round-add small {
     display: grid;
     gap: 2px;
     padding: 9px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control);
     color: var(--ink);
+
+    box-shadow: var(--shadow-1);
   }
   button.club-tachi-item small {
     display: block;
@@ -199,9 +200,10 @@ button.club-round-add small {
     display: grid;
     gap: 6px;
     padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--card);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+
+    box-shadow: var(--shadow-1);
   }
   .club-round-count small {
     display: block;
@@ -225,7 +227,7 @@ button.club-round-add small {
 
 /* 1回分の表のカード */
 .club-round-card {
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--card);
   overflow: hidden;
@@ -271,7 +273,7 @@ button.club-round-add small {
   display: grid;
   gap: 8px;
   padding: 8px 12px 10px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 .club-round-foot .save-state {
   color: var(--sub);
@@ -297,7 +299,7 @@ button.club-round-add small {
   gap: 8px;
   margin: 0;
   padding: 10px 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   background: var(--gold-soft);
   font-size: 14px;
 }
@@ -331,7 +333,7 @@ button.club-round-add small {
 .club-round-table td {
   height: 36px;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   text-align: center;
 }
 .club-round-table tr > :first-child {
@@ -348,7 +350,7 @@ button.club-round-add small {
 }
 .club-round-table th {
   width: 52px;
-  background: var(--bg-section);
+  background: var(--surface-sunken);
   font-size: 11px;
   font-weight: 400;
   white-space: nowrap;
@@ -440,7 +442,7 @@ button.club-shot-cell:focus {
 
 /* 部員が見る：立ちごとに開閉 */
 .club-view-group {
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--card);
   overflow: hidden;
@@ -488,7 +490,7 @@ button.club-view-toggle {
   padding: 10px;
 }
 .club-view-round {
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -550,7 +552,7 @@ button.club-view-toggle {
   grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
   gap: 8px;
   padding: 9px 0;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--divider);
 }
 .club-selection-settings dt {
   color: var(--sub);
@@ -603,7 +605,7 @@ button.club-view-toggle {
 .club-selection-form,
 .club-person-sheet {
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--card);
 }
@@ -723,7 +725,7 @@ button.club-view-toggle {
 }
 .club-breakdown-rates {
   margin: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius-small);
   overflow: hidden;
 }
@@ -732,7 +734,7 @@ button.club-view-toggle {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 .club-breakdown-rates > div:last-child {
   border-bottom: 0;
@@ -788,7 +790,7 @@ button.club-view-toggle {
 .club-replace-confirm {
   margin-bottom: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--gold-soft);
   font-size: 14px;
@@ -840,7 +842,7 @@ button.club-view-toggle {
 .supplement-box {
   margin: 12px 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--card);
 }
@@ -870,7 +872,7 @@ button.club-view-toggle {
 }
 .supplement-list > li {
   padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 .supplement-person {
   display: flex;
@@ -932,7 +934,7 @@ button.supplement-enter {
 }
 .supplement-recorded {
   padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 .supplement-recorded h4 {
   margin: 0 0 6px;
@@ -983,10 +985,10 @@ button.supplement-enter {
   gap: 6px;
   min-height: 44px;
   padding: 0 14px 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   font-weight: 700;
+  box-shadow: var(--shadow-1);
 }
 .supplement-chip[data-checked='true'] {
   border-color: var(--green);
@@ -1012,9 +1014,9 @@ button.supplement-add {
 }
 .supplement-result {
   padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 .supplement-result h3 {
   margin: 0 0 6px;
@@ -1068,7 +1070,7 @@ button.supplement-add {
   display: grid;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 .club-reason-edit h4,
 .club-reason-text,
