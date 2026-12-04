@@ -20,6 +20,8 @@ export type HitViewer = {
   memberId: string | null;
   approved: boolean;
   canCorrect: boolean;
+  /** 立ちの記録係か。選考の画面の補充を入れるボタンを出す */
+  recordsClubTachi: boolean;
 };
 
 export function HitsTab({
@@ -82,7 +84,9 @@ export function HitsTab({
         <AnalysisView memberId={memberId} today={today} changes={changes} />
       )}
       {shown === 'clubTachi' && <ClubTachiView today={today} selfId={memberId} />}
-      {shown === 'selections' && <SelectionSection today={today} manageable={false} />}
+      {shown === 'selections' && (
+        <SelectionSection today={today} manageable={false} canRecord={viewer.recordsClubTachi} />
+      )}
     </div>
   );
 }

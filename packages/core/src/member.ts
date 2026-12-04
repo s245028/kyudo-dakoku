@@ -116,6 +116,11 @@ export function canManageSelections(member: WithRole): boolean {
   );
 }
 
+/** 選考の画面を役職の項目から開けるか。選考を扱う人に加えて、副務（見るだけ。補充は入れられる）。 */
+export function canViewSelections(member: WithRole): boolean {
+  return canManageSelections(member) || (isApprovedMember(member) && member.role === 'vice');
+}
+
 const STATS_ROLES: readonly Role[] = ['vice', 'men_vice_captain', 'women_vice_captain'];
 
 /** 部全体の集計を見られるか。主将・副務・男子副将・女子副将・管理者。 */
@@ -156,7 +161,7 @@ export function officerSections(member: WithRole): OfficerSection[] {
     penalties,
     lineup: canEditLineups(member),
     clubTachi: canRecordClubTachi(member),
-    selections: canManageSelections(member),
+    selections: canViewSelections(member),
     clubSchedule: canEditLineups(member),
     memberSchedule: canEditLineups(member),
     stats: canViewStats(member),

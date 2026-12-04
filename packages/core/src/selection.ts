@@ -342,3 +342,62 @@ export const highRoundRate = (result: Pick<SelectionResult, 'completeRounds' | '
   result.completeRounds ? result.highRounds / result.completeRounds : null;
 
 export const DEFAULT_CLUB_GROUP_SIZE = GROUP_SIZE;
+
+/** 補充の期間か。選考の終了日の翌日から、補充の期限まで */
+export function inSupplementPeriod(
+  selection: Pick<Selection, 'to' | 'supplementUntil'>,
+  date: PracticeDate,
+): boolean {
+  return date > selection.to && date <= selection.supplementUntil;
+}
+
+/** 補充の立ちか（普段の立ちは SUPPLEMENT_TACHI_BASE より小さい番号） */
+export const isSupplementRound = (round: Pick<ClubRound, 'tachi'>): boolean =>
+  round.tachi >= SUPPLEMENT_TACHI_BASE;
+
+/**
+ * 補充できる人。補充の期間中で、理由があり、数える射をまだ引き終えていない人。
+ * 規定本数に届いた人も、数える射までは入口を残す
+ */
+export function supplementTargets(
+  selection: Selection,
+  results: readonly SelectionResult[],
+  today: PracticeDate,
+): SelectionResult[] {
+  if (!inSupplementPeriod(selection, today)) return [];
+  return results.filter((result) => result.member.hasReason && result.shots < selection.countShots);
+}
+
+export type SupplementPerson = {
+  member: SelectionMember;
+  /** その日より前までに数えた射 */
+  before: number;
+  /** その日までに数えた射 */
+  after: number;
+};
+
+/** ある日に補充できる人。その日の補充を入れる前に、数える射へ届いていない人 */
+export function supplementPeople(
+  selection: Selection,
+  rounds: readonly ClubRound[],
+  date: PracticeDate,
+): SupplementPerson[] {
+  if (!inSupplementPeriod(selection, date)) return [];
+  const before = selectionResults(
+    selection,
+    rounds.filter((round) => round.date < date),
+    date,
+  );
+  const after = selectionResults(
+    selection,
+    rounds.filter((round) => round.date <= date),
+    date,
+  );
+  return before
+    .filter((result) => result.member.hasReason && result.shots < selection.countShots)
+    .map((result) => ({
+      member: result.member,
+      before: result.shots,
+      after: after.find((entry) => entry.member.memberId === result.member.memberId)!.shots,
+    }));
+}

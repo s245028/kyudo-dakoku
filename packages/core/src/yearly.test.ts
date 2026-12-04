@@ -4,6 +4,9 @@ import {
   canAdminister,
   canEditLineups,
   canManagePenalties,
+  canManageSelections,
+  canRecordClubTachi,
+  canViewSelections,
   canViewStats,
   OFFICER_SECTIONS,
   officerSections,
@@ -263,6 +266,19 @@ describe('役職と権限', () => {
   });
 });
 
+describe('選考の権限', () => {
+  it('選考を扱えるのは主将・男女の副将・管理者。副務は見るだけで、補充は入れられる', () => {
+    const managers = ROLES.filter((role) => canManageSelections(as(role)));
+
+    expect(managers).toEqual(['captain', 'men_vice_captain', 'women_vice_captain']);
+    expect(canManageSelections(as('vice'))).toBe(false);
+    expect(canViewSelections(as('vice'))).toBe(true);
+    expect(canRecordClubTachi(as('vice'))).toBe(true);
+    expect(canViewSelections(as('chief_manager'))).toBe(false);
+    expect(canViewSelections(as('vice', { approved: false }))).toBe(false);
+  });
+});
+
 describe('役職の画面の項目', () => {
   it('管理者はすべてで、主将は罰の管理を除くすべて', () => {
     const admin = officerSections(as('member', { isAdmin: true }));
@@ -293,6 +309,7 @@ describe('役職の画面の項目', () => {
       'notices',
       'clubTachi',
       'penalties',
+      'selections',
       'stats',
       'export',
     ]);

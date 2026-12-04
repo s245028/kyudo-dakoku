@@ -1,7 +1,9 @@
 import {
   canAdminister,
   canCorrectHits,
+  canRecordClubTachi,
   canManagePenalties,
+  canManageSelections,
   officerSections,
   PART_LABELS,
   type OfficerSection,
@@ -170,6 +172,7 @@ export function MainScreen(props: MainScreenProps) {
                     memberId: member.id,
                     approved: member.approved,
                     canCorrect: canCorrectHits(member),
+                    recordsClubTachi: canRecordClubTachi(member),
                   }}
                   startDate={home.settings.hitStartDate ?? null}
                   today={view.today}
@@ -188,7 +191,13 @@ export function MainScreen(props: MainScreenProps) {
               {tab === 'officer' && (
                 <LazyOfficerTab
                   today={view.today}
-                  viewer={{ memberId: member.id, administers, isAdmin: member.isAdmin }}
+                  viewer={{
+                    memberId: member.id,
+                    administers,
+                    isAdmin: member.isAdmin,
+                    managesSelections: canManageSelections(member),
+                    recordsClubTachi: canRecordClubTachi(member),
+                  }}
                   section={navigation.section}
                   settings={home.settings}
                   onHome={onHome}
