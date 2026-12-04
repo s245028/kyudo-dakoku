@@ -16,6 +16,7 @@ import { useRemote } from '../../../lib/useRemote.ts';
 import { TimeSeriesChart } from '../../stats/charts/TimeSeriesChart.tsx';
 import { PeriodPicker, type PeriodChoice } from '../../stats/PeriodPicker.tsx';
 import { FilterSelect } from '../HitSelect.tsx';
+import { FilterPanel, FilterRow } from '../../../components/FilterPanel.tsx';
 import { CountUp } from '../../../components/CountUp.tsx';
 import { RateCount } from '../../../components/RateCount.tsx';
 import { Skeleton } from '../../../components/Skeleton.tsx';
@@ -138,10 +139,12 @@ export function AnalysisView({
 
   return (
     <>
-      <PeriodPicker today={today} choice={choice} onChange={setChoice} />
-      <div className="hit-selects">
-        <FilterSelect value={filter} onChange={setFilter} />
-      </div>
+      <FilterPanel>
+        <PeriodPicker today={today} choice={choice} onChange={setChoice} />
+        <FilterRow>
+          <FilterSelect value={filter} onChange={setFilter} />
+        </FilterRow>
+      </FilterPanel>
       {period.ok ? (
         <Charts memberId={memberId} period={period.value} filter={filter} changes={changes} />
       ) : (

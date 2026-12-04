@@ -11,6 +11,7 @@ import {
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { FilterPanel } from '../../components/FilterPanel.tsx';
 import { Collapse } from '../../components/Collapse.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
@@ -201,7 +202,7 @@ export function ClubTachiView({ today, selfId }: { today: string; selfId: string
         onChange={setView}
       />
       {view === 'member' && (
-        <>
+        <FilterPanel>
           <ChoiceRow
             label="合計の期間"
             options={{ day: 'この日', selection: '選考期間', month: '月' }}
@@ -221,7 +222,7 @@ export function ClubTachiView({ today, selfId }: { today: string; selfId: string
               ))}
             </select>
           )}
-        </>
+        </FilterPanel>
       )}
       {error && <p className="form-error">{error}</p>}
       {!data && !error && <Skeleton shape="blocks" />}

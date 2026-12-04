@@ -17,37 +17,6 @@
   --fill: var(--data-pale);
 }
 
-.period-picker {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.period-select {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 700;
-}
-
-.period-select select {
-  flex: 1;
-  border-color: var(--ink);
-}
-
-.period-inputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.period-inputs label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .data-table {
   width: 100%;
   margin-top: 16px;
@@ -122,8 +91,10 @@
 
 .figure-heading select {
   width: auto;
-  padding: 6px 8px;
-  border-color: var(--ink);
+  min-height: 44px;
+  padding: 0 10px;
+  border-color: var(--control-line);
+  border-radius: var(--radius-control);
 }
 
 .chart {

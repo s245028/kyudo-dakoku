@@ -1,6 +1,7 @@
 import { shortDate } from '@kyudo/core';
 import { useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { FilterPanel } from '../../components/FilterPanel.tsx';
 import {
   countText,
   filterHistory,
@@ -30,16 +31,18 @@ export function HistoryList({
 
   return (
     <>
-      <ChoiceRow label="期間" options={HISTORY_PERIODS} value={period} onChange={setPeriod} />
-      <ChoiceRow label="状態" options={HISTORY_STATUSES} value={status} onChange={setStatus} />
-      <input
-        type="search"
-        className="history-search"
-        aria-label="名前で探す"
-        placeholder="名前で探す"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <FilterPanel>
+        <ChoiceRow label="期間" options={HISTORY_PERIODS} value={period} onChange={setPeriod} />
+        <ChoiceRow label="状態" options={HISTORY_STATUSES} value={status} onChange={setStatus} />
+        <input
+          type="search"
+          className="history-search"
+          aria-label="名前で探す"
+          placeholder="名前で探す"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </FilterPanel>
       {groups.length === 0 && <p className="list empty">当てはまる罰はありません</p>}
       {groups.map((group) => (
         <section key={group.month} className="history-month">

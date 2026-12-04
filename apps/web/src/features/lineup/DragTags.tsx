@@ -16,7 +16,8 @@ export function DraggableTag({
   selected: boolean;
   /** この札の上にドラッグしている */
   hint?: DropHint | null;
-  onClick: () => void;
+  /** 押したとき。メニューを出す位置のために、札の要素を渡す */
+  onClick: (element: HTMLElement) => void;
 }) {
   const { setNodeRef: setDragRef, listeners, isDragging } = useDraggable({ id: tag.id });
   const { setNodeRef: setDropRef } = useDroppable({ id: dropIds.tag(tag.id) });
@@ -38,7 +39,7 @@ export function DraggableTag({
       type="button"
       className={className}
       aria-pressed={selected}
-      onClick={onClick}
+      onClick={(event) => onClick(event.currentTarget)}
       // 長押しで出るメニューは、ドラッグの邪魔になる
       onContextMenu={(event) => event.preventDefault()}
       {...listeners}

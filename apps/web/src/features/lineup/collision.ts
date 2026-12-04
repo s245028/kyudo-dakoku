@@ -44,7 +44,23 @@ export function detectDrop(format: LineupFormat): CollisionDetection {
       const place = isTag ? placeOnTag(format, rect, point) : 'on';
       return [{ id: container.id, data: { place } }];
     });
+    // 札箱の上にいるときは、札箱の下に隠れている板の札を選ばない（札箱の中の札は選べる）
+    const bench = droppableRects.get(dropIds.bench);
+    const overBench = bench && hits.some((hit) => hit.id === dropIds.bench);
+    const visible = overBench
+      ? hits.filter((hit) => {
+          const rect = droppableRects.get(hit.id);
+          return (
+            hit.id === dropIds.bench ||
+            (rect &&
+              rect.left >= bench.left - 1 &&
+              rect.left + rect.width <= bench.left + bench.width + 1 &&
+              rect.top >= bench.top - 1 &&
+              rect.top + rect.height <= bench.top + bench.height + 1)
+          );
+        })
+      : hits;
     // 置き場の中の札は、置き場より先に選ぶ
-    return hits.sort((a, b) => Number(a.id === dropIds.bench) - Number(b.id === dropIds.bench));
+    return visible.sort((a, b) => Number(a.id === dropIds.bench) - Number(b.id === dropIds.bench));
   };
 }

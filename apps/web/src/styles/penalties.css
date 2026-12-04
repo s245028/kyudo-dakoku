@@ -170,41 +170,28 @@
   font-size: 13px;
 }
 
-.penalty-total-gold {
-  border-color: var(--gold-line);
-  background: var(--gold-soft);
-  color: var(--gold-ink);
-}
-
-.penalty-total-gold dt {
-  color: var(--gold-ink);
-}
-
-.penalty-total-red {
-  border-color: var(--red);
-  background: var(--red-faint);
-  color: var(--red);
-}
-
+.penalty-total-red dd,
 .penalty-total-red dt {
   color: var(--red);
 }
 
-/* 人ごとのカード（罰タブの一覧と同じ赤い枠） */
+/* 人ごとのカード。普段は白い面で、明日2倍の人だけ赤い枠 */
 .penalty-cards {
   display: grid;
   gap: 10px;
 }
 
 .penalty-card {
-  border: 1.5px solid var(--red);
   border-radius: var(--radius-card);
-  background: var(--card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   overflow: hidden;
 }
 
-.penalty-card-mine {
-  background: var(--red-faint);
+.penalty-card[data-urgent='true'] {
+  box-shadow:
+    0 0 0 1.5px var(--red),
+    var(--shadow-1);
 }
 
 .penalty-card button.penalty-card-head {
@@ -277,32 +264,20 @@
   display: none;
 }
 
-.tag {
+.penalty-tag {
   padding: 2px 10px;
   border: 1px solid var(--divider);
   border-radius: 999px;
-  background: var(--card);
+  background: var(--soft);
   color: var(--sub);
   font-size: 12px;
   font-weight: 700;
 }
 
-.tag-urgent {
+.penalty-tag-urgent {
   border-color: var(--red);
   background: var(--red);
   color: #fff;
-}
-
-.tag-gold {
-  border-color: var(--gold-line);
-  background: var(--gold-soft);
-  color: var(--gold-ink);
-}
-
-.tag-green {
-  border-color: var(--green-soft);
-  background: var(--green-soft);
-  color: var(--green);
 }
 
 /* カードの中の罰1件 */
@@ -524,13 +499,14 @@ button.task-assign {
   min-height: 44px;
   margin: 0;
   padding: 10px 12px;
-  border: 1px dashed var(--gold-line);
-  background: var(--gold-soft);
-  color: var(--gold-ink);
+  border: 1px dashed var(--green);
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--green);
 }
 
 .penalty-paid {
-  color: var(--green);
+  color: var(--sub);
   font-size: 12px;
 }
 
@@ -596,9 +572,7 @@ button.assign-chip {
 }
 
 /* 履歴 */
-.penalty-manage-head + .form-error + .choice-row,
-.choice-row + .choice-row,
-.history-search {
+.penalty-manage-head + .form-error + .choice-row {
   margin-top: 8px;
 }
 
@@ -879,4 +853,9 @@ button.history-box-head {
 .history-flow .flow-now::before {
   border-color: var(--ink);
   background: var(--card);
+}
+
+/* 罰の管理では、赤は個数と明日2倍だけ。やることの先頭の点は灰にする */
+.penalty-item .task-content::before {
+  color: var(--sub);
 }

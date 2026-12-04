@@ -1,6 +1,8 @@
 import { hitOverview, type HitFilter, type StatsPeriod } from '@kyudo/core';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChoiceRow } from '../../../components/ChoiceRow.tsx';
+import { FilterRow } from '../../../components/FilterPanel.tsx';
 import { useChanges } from '../../../lib/useChanges.ts';
 import { FilterSelect, HitSelect } from '../../hits/HitSelect.tsx';
 import { useRankingData } from '../../hits/ranking/useRankingData.ts';
@@ -14,9 +16,12 @@ const VIEWS = { trend: '推移', member: '部員別' };
 
 /** 部全体の的中の集計。見るだけで、直すのは「的中」タブでする */
 export function HitStatsView({
+  slot,
   period,
   previous,
 }: {
+  /** 絞り込みの面の中の、対象・区分を入れる場所 */
+  slot: HTMLElement | null;
   period: StatsPeriod;
   /** 比べる相手の期間 */
   previous: StatsPeriod;
@@ -36,10 +41,14 @@ export function HitStatsView({
 
   return (
     <>
-      <div className="hit-selects">
-        <HitSelect label="対象" options={TARGET_OPTIONS} value={target} onChange={setTarget} />
-        <FilterSelect value={filter} onChange={setFilter} />
-      </div>
+      {slot &&
+        createPortal(
+          <FilterRow>
+            <HitSelect label="対象" options={TARGET_OPTIONS} value={target} onChange={setTarget} />
+            <FilterSelect value={filter} onChange={setFilter} />
+          </FilterRow>,
+          slot,
+        )}
       <p className="form-error" role="alert">
         {error}
       </p>

@@ -6,6 +6,7 @@ import {
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { FilterPanel } from '../../components/FilterPanel.tsx';
 import { callAction } from '../../lib/api.ts';
 import { loadAttendance, loadExceptionsOn, loadRoster } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -41,7 +42,7 @@ export function AttendanceSection({
         ) : (
           <p className="pending-notice-band">この日に承認待ちの連絡が{pendingNotices}件あります</p>
         ))}
-      <div className="form">
+      <FilterPanel>
         <label>
           日付
           <input
@@ -55,7 +56,7 @@ export function AttendanceSection({
             }}
           />
         </label>
-      </div>
+      </FilterPanel>
       {/* 日付を変えたら読み込み直す */}
       <AttendanceList
         key={date}

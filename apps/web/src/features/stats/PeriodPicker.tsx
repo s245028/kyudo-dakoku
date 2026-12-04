@@ -29,7 +29,7 @@ export function PeriodPicker({
 
   return (
     <div className="period-picker">
-      <label className="period-select">
+      <label>
         期間
         <select
           value={choice.preset}

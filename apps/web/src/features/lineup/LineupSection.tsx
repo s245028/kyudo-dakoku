@@ -14,11 +14,21 @@ import { loadLineupDay } from '../../lib/lineupQueries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { LineupEditor } from './LineupEditor.tsx';
-import { ParticipantSummary } from './ParticipantSummary.tsx';
+import { LineupHelp } from './LineupHelp.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
 
 const SATURDAY = 6;
+/** 使い方を見たことを、端末に残す名前 */
+const HELP_SEEN_KEY = 'kyudo:lineup-help-seen';
+
+function helpSeen(): boolean {
+  try {
+    return localStorage.getItem(HELP_SEEN_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
 
 /** 今日の参加者の確認と、立ち順づくり */
 export function LineupSection() {
@@ -60,6 +70,15 @@ export function LineupSection() {
   }, []);
   const { data, error, reload } = useRemote(load);
   const [chosen, setChosen] = useState<Part | null>(null);
+  // 初めて開いたときだけ、使い方を自動で出す（端末ごと）
+  const [helpOpen, setHelpOpen] = useState(() => !helpSeen());
+  useEffect(() => {
+    try {
+      localStorage.setItem(HELP_SEEN_KEY, '1');
+    } catch {
+      // 端末に残せなくても、使い方は使える
+    }
+  }, []);
 
   // 打刻があったときと、アプリに戻ったときに読み直す（ほかの人の保存にも気づける）
   const changes = useChanges('presence');
@@ -82,18 +101,31 @@ export function LineupSection() {
   const joiningIn = (part: Part) =>
     participants.filter((entry) => entry.part === part && entry.status !== 'absent').length;
   const current = chosen && parts.includes(chosen) ? chosen : parts[0];
-
   return (
     <>
-      <div className="toolbar">
-        <button type="button" className="small secondary" onClick={() => void reload()}>
-          読み直す
+      <div className="lineup-head">
+        <h2>
+          立ち順
+          <small>
+            {data ? dateWithWeekday(data.date) : '今日'}
+            {current && `（参加${joiningIn(current)}人）`}
+          </small>
+        </h2>
+        <button
+          type="button"
+          className="lineup-icon-button"
+          aria-label="読み直す"
+          onClick={() => void reload()}
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+        <button type="button" className="small secondary" onClick={() => setHelpOpen(true)}>
+          <span aria-hidden="true">？</span>使い方
         </button>
       </div>
       <p className="form-error" role="alert">
         {error}
       </p>
-      <h3>{data ? dateWithWeekday(data.date) : '今日'}の参加者</h3>
       {!data && !error && <Skeleton shape="blocks" />}
       {data && parts.length === 0 && <p className="empty">今日は練習日ではありません</p>}
       {parts.length > 1 && (
@@ -117,7 +149,6 @@ export function LineupSection() {
           const inPart = participants.filter((entry) => entry.part === part);
           return (
             <div key={part} hidden={part !== current}>
-              <ParticipantSummary participants={inPart} />
               <LineupEditor
                 date={data.date}
                 part={part}
@@ -140,6 +171,7 @@ export function LineupSection() {
             </div>
           );
         })}
+      <LineupHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
     </>
   );
 }

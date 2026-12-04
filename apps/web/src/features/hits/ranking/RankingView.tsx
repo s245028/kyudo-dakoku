@@ -11,6 +11,7 @@ import { TARGET_OPTIONS, type Target } from '../targets.ts';
 import { MemberRecords } from './MemberRecords.tsx';
 import { RankingTable } from './RankingTable.tsx';
 import { useRankingData } from './useRankingData.ts';
+import { FilterPanel, FilterRow } from '../../../components/FilterPanel.tsx';
 import { Skeleton } from '../../../components/Skeleton.tsx';
 
 /** 的中の順位。開いたときと選び直したときは、自分の行を画面の中央にする */
@@ -87,14 +88,18 @@ export function RankingView({
   return (
     <>
       <div className="hit-filters">
-        <HitSelect
-          label="期間"
-          options={periods.map(({ id, label }) => ({ value: id, label }))}
-          value={chosen.id}
-          onChange={setPeriodId}
-        />
-        <HitSelect label="対象" options={TARGET_OPTIONS} value={target} onChange={setTarget} />
-        <FilterSelect value={filter} onChange={setFilter} />
+        <FilterPanel>
+          <FilterRow>
+            <HitSelect
+              label="期間"
+              options={periods.map(({ id, label }) => ({ value: id, label }))}
+              value={chosen.id}
+              onChange={setPeriodId}
+            />
+            <HitSelect label="対象" options={TARGET_OPTIONS} value={target} onChange={setTarget} />
+            <FilterSelect value={filter} onChange={setFilter} />
+          </FilterRow>
+        </FilterPanel>
       </div>
       <p className="form-error" role="alert">
         {error}

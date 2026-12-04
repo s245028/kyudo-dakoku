@@ -25,6 +25,9 @@
   --content-width: 520px;
   --club-content-width: 1280px;
   --wood: #f4e1bd;
+  --wood-rack: #8a6438;
+  --wood-box: #6e4f2c;
+  --wood-label: #5b3f22;
   --radius: 14px;
   --radius-small: 10px;
 
@@ -39,6 +42,7 @@
   --shadow-danger: 0 2px 4px rgb(161 41 31 / 25%), 0 8px 18px rgb(161 41 31 / 28%);
   --radius-card: 14px;
   --radius-control: 12px;
+  --control-line: #b8bdb9;
 }
 
 * {

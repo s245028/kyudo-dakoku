@@ -10,6 +10,7 @@ import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { WEEKDAY_LABELS } from '../../lib/format.ts';
 import type { StoredRule } from '../../lib/queries.ts';
 import { Options } from './Options.tsx';
+import { groupRulesByWeekday } from './ruleGroups.ts';
 import type { RunAction } from '../../lib/useAction.ts';
 
 type RulesFormProps = { rules: StoredRule[]; sending: boolean; run: RunAction };
@@ -63,47 +64,69 @@ export function RulesForm({ rules, sending, run }: RulesFormProps) {
 
   return (
     <>
-      <ul className="list">
-        {rules.map((rule) => (
-          <li key={rule.id} className="rule-item">
-            <div className="list-row">
-              <span>
-                <strong>
-                  {WEEKDAY_LABELS[rule.weekday]}・{RULE_CONDITION_LABELS[rule.condition]}
-                </strong>
-                <small className="sub">
-                  {PART_LABELS[rule.part]}・{rule.deadline}集合・{rule.startTime}開始
-                  {rule.endTime ? `・${rule.endTime}終了` : '・終了未設定'}
-                </small>
-              </span>
-              <span className="row-actions">
-                <button
-                  type="button"
-                  className="small secondary"
-                  aria-expanded={editing === rule.id}
-                  onClick={() => setEditing(editing === rule.id ? null : rule.id)}
-                >
-                  {editing === rule.id ? '閉じる' : '変更'}
-                </button>
-                <ConfirmButton
-                  label="削除"
-                  className="small secondary"
-                  disabled={sending}
-                  onConfirm={() => void run('admin-delete-rule', { ruleId: rule.id })}
-                />
-              </span>
-            </div>
-            {editing === rule.id && (
-              <form className="form rule-form" onSubmit={(event) => void save(event, rule)}>
-                <TimeFields rule={rule} />
-                <button type="submit" disabled={sending}>
-                  この内容で保存
-                </button>
-              </form>
-            )}
-          </li>
+      <p className="rule-intro">集合を過ぎた入室は遅刻。行を押すと変更・削除できます。</p>
+      <div className="rule-days">
+        {groupRulesByWeekday(rules).map((day) => (
+          <section key={day.weekday} className="rule-day">
+            <header className="rule-day-head">
+              <h3>{WEEKDAY_LABELS[day.weekday]}曜</h3>
+              {day.end.kind === 'unset' && <small>終了：未設定</small>}
+              {day.end.kind === 'same' && <small>終了：{day.end.time}</small>}
+            </header>
+            <ul>
+              {day.rules.map((rule) => {
+                const open = editing === rule.id;
+                return (
+                  <li key={rule.id} className="rule-item">
+                    <button
+                      type="button"
+                      className="rule-row"
+                      aria-expanded={open}
+                      onClick={() => setEditing(open ? null : rule.id)}
+                    >
+                      <span className="rule-condition">
+                        {RULE_CONDITION_LABELS[rule.condition]}
+                      </span>
+                      <span className="rule-times">
+                        <b>{rule.deadline}</b>
+                        <small>集合</small>
+                        <i aria-hidden="true">→</i>
+                        <b>{rule.startTime}</b>
+                        <small>開始</small>
+                        {day.end.kind === 'mixed' && (
+                          <small className="rule-end">
+                            ・{rule.endTime ? `${rule.endTime} 終了` : '終了未設定'}
+                          </small>
+                        )}
+                      </span>
+                      <span className={`rule-part rule-part-${rule.part}`}>
+                        {PART_LABELS[rule.part]}
+                      </span>
+                      <span className="rule-chevron" aria-hidden="true" data-open={open} />
+                    </button>
+                    {open && (
+                      <form className="rule-form" onSubmit={(event) => void save(event, rule)}>
+                        <TimeFields rule={rule} />
+                        <div className="rule-form-actions">
+                          <ConfirmButton
+                            label="削除"
+                            className="small secondary rule-delete"
+                            disabled={sending}
+                            onConfirm={() => void run('admin-delete-rule', { ruleId: rule.id })}
+                          />
+                          <button type="submit" disabled={sending}>
+                            この内容で保存
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       <h3>ルールを追加</h3>
       <form className="form" onSubmit={(event) => void save(event)}>
         <p className="sub">曜日と条件が同じルールは、上書きします。</p>
