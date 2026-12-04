@@ -142,6 +142,11 @@ button.club-round-add {
   background: transparent;
   color: var(--green);
 }
+button.club-round-add small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
 .club-key-help {
   display: none;
   margin: 0;

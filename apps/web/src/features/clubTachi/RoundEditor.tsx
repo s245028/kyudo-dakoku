@@ -196,41 +196,25 @@ export function RoundEditor({
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
+  // 保存中に入力が続いたときも、保存が終わったあとに、残りをもう一度保存する
   useEffect(() => {
-    if (!dirty || conflict) return;
+    if (!dirty || conflict || sending) return;
     const timer = window.setTimeout(() => {
       void saveRef.current?.();
     }, CLUB_SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [draft, dirty, conflict]);
+  }, [draft, dirty, conflict, sending]);
+  // 通信が切れて送れなかった入力の再送は、開いたときと、通信が戻ったときだけ行う。
+  // 入力のたびに動かすと、保存中の自分の保存と重なって、自分と衝突してしまう
   useEffect(() => {
-    const retry = async () => {
-      if (!localStorage.getItem(`${key}:pending`)) return;
-      try {
-        const reply = await callAction<{ conflict: boolean; revision?: number }>(
-          'club-tachi-save',
-          { record: draft, baseRevision: base },
-        );
-        if (reply.conflict) {
-          localStorage.removeItem(`${key}:pending`);
-          setConflict(true);
-          return;
-        }
-        localStorage.removeItem(key);
-        localStorage.removeItem(`${key}:pending`);
-        setBase(reply.revision ?? null);
-        await reload();
-      } catch (cause) {
-        setError(messageOf(cause));
-      }
+    const retry = () => {
+      if (!localStorage.getItem(`${key}:pending`) || savingRef.current) return;
+      void saveRef.current?.();
     };
-    const onOnline = () => {
-      void retry();
-    };
-    window.addEventListener('online', onOnline);
-    if (navigator.onLine && localStorage.getItem(`${key}:pending`)) void retry();
-    return () => window.removeEventListener('online', onOnline);
-  }, [draft, base, key, reload]);
+    window.addEventListener('online', retry);
+    if (navigator.onLine) retry();
+    return () => window.removeEventListener('online', retry);
+  }, [key]);
   const remove = async () => {
     if (base === null) {
       localStorage.removeItem(key);
