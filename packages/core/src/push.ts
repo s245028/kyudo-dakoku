@@ -3,7 +3,7 @@ import { dateWithWeekday, type PracticeDate } from './date.ts';
 import { invalid, type Validated } from './validation.ts';
 
 /** 通知を押したときに開く画面 */
-export const OPEN_TARGETS = ['notices', 'members', 'penalties', 'me'] as const;
+export const OPEN_TARGETS = ['notices', 'members', 'penalties', 'me', 'scan'] as const;
 export type OpenTarget = (typeof OPEN_TARGETS)[number];
 
 export type PushMessage = {
@@ -109,3 +109,11 @@ export function validatePushSubscription(
   }
   return { ok: true, value: { endpoint, p256dh, auth } };
 }
+
+/** 集合時刻を過ぎても入室していない人に、1回だけ知らせる。ロック画面に出るので、名前も理由も入れない */
+export const ARRIVAL_REMINDER_MESSAGE: PushMessage = {
+  title: '集合時刻を過ぎています',
+  body: 'まだ入室の打刻がありません。道場に着いたら打刻してください。',
+  open: 'scan',
+  tag: 'arrival-reminder',
+};

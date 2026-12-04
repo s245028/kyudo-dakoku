@@ -1,4 +1,5 @@
 export * from './admin-input.ts';
+export * from './arrival-reminder.ts';
 export * from './attendance.ts';
 export * from './calendar.ts';
 export * from './csv.ts';

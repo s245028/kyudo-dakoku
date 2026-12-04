@@ -1,6 +1,7 @@
 // 夜の自動処理。データベースの定期実行（pg_cron）だけが呼ぶ。
 import postgres from 'postgres';
 import { reachableDatabaseUrl } from '../_shared/db.ts';
+import { runArrivalReminders } from '../_shared/arrival-reminder.ts';
 import { runNightly } from '../_shared/nightly.ts';
 
 const databaseUrl = Deno.env.get('SUPABASE_DB_URL');
@@ -27,7 +28,13 @@ Deno.serve(async (request) => {
     if (request.method !== 'POST' || !secret || !(await isFromDatabase(secret))) {
       return Response.json({ ok: false }, { status: 401 });
     }
-    return Response.json({ ok: true, ...(await runNightly(sql, new Date())) });
+    const now = new Date();
+    // 集合時刻を過ぎても来ていない人への通知。失敗しても、夜の処理は止めない
+    const reminded = await runArrivalReminders(sql, now).catch((error: unknown) => {
+      console.error('arrival reminder failed', (error as { name?: string }).name);
+      return 0;
+    });
+    return Response.json({ ok: true, reminded, ...(await runNightly(sql, now)) });
   } catch (error) {
     const { name, code } = error as { name?: string; code?: string };
     console.error('nightly failed', name, code);
