@@ -1,5 +1,6 @@
 import { penaltyMultiplier, type PenaltyType } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
+import { Collapse } from '../../components/Collapse.tsx';
 import { MemberPicker, type PickerMember } from '../../components/MemberPicker.tsx';
 import type { RosterEntry } from '../../lib/queries.ts';
 import type { PenaltyOperations } from './operations.ts';
@@ -52,8 +53,8 @@ export function AddPenaltyForm({
 
   return (
     <>
-      {open && (
-        <form className="form add-penalty fade-in" onSubmit={(event) => void submit(event)}>
+      <Collapse open={open}>
+        <form className="form add-penalty" onSubmit={(event) => void submit(event)}>
           <MemberPicker members={members} onChoose={setTarget} />
           <label>
             理由
@@ -102,7 +103,7 @@ export function AddPenaltyForm({
             {message}
           </p>
         </form>
-      )}
+      </Collapse>
     </>
   );
 }
