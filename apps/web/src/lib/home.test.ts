@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   describeHome,
   oldestFirst,
+  penaltyCards,
   penaltyHolders,
+  penaltyTotals,
   totalRemaining,
   type CountedPenalty,
   type HomeData,
@@ -142,5 +144,67 @@ describe('oldestFirst', () => {
     ]);
 
     expect(sorted.map((entry) => entry.id)).toEqual(['p4', 'p2', 'p1', 'p3']);
+  });
+});
+
+describe('penaltyCards', () => {
+  const penalty = (
+    id: string,
+    memberId: string,
+    date: string,
+    extra: Partial<CountedPenalty> = {},
+  ) =>
+    ({
+      id,
+      memberId,
+      date,
+      name: `名前${memberId}`,
+      remaining: 1,
+      unassigned: 0,
+      openTasks: [],
+      daysToDouble: 5,
+      ...extra,
+    }) as CountedPenalty;
+  const task = { id: 't', content: 'x' } as CountedPenalty['openTasks'][number];
+
+  const penalties = [
+    penalty('p1', 'm2', '2026-12-01', { remaining: 2, openTasks: [task, task] }),
+    penalty('p2', 'm1', '2026-11-20', { remaining: 4, unassigned: 3, openTasks: [task] }),
+    penalty('p3', 'm1', '2026-12-02', { remaining: 2, unassigned: 2 }),
+    penalty('p4', 'm3', '2026-11-28', { unassigned: 1, daysToDouble: 1 }),
+  ];
+
+  it('人ごとにまとめ、その人のいちばん古い罰の日付の順に並べる', () => {
+    const cards = penaltyCards(penalties, null);
+    expect(cards.map((card) => card.memberId)).toEqual(['m1', 'm3', 'm2']);
+    expect(cards[0]?.penalties.map((entry) => entry.id)).toEqual(['p2', 'p3']);
+  });
+
+  it('残り・未定・消化待ちを人ごとに足す', () => {
+    const [first] = penaltyCards(penalties, null);
+    expect(first).toMatchObject({ remaining: 6, unassigned: 5, openTasks: 1 });
+  });
+
+  it('明日2倍になる罰がある人にだけ印を付ける', () => {
+    const cards = penaltyCards(penalties, null);
+    expect(cards.map((card) => card.doublesTomorrow)).toEqual([false, true, false]);
+  });
+
+  it('見ている人自身の罰に印を付ける', () => {
+    const cards = penaltyCards(penalties, 'm2');
+    expect(cards.map((card) => card.mine)).toEqual([false, false, true]);
+  });
+
+  it('全員の合計と、明日2倍の人数を出す', () => {
+    expect(penaltyTotals(penaltyCards(penalties, null))).toEqual({
+      unassigned: 6,
+      openTasks: 3,
+      doublingPeople: 1,
+    });
+  });
+
+  it('罰がなければ空と0', () => {
+    expect(penaltyCards([], null)).toEqual([]);
+    expect(penaltyTotals([])).toEqual({ unassigned: 0, openTasks: 0, doublingPeople: 0 });
   });
 });

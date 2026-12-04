@@ -11,6 +11,8 @@ type AddPenaltyFormProps = {
   /** 上4役の罰の倍率 */
   leaderMultiplier: number;
   operations: PenaltyOperations;
+  /** 開いているか。開閉のボタンは見出しの行にある */
+  open: boolean;
 };
 
 /** 出しっぱなしなど、副務がつける罰 */
@@ -20,8 +22,8 @@ export function AddPenaltyForm({
   today,
   leaderMultiplier,
   operations,
+  open,
 }: AddPenaltyFormProps) {
-  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<PickerMember | null>(null);
   const [reason, setReason] = useState('');
   const [contents, setContents] = useState<string[]>([]);
@@ -50,9 +52,6 @@ export function AddPenaltyForm({
 
   return (
     <>
-      <button type="button" className="secondary" onClick={() => setOpen(!open)}>
-        {open ? '閉じる' : '＋ 罰をつける'}
-      </button>
       {open && (
         <form className="form add-penalty fade-in" onSubmit={(event) => void submit(event)}>
           <MemberPicker members={members} onChoose={setTarget} />

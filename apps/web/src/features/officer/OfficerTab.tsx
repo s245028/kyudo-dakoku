@@ -42,7 +42,10 @@ export type OfficerTabProps = {
 export function OfficerTab(props: OfficerTabProps) {
   return (
     <>
-      <h2 className="section-title">{SECTION_LABELS[props.section]}</h2>
+      {/* 罰の管理は、右に操作のボタンがある自分の見出しを持つ */}
+      {props.section !== 'penalties' && (
+        <h2 className="section-title">{SECTION_LABELS[props.section]}</h2>
+      )}
       <SectionContent {...props} />
     </>
   );

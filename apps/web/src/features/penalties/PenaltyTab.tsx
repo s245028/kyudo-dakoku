@@ -3,7 +3,7 @@ import { countPenalties, oldestFirst, type CountedPenalty, type Penalty } from '
 import { useRemote } from '../../lib/useRemote.ts';
 import { MyPenalties } from './MyPenalties.tsx';
 import { PenaltyDateList } from './PenaltyDateList.tsx';
-import type { PenaltyViewer } from './PenaltyList.tsx';
+import type { PenaltyViewer } from './operations.ts';
 
 const loadBoard = () => callFunction<Penalty[]>('penalty_board');
 

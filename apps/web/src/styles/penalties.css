@@ -121,81 +121,292 @@
   background: var(--red-soft);
 }
 
-.penalty {
-  display: grid;
-  grid-template-columns: 3.4em 1fr auto;
+/* 罰の管理：見出しの行 */
+.penalty-manage-head {
+  display: flex;
   align-items: center;
-  gap: 4px 12px;
-  padding: 13px 14px;
-  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
-.penalty:last-child {
-  border-bottom: 0;
+.penalty-manage-head h2 {
+  font-size: 20px;
 }
 
-.penalty-mine {
+.penalty-manage-head button {
+  flex-shrink: 0;
+}
+
+/* 今やることの数 */
+.penalty-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.penalty-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.penalty-total dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.penalty-total dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.penalty-total-gold {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.penalty-total-gold dt {
+  color: var(--gold-ink);
+}
+
+.penalty-total-red {
+  border-color: var(--red);
+  background: var(--red-faint);
+  color: var(--red);
+}
+
+.penalty-total-red dt {
+  color: var(--red);
+}
+
+/* 人ごとのカード（罰タブの一覧と同じ赤い枠） */
+.penalty-cards {
+  display: grid;
+  gap: 10px;
+}
+
+.penalty-card {
+  border: 1.5px solid var(--red);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.penalty-card-mine {
   background: var(--red-faint);
 }
 
-.penalty-date {
-  color: var(--sub);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.penalty-student {
-  margin-left: 6px;
-  color: var(--sub);
-  font-size: 12px;
-}
-
-.penalty-reason {
-  margin-top: 2px;
-  font-size: 13px;
-}
-
-.penalty-memo {
-  color: var(--sub);
-}
-
-.penalty-count {
-  text-align: right;
-}
-
-.penalty-count strong {
-  color: var(--red);
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.penalty-count small {
-  display: block;
-  color: var(--sub);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.penalty-tasks,
-.penalty-paid {
-  grid-column: 1 / -1;
-}
-
-.penalty-tasks {
+.penalty-card button.penalty-card-head {
   display: grid;
-  gap: 6px;
-  margin-top: 4px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
 }
 
-.penalty-paid {
+.penalty-card-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.penalty-card-name b {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.penalty-card-name small {
+  margin-left: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.penalty-card-count {
+  min-width: 1.8em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--card);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.penalty-card-chevron {
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 3px;
+  border: solid var(--sub);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.penalty-card-chevron[data-open='true'] {
+  margin-bottom: -3px;
+  transform: rotate(225deg);
+}
+
+.penalty-tags {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.penalty-tags:empty {
+  display: none;
+}
+
+.tag {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tag-urgent {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.tag-gold {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.tag-green {
+  border-color: var(--green-soft);
+  background: var(--green-soft);
   color: var(--green);
+}
+
+/* カードの中の罰1件 */
+.penalty-items {
+  border-top: 1px solid var(--line);
+}
+
+.penalty-item {
+  padding: 12px 14px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.penalty-item:last-child {
+  border-bottom: 0;
+}
+
+.penalty-item-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 2.2em;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.penalty-item-reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.penalty-item-reason small {
+  margin-left: 4px;
+  color: var(--sub);
   font-size: 12px;
 }
 
+.penalty-item-count {
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.penalty-item-body {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0 3.6em;
+}
+
+.penalty-item-days {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.penalty-item-days[data-urgent='true'] {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.penalty-counted {
+  margin-left: 4px;
+}
+
+/* 「⋯」 */
+.penalty-menu {
+  position: relative;
+  justify-self: end;
+}
+
+button.penalty-menu-button {
+  width: 2.2em;
+  min-height: 32px;
+  margin: -6px 0;
+  padding: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.penalty-menu-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  min-width: 11em;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 6px 18px rgb(20 28 24 / 18%);
+}
+
+button.penalty-cancel {
+  width: 100%;
+  background: transparent;
+  color: var(--red);
+}
+
+button.penalty-cancel.danger {
+  background: var(--red);
+  color: #fff;
+}
+
+/* やること */
 .task {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -205,9 +416,16 @@
   font-size: 14px;
 }
 
-.task-unassigned {
-  border-style: dashed;
-  color: var(--sub);
+.task-editing {
+  grid-template-columns: 1fr;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.task-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .task input {
@@ -215,18 +433,100 @@
   border-radius: 8px;
 }
 
-.task-actions {
+button.task-edit {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.task-done {
+  border: 1px solid var(--green);
+  background: transparent;
+  color: var(--green);
+}
+
+button.task-done.danger {
+  background: var(--green);
+  color: #fff;
+}
+
+.task-other {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+button.task-assign {
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.penalty-paid {
+  color: var(--green);
+  font-size: 12px;
+}
+
+/* やることをまとめて決める画面 */
+.assign {
+  display: grid;
+  gap: 10px;
+}
+
+.assign h3,
+.assign h4,
+.assign p {
+  margin: 0;
+}
+
+.assign-label {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.assign-chips {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button.assign-chip {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.assign-same {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.assign-field {
+  display: grid;
+  grid-template-columns: 3.6em minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
 }
 
 .add-penalty {
   margin-top: 12px;
-}
-
-.penalty-own {
-  color: var(--sub);
-  font-size: 13px;
 }
 
 /* 消化したやることに付く、跳ねるチェック */

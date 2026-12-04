@@ -122,6 +122,71 @@ export function oldestFirst(penalties: readonly CountedPenalty[]): CountedPenalt
   return penalties.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
+/** 罰を人ごとにまとめた1枚のカード（副務の「罰の管理」） */
+export type PenaltyCard = {
+  memberId: string;
+  name: string;
+  /** 残りの合計 */
+  remaining: number;
+  /** やることが決まっていない数の合計 */
+  unassigned: number;
+  /** 決まったやることで、まだ消化していない数の合計 */
+  openTasks: number;
+  /** 明日、残りが2倍になる罰がある */
+  doublesTomorrow: boolean;
+  /** 見ている人自身の罰 */
+  mine: boolean;
+  /** その人の罰。古い順 */
+  penalties: CountedPenalty[];
+};
+
+/** 残りが2倍になるまでの日数が、この日数以下なら「明日2倍」 */
+const DOUBLES_TOMORROW_DAYS = 1;
+
+/** 残っている罰を人ごとにまとめる。並びは、その人のいちばん古い罰の日付の順 */
+export function penaltyCards(
+  penalties: readonly CountedPenalty[],
+  viewerId: string | null,
+): PenaltyCard[] {
+  const cards = new Map<string, PenaltyCard>();
+  for (const penalty of oldestFirst(penalties)) {
+    let card = cards.get(penalty.memberId);
+    if (!card) {
+      card = {
+        memberId: penalty.memberId,
+        name: penalty.name,
+        remaining: 0,
+        unassigned: 0,
+        openTasks: 0,
+        doublesTomorrow: false,
+        mine: penalty.memberId === viewerId,
+        penalties: [],
+      };
+      cards.set(penalty.memberId, card);
+    }
+    card.remaining += penalty.remaining;
+    card.unassigned += penalty.unassigned;
+    card.openTasks += penalty.openTasks.length;
+    card.doublesTomorrow ||= doublesTomorrow(penalty);
+    card.penalties.push(penalty);
+  }
+  return [...cards.values()];
+}
+
+/** 副務の画面の上に出す、今やることの数 */
+export function penaltyTotals(cards: readonly PenaltyCard[]) {
+  return {
+    unassigned: cards.reduce((sum, card) => sum + card.unassigned, 0),
+    openTasks: cards.reduce((sum, card) => sum + card.openTasks, 0),
+    doublingPeople: cards.filter((card) => card.doublesTomorrow).length,
+  };
+}
+
+/** 罰1件が、明日2倍になるか */
+export function doublesTomorrow(penalty: Pick<CountedPenalty, 'daysToDouble'>): boolean {
+  return penalty.daysToDouble <= DOUBLES_TOMORROW_DAYS;
+}
+
 export function totalRemaining(penalties: readonly CountedPenalty[]): number {
   return penalties.reduce((total, penalty) => total + penalty.remaining, 0);
 }
