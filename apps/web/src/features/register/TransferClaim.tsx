@@ -36,7 +36,7 @@ export function TransferClaim({ onTransferred }: { onTransferred: (home: Home) =
       {open && (
         <form className="form" onSubmit={(event) => void submit(event)}>
           <p className="sub">
-            登録済みの画面の右上の歯車（設定）で「引き継ぎ番号」を開いて「引き継ぎ番号を出す」を押し、表示された番号を入力してください。登録済みの画面を開けないときは、主将に連絡してください。
+            登録済みの端末の歯車（設定）→「引き継ぎ番号」で番号を出して、ここに入力します。端末を開けないときは主将に連絡してください。
           </p>
           <label>
             学生番号

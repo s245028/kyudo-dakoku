@@ -18,10 +18,7 @@ export function EmbeddedBrowserGuide({ line }: { line: boolean }) {
   return (
     <>
       <h2>{appName}の中では登録できません</h2>
-      <p className="notice">
-        {appName}
-        の中で開いた画面は、いつものブラウザやホーム画面のアプリと保存場所が別です。ここで登録すると、あとで未登録の状態になります。
-      </p>
+      <p className="notice">ここで登録すると、いつものブラウザでは未登録になります。</p>
       {line && (
         <a className="button-link" href={externalBrowserUrl(location.href)}>
           いつものブラウザで開く
@@ -29,7 +26,7 @@ export function EmbeddedBrowserGuide({ line }: { line: boolean }) {
       )}
       <p className="hint">
         {line && '開かないときは、'}
-        画面の右上か右下のメニューから「ブラウザで開く」を選んでください。
+        右上か右下のメニューから「ブラウザで開く」を選んでください。
       </p>
       <button type="button" className="secondary" onClick={() => void copy()}>
         URLをコピーする

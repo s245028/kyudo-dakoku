@@ -5,6 +5,7 @@ import {
   MAX_GROUP_SIZE as MAX_CLUB_GROUP_SIZE,
   PART_LABELS,
   selectionResults,
+  SUPPLEMENT_TACHI_BASE,
   type ClubArcher,
   type ClubRound,
   type Part,
@@ -25,7 +26,8 @@ import { loadDirectory, type DirectoryEntry } from '../../lib/queries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { useSavedFlash } from '../../lib/useSavedFlash.ts';
-import { RoundTable } from './RoundTable.tsx';
+import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { RoundTable, type SelectionMark } from './RoundTable.tsx';
 
 type DayData = {
   rounds: StoredClubRound[];
@@ -33,13 +35,31 @@ type DayData = {
   /** 公開された立ち順。区分ごと */
   lineups: { part: Part; groups: string[][] }[];
   selectionNames: string[];
-  completedIds: ReadonlySet<string>;
+  /** 名前の下に出す、選考での状態 */
+  marks: ReadonlyMap<string, SelectionMark>;
+  /** 補充の立ちで記録できる人（理由があり、補充の期間中で、まだ射が足りない人） */
+  supplementCandidates: SupplementCandidate[];
 };
+type SupplementCandidate = {
+  id: string;
+  name: string;
+  remainingShots: number;
+  selectionName: string;
+};
+/** 保存の状態。画面の上にまとめて出す */
+type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
+type Mode = 'regular' | 'supplement';
 const draftKey = (date: string, part: Part, tachi: number, round: number) =>
   `club-tachi:${date}:${part}:${tachi}:${round}`;
 /** 区分を選べるようにしておく順 */
 const PART_CHOICES: readonly Part[] = ['whole', 'first', 'second'];
-const CLUB_SAVE_DELAY_MS = 3000;
+const SAVE_BAR_LABELS: Record<SaveState, string> = {
+  saved: '✓ 入力はすべて保存されています',
+  saving: '保存しています…',
+  unsaved: '保存待ちの入力があります。まもなく自動で保存します',
+  error: '保存できていない回があります。通信を確かめて、その回の「いま保存する」を押してください',
+};
+const CLUB_SAVE_DELAY_MS = 1500;
 const ROUND_PROGRESS_LABELS = { done: '記録済み', recording: '記録中', empty: 'まだ' } as const;
 type RoundProgress = keyof typeof ROUND_PROGRESS_LABELS;
 function roundProgress(round: ClubRound): RoundProgress {
@@ -76,15 +96,21 @@ const sameRound = (a: ClubRound, b: ClubRound) =>
 function RoundEditor({
   record,
   directory,
-  completedIds,
+  marks,
   reload,
   onRemoved,
   removable,
+  pickable,
+  onStatus,
 }: {
   record: ClubRound & { revision?: number; updatedAt?: string; updatedBy?: string | null };
   directory: DirectoryEntry[];
-  completedIds: ReadonlySet<string>;
+  marks: ReadonlyMap<string, SelectionMark>;
   reload: () => Promise<unknown>;
+  /** 表で選べる人・足せる人。なければ名簿の全員 */
+  pickable?: DirectoryEntry[];
+  /** 保存の状態が変わったとき（画面の上の表示に使う） */
+  onStatus?: (key: string, state: SaveState | null) => void;
   /** 消したあと。その回の表を空に戻し、いちばん後ろの回なら回数を減らす */
   onRemoved: () => void;
   /** 保存していない空の回を消せるか（いちばん後ろの回だけ。ほかは場所を空けておく） */
@@ -327,31 +353,49 @@ function RoundEditor({
       setError(messageOf(cause));
     }
   };
+  const people = pickable ?? directory;
+  const failed = error !== '' && !conflict;
+  const state: SaveState = failed ? 'error' : sending ? 'saving' : dirty ? 'unsaved' : 'saved';
+  useEffect(() => {
+    onStatus?.(key, state);
+    return () => onStatus?.(key, null);
+  }, [key, state, onStatus]);
   const savedBy = directory.find((person) => person.id === record.updatedBy)?.name ?? '管理者';
   const savedAt = record.updatedAt && timeOf(record.updatedAt);
   const progress = roundProgress(draft);
   const saveState = sending
     ? '保存中…'
-    : dirty
-      ? '未保存（端末に残しています）'
-      : savedAt
-        ? `保存済み ${savedAt}（${savedBy}）`
-        : '';
+    : failed
+      ? '保存できていません'
+      : dirty
+        ? '入力あり（まもなく自動で保存します）'
+        : savedAt
+          ? `保存済み ${savedAt}（${savedBy}）`
+          : '保存するものはありません';
   const canRemove =
     base !== null ||
     (removable && draft.archers.every((archer) => archer.shots.every((shot) => shot === null)));
   return (
     <section ref={root} className={flashing ? 'club-round-card flash' : 'club-round-card'}>
       <header className="club-round-head">
-        <h3>
-          {draft.round}回目 {draft.supplemental && <small>補充</small>}
-        </h3>
-        <span>{ROUND_PROGRESS_LABELS[progress]}</span>
+        <h3>{draft.round}回目</h3>
+        <span className="club-round-state">
+          <span>{ROUND_PROGRESS_LABELS[progress]}</span>
+          <span className={`club-save-badge club-save-${state}`}>
+            {state === 'saved'
+              ? '保存済み'
+              : state === 'saving'
+                ? '保存中…'
+                : state === 'error'
+                  ? '未保存'
+                  : '保存待ち'}
+          </span>
+        </span>
       </header>
       <RoundTable
         record={draft}
-        directory={directory}
-        completedIds={completedIds}
+        directory={people}
+        marks={marks}
         editable
         onChange={updateArchers}
         onFocus={(archer, shot) => setFocused([archer, shot])}
@@ -381,16 +425,20 @@ function RoundEditor({
         </p>
       )}
       <footer className="club-round-foot">
-        <span className="save-state">{saveState}</span>
+        <span className={`save-state club-save-text-${state}`} role="status">
+          {saveState}
+        </span>
         <div className="club-round-actions">
-          <label className="club-supplemental">
-            <input
-              type="checkbox"
-              checked={draft.supplemental}
-              onChange={(event) => update({ ...draft, supplemental: event.target.checked })}
-            />
-            補充の立ち
-          </label>
+          {(state === 'unsaved' || state === 'error') && (
+            <button
+              type="button"
+              className="small"
+              disabled={sending || conflict}
+              onClick={() => void save()}
+            >
+              いま保存する
+            </button>
+          )}
           <select
             aria-label="部員を足す"
             value=""
@@ -401,7 +449,7 @@ function RoundEditor({
             }}
           >
             <option value="">＋人を足す</option>
-            {directory
+            {people
               .filter(
                 (person) =>
                   (person.status === 'active' || person.status === 'retired') &&
@@ -441,7 +489,21 @@ export function ClubTachiSection({ today }: { today: string }) {
   const [roundCount, setRoundCount] = useState(1);
   /** 消した回の表を、空の状態から作り直すための印（回ごと） */
   const [resets, setResets] = useState<Readonly<Record<string, number>>>({});
+  const [mode, setMode] = useState<Mode>('regular');
+  /** 補充の立ちを、保存したものに足して出す数 */
+  const [supplementExtra, setSupplementExtra] = useState(0);
+  /** 画面に出ている回ごとの保存の状態（空の回は含めない） */
+  const [saveStates, setSaveStates] = useState<Readonly<Record<string, SaveState>>>({});
   const changes = useChanges('club-tachi');
+  const onStatus = useCallback((key: string, state: SaveState | null) => {
+    setSaveStates((before) => {
+      if ((before[key] ?? null) === state) return before;
+      const next = { ...before };
+      if (state) next[key] = state;
+      else delete next[key];
+      return next;
+    });
+  }, []);
   const load = useCallback(async (): Promise<DayData> => {
     const [rounds, directory, lineups, selections] = await Promise.all([
       loadClubRounds(date),
@@ -449,23 +511,45 @@ export function ClubTachiSection({ today }: { today: string }) {
       loadPublishedClubLineups(date),
       loadSelections(),
     ]);
-    const active = selections.filter((selection) => selection.from <= date && date <= selection.to);
-    const selectionRounds = active.length
-      ? await loadClubRounds(active.map((selection) => selection.from).sort()[0]!, date)
-      : rounds;
-    const completedIds = new Set(
-      active.flatMap((selection) =>
-        selectionResults(selection, selectionRounds, date)
-          .filter((result) => result.remainingShots === 0)
-          .map((result) => result.member.memberId),
-      ),
+    // 選考の期間中の人は進み具合を、期間が終わった日は補充できる人を調べる
+    const relevant = selections.filter(
+      (selection) => selection.from <= date && date <= selection.supplementUntil,
     );
+    const selectionRounds = relevant.length
+      ? await loadClubRounds(relevant.map((selection) => selection.from).sort()[0]!, date)
+      : rounds;
+    const marks = new Map<string, SelectionMark>();
+    const supplementCandidates: SupplementCandidate[] = [];
+    for (const selection of relevant) {
+      for (const result of selectionResults(selection, selectionRounds, date)) {
+        const id = result.member.memberId;
+        if (date <= selection.to) {
+          if (!marks.has(id))
+            marks.set(
+              id,
+              result.remainingShots === 0
+                ? { label: '引き終え', finished: true }
+                : { label: `選考中 あと${result.remainingShots}射`, finished: false },
+            );
+        } else if (result.member.hasReason && result.remainingShots > 0) {
+          supplementCandidates.push({
+            id,
+            name: result.member.name,
+            remainingShots: result.remainingShots,
+            selectionName: selection.name,
+          });
+        }
+      }
+    }
     return {
       rounds,
       directory,
       lineups,
-      selectionNames: active.map((selection) => selection.name),
-      completedIds,
+      selectionNames: selections
+        .filter((selection) => selection.from <= date && date <= selection.to)
+        .map((selection) => selection.name),
+      marks,
+      supplementCandidates,
     };
   }, [date]);
   const { data, error, reload } = useRemote(load);
@@ -473,13 +557,50 @@ export function ClubTachiSection({ today }: { today: string }) {
     if (changes > 0) void reload();
   }, [changes, reload]);
 
-  const hasDayParts = !!data && (data.lineups.length > 0 || data.rounds.length > 0);
+  const regularRounds = useMemo(
+    () => data?.rounds.filter((round) => round.tachi < SUPPLEMENT_TACHI_BASE) ?? [],
+    [data],
+  );
+  const supplementRounds = useMemo(
+    () => data?.rounds.filter((round) => round.tachi >= SUPPLEMENT_TACHI_BASE) ?? [],
+    [data],
+  );
+  const supplementCount = Math.max(
+    supplementExtra,
+    ...supplementRounds.map((round) => round.tachi - SUPPLEMENT_TACHI_BASE + 1),
+    data?.supplementCandidates.length ? 1 : 0,
+  );
+  const supplementMarks = useMemo(
+    () =>
+      new Map<string, SelectionMark>(
+        (data?.supplementCandidates ?? []).map((person) => [
+          person.id,
+          { label: `補充 あと${person.remainingShots}射`, finished: false },
+        ]),
+      ),
+    [data],
+  );
+  const states = Object.values(saveStates);
+  const overall: SaveState = states.includes('error')
+    ? 'error'
+    : states.includes('saving')
+      ? 'saving'
+      : states.includes('unsaved')
+        ? 'unsaved'
+        : 'saved';
+  useEffect(() => {
+    if (overall === 'saved') return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [overall]);
+  const hasDayParts = !!data && (data.lineups.length > 0 || regularRounds.length > 0);
   // その日の区分。立ち順か記録がある区分を、前半 → 後半 → 全体の順に出す。何もない日は、選んだ区分
   const dayParts: Part[] = hasDayParts
     ? PART_ORDER.filter(
         (candidate) =>
           data.lineups.some((lineup) => lineup.part === candidate) ||
-          data.rounds.some((round) => round.part === candidate),
+          regularRounds.some((round) => round.part === candidate),
       )
     : [pickedPart];
   const part =
@@ -487,7 +608,7 @@ export function ClubTachiSection({ today }: { today: string }) {
   const tachi = chosen.part === part ? chosen.tachi : 1;
   const groupsOf = (target: Part) =>
     data?.lineups.find((lineup) => lineup.part === target)?.groups ?? [];
-  const roundsOf = (target: Part) => data?.rounds.filter((round) => round.part === target) ?? [];
+  const roundsOf = (target: Part) => regularRounds.filter((round) => round.part === target);
   // 立ちの数は、区分ごとに数える
   const tachiCount = (target: Part) =>
     Math.max(
@@ -497,7 +618,7 @@ export function ClubTachiSection({ today }: { today: string }) {
       ...roundsOf(target).map((round) => round.tachi),
     );
   // 今日の回数は、保存済みのいちばん多い回数より少なくしない
-  const dayRoundCount = Math.max(roundCount, ...(data?.rounds.map((round) => round.round) ?? []));
+  const dayRoundCount = Math.max(roundCount, ...regularRounds.map((round) => round.round));
   const visibleCount = Math.max(
     dayRoundCount,
     ...roundsOf(part)
@@ -560,9 +681,20 @@ export function ClubTachiSection({ today }: { today: string }) {
           ›
         </button>
       </div>
+      <div className="club-save-bar-wrap">
+        <ChoiceRow
+          label="記録の種類"
+          options={{ regular: '普段の立ち', supplement: '補充' }}
+          value={mode}
+          onChange={setMode}
+        />
+        <p className={`club-save-bar club-save-text-${overall}`} role="status">
+          {SAVE_BAR_LABELS[overall]}
+        </p>
+      </div>
       {error && <p className="form-error">{error}</p>}
       {!data && !error && <Skeleton shape="blocks" />}
-      {data && (
+      {data && mode === 'regular' && (
         <div className="club-recorder-work">
           <nav className="club-tachi-list" aria-label="立ち">
             {!hasDayParts && (
@@ -611,7 +743,7 @@ export function ClubTachiSection({ today }: { today: string }) {
                   type="button"
                   aria-label="回数を減らす"
                   disabled={
-                    dayRoundCount <= Math.max(1, ...data.rounds.map((round) => round.round))
+                    dayRoundCount <= Math.max(1, ...regularRounds.map((round) => round.round))
                   }
                   onClick={() => setRoundCount(dayRoundCount - 1)}
                 >
@@ -633,14 +765,14 @@ export function ClubTachiSection({ today }: { today: string }) {
             <h3 className="club-recorder-title">{tachiLabel(part, tachi)}</h3>
             <div className="club-round-grid">
               {Array.from({ length: visibleCount }, (_, index) => index + 1).map((number) => {
-                const saved = data.rounds.find(
+                const saved = regularRounds.find(
                   (entry) => entry.part === part && entry.tachi === tachi && entry.round === number,
                 );
                 const slot = draftKey(date, part, tachi, number);
                 // ほかの立ちに保存した回が残っている番号までは、回数を減らせない
                 const keptElsewhere = Math.max(
                   1,
-                  ...data.rounds
+                  ...regularRounds
                     .filter(
                       (entry) =>
                         !(entry.part === part && entry.tachi === tachi && entry.round === number),
@@ -653,7 +785,8 @@ export function ClubTachiSection({ today }: { today: string }) {
                     key={`${slot}:${resets[slot] ?? 0}`}
                     record={saved ?? template(number)}
                     directory={data.directory}
-                    completedIds={data.completedIds}
+                    marks={data.marks}
+                    onStatus={onStatus}
                     reload={reload}
                     removable={last}
                     onRemoved={() => {
@@ -679,6 +812,78 @@ export function ClubTachiSection({ today }: { today: string }) {
               <kbd>→</kbd> で移動、<kbd>F</kbd>・<kbd>Z</kbd> ＝○、<kbd>D</kbd>・<kbd>X</kbd> ＝×、
               <kbd>S</kbd>・<kbd>C</kbd> ＝消す
             </p>
+          </div>
+        </div>
+      )}
+      {data && mode === 'supplement' && (
+        <div className="club-supplement">
+          <p className="club-supplement-help">
+            補充は、理由がある人が選考の終了日のあとに、足りない射を引く記録です。普段の立ちとは別に、ここで記録します。
+          </p>
+          {data.supplementCandidates.length > 0 ? (
+            <ul className="club-supplement-people">
+              {data.supplementCandidates.map((person) => (
+                <li key={`${person.selectionName}:${person.id}`}>
+                  <strong>{person.name}</strong>
+                  <span>
+                    あと{person.remainingShots}射（{person.selectionName}）
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty">
+              この日に補充できる人はいません。理由がある人が、選考の終了日の翌日から補充の期限までの間に出ます。
+            </p>
+          )}
+          <div className="club-round-grid">
+            {Array.from({ length: supplementCount }, (_, index) => index).map((index) => {
+              const tachiNumber = SUPPLEMENT_TACHI_BASE + index;
+              const saved = supplementRounds.find(
+                (entry) => entry.tachi === tachiNumber && entry.round === 1,
+              );
+              const slot = draftKey(date, 'whole', tachiNumber, 1);
+              const record: ClubRound = saved ?? {
+                date,
+                part: 'whole',
+                tachi: tachiNumber,
+                round: 1,
+                supplemental: true,
+                archers: [],
+              };
+              const candidateIds = new Set(data.supplementCandidates.map((person) => person.id));
+              const pickable = data.directory.filter(
+                (person) =>
+                  candidateIds.has(person.id) ||
+                  record.archers.some((archer) => archer.memberId === person.id),
+              );
+              return (
+                <div key={slot} className="club-supplement-group">
+                  <h3>補充の立ち {index + 1}</h3>
+                  <RoundEditor
+                    key={`${slot}:${resets[slot] ?? 0}`}
+                    record={record}
+                    directory={data.directory}
+                    pickable={pickable}
+                    marks={supplementMarks}
+                    reload={reload}
+                    removable={index === supplementCount - 1}
+                    onStatus={onStatus}
+                    onRemoved={() => {
+                      setResets((before) => ({ ...before, [slot]: (before[slot] ?? 0) + 1 }));
+                      if (index === supplementCount - 1) setSupplementExtra(Math.max(0, index));
+                    }}
+                  />
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              className="club-round-add"
+              onClick={() => setSupplementExtra(supplementCount + 1)}
+            >
+              ＋ 補充の立ちを足す
+            </button>
           </div>
         </div>
       )}

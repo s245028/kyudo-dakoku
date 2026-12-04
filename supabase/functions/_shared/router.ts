@@ -10,7 +10,7 @@ import {
 import { deleteRule, savePenaltyType, saveRule, updateSettings } from './actions/configuration.ts';
 import { saveHits } from './actions/hits.ts';
 import { deleteClubTachi, saveClubTachi } from './actions/club-tachi.ts';
-import { deleteSelection, saveSelection } from './actions/selections.ts';
+import { compareSelectionMembers, deleteSelection, saveSelection } from './actions/selections.ts';
 import { join, unjoin } from './actions/join.ts';
 import { setKoma } from './actions/koma.ts';
 import { cancelKomaChange, submitKomaChange } from './actions/koma-requests.ts';
@@ -57,6 +57,7 @@ export const ACTIONS = {
   'club-tachi-delete': deleteClubTachi,
   'selection-save': saveSelection,
   'selection-delete': deleteSelection,
+  'selection-compare': compareSelectionMembers,
   // 4役と管理者
   'schedule-add': addSchedule,
   'schedule-delete': deleteSchedule,

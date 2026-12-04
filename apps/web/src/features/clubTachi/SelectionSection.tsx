@@ -1,5 +1,6 @@
 import {
   DEFAULT_SELECTION_PLACES,
+  type HitCategory,
   DEFAULT_SELECTION_SHOTS,
   highRoundRate,
   selectionRate,
@@ -12,6 +13,7 @@ import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { CountUp } from '../../components/CountUp.tsx';
 import { RateCount } from '../../components/RateCount.tsx';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
+import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { callAction, messageOf } from '../../lib/api.ts';
 import {
@@ -25,13 +27,11 @@ import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 
 type Data = { selections: StoredSelection[]; directory: DirectoryEntry[] };
-type Panel = 'rate' | 'breakdown';
-const RATE = { rate: '的中率', breakdown: '中りの内訳' };
 const percent = (value: number | null) => (value === null ? '—' : `${(value * 100).toFixed(1)}%`);
 const statusLabel = (result: SelectionResult) =>
   result.status === 'remaining'
-    ? `あと${result.remainingShots}射`
-    : { finished: '終了', qualified: '規定OK', insufficient: '不足', supplementing: '補充中' }[
+    ? `選考中 あと${result.remainingShots}射`
+    : { finished: '引き終え', qualified: '規定OK', insufficient: '不足', supplementing: '補充中' }[
         result.status
       ];
 
@@ -301,6 +301,298 @@ function selectedFirst(results: SelectionResult[]): SelectionResult[] {
   return [...results.slice(0, first), ...ordered, ...results.slice(first + group.length)];
 }
 
+/** 比べられる人数の上限（サーバーと同じ） */
+const COMPARE_MAX = 8;
+
+type CompareReply = {
+  members: {
+    memberId: string;
+    hits: { category: HitCategory; shots: number; hits: number }[];
+    penalties: { date: string; reason: string; baseCount: number; completed: boolean }[];
+  }[];
+};
+
+/** 選んだ人を並べて、選考のほかに、普段の練習の的中と罰を見比べる */
+function CompareSheet({
+  selection,
+  results,
+  memberIds,
+  onClose,
+}: {
+  selection: StoredSelection;
+  results: SelectionResult[];
+  memberIds: string[] | null;
+  onClose: () => void;
+}) {
+  const key = memberIds?.join(',') ?? '';
+  const load = useCallback(
+    async (): Promise<CompareReply | null> =>
+      key
+        ? callAction<CompareReply>('selection-compare', {
+            selectionId: selection.id,
+            memberIds: key.split(','),
+          })
+        : null,
+    [key, selection.id],
+  );
+  const { data: reply, error } = useRemote(load);
+  const people = (memberIds ?? []).map((id) => ({
+    result: results.find((result) => result.member.memberId === id),
+    extra: reply?.members.find((member) => member.memberId === id),
+  }));
+  return (
+    <Sheet open={memberIds !== null} label="選んだ人の比較" onClose={onClose}>
+      <h3>選んだ人の比較</h3>
+      <p className="hint">
+        期間は{dateWithWeekday(selection.from)}
+        から補充の期限まで。「普段の練習」は、立ち・射込み・自練を合わせたものです（部の立ちの記録は選考に入っているので、含めていません）。
+      </p>
+      {error && <p className="form-error">{error}</p>}
+      {!reply && !error && <Skeleton shape="blocks" />}
+      {reply && (
+        <div className="club-summary-scroll">
+          <table className="data-table club-compare-table">
+            <thead>
+              <tr>
+                <th />
+                {people.map(({ result }) => (
+                  <th key={result?.member.memberId}>{result?.member.name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">選考の順位</th>
+                {people.map(({ result }) => (
+                  <td key={result?.member.memberId}>{result?.rank ?? '－'}</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">選考の的中率</th>
+                {people.map(({ result }) => (
+                  <td key={result?.member.memberId}>
+                    {result ? percent(selectionRate(result)) : '—'}
+                    <small>{result && `（${result.hits}/${result.shots}射）`}</small>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">0中・1中の割合</th>
+                {people.map(({ result }) => (
+                  <td key={result?.member.memberId}>
+                    {result
+                      ? percent(
+                          result.completeRounds
+                            ? (result.breakdown[0] + result.breakdown[1]) / result.completeRounds
+                            : null,
+                        )
+                      : '—'}
+                    <small>
+                      {result &&
+                        `（${result.breakdown[0] + result.breakdown[1]}/${result.completeRounds}立）`}
+                    </small>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">3中・4中の割合</th>
+                {people.map(({ result }) => (
+                  <td key={result?.member.memberId}>
+                    {result ? percent(highRoundRate(result)) : '—'}
+                    <small>{result && `（${result.highRounds}/${result.completeRounds}立）`}</small>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">普段の練習の的中率</th>
+                {people.map(({ result, extra }) => {
+                  const shots = extra?.hits.reduce((sum, row) => sum + row.shots, 0) ?? 0;
+                  const hits = extra?.hits.reduce((sum, row) => sum + row.hits, 0) ?? 0;
+                  return (
+                    <td key={result?.member.memberId}>
+                      {shots ? percent(hits / shots) : '—'}
+                      <small>{shots > 0 && `（${hits}/${shots}射）`}</small>
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <th scope="row">罰の数</th>
+                {people.map(({ result, extra }) => (
+                  <td key={result?.member.memberId}>{extra?.penalties.length ?? 0}</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">罰の中身</th>
+                {people.map(({ result, extra }) => (
+                  <td key={result?.member.memberId} className="club-compare-penalties">
+                    {extra?.penalties.length
+                      ? extra.penalties.map((penalty, index) => (
+                          <span key={index}>
+                            {penalty.date.slice(5).replace('-', '/')} {penalty.reason}
+                            {penalty.completed && '（済）'}
+                          </span>
+                        ))
+                      : 'なし'}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** 理由ありの付け外し。人を切り替えたら、入力欄は空に戻る（key で作り直す） */
+function ReasonEditor({
+  reason,
+  onChange,
+}: {
+  reason: string | null;
+  onChange: (reason: string | null) => Promise<void>;
+}) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const change = async (next: string | null) => {
+    setBusy(true);
+    try {
+      await onChange(next);
+      setText('');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="club-reason-edit">
+      <h4>理由</h4>
+      {reason ? (
+        <>
+          <p className="club-reason-text">{reason}</p>
+          <ConfirmButton
+            label="理由ありを外す"
+            className="small secondary"
+            disabled={busy}
+            onConfirm={() => void change(null)}
+          />
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            理由がある人は、選考の終了日のあと、補充の期限まで足りない射を補充できます。
+          </p>
+          <label>
+            理由
+            <input
+              value={text}
+              placeholder="例：けがで練習を休んだ"
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="small"
+            disabled={busy || !text.trim()}
+            onClick={() => void change(text.trim())}
+          >
+            理由ありにする
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 名前を押したときに開く、その人の詳細。内訳と、（選考を扱う人は）理由の付け外し */
+function PersonSheet({
+  selection,
+  result,
+  manageable,
+  onClose,
+  onChange,
+}: {
+  selection: StoredSelection;
+  result: SelectionResult | undefined;
+  manageable: boolean;
+  onClose: () => void;
+  onChange: (memberId: string, next: { reason: string | null }) => Promise<void>;
+}) {
+  const member = result?.member;
+  return (
+    <Sheet open={!!result} label={`${member?.name ?? ''}の詳細`} onClose={onClose}>
+      {result && member && (
+        <div className="club-person-sheet">
+          <h3>
+            {member.name}
+            {member.hasReason && <small className="club-reason-tag">理由あり</small>}
+          </h3>
+          <p className="club-person-status">
+            <span className={`club-status club-status-${result.status}`}>
+              {statusLabel(result)}
+            </span>
+            <span>
+              {result.shots}/{selection.countShots}射・的中 {result.hits}・
+              {percent(selectionRate(result))}
+            </span>
+          </p>
+          <BreakdownBand breakdown={result.breakdown} />
+          <p className="club-band-legend">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <span key={index}>
+                <i className={`club-band-${index}`} />
+                {index}中 {result.breakdown[index]}回
+              </span>
+            ))}
+          </p>
+          <dl className="club-breakdown-rates">
+            <div className="club-rate-low">
+              <dt>0中・1中をした率</dt>
+              <dd>
+                {percent(
+                  result.completeRounds
+                    ? (result.breakdown[0] + result.breakdown[1]) / result.completeRounds
+                    : null,
+                )}
+                <small>
+                  （{result.breakdown[0] + result.breakdown[1]}/{result.completeRounds}立）
+                </small>
+              </dd>
+            </div>
+            <div className="club-rate-high">
+              <dt>3中・4中をした率</dt>
+              <dd>
+                {percent(highRoundRate(result))}
+                <small>
+                  （{result.highRounds}/{result.completeRounds}立）
+                </small>
+              </dd>
+            </div>
+            <div>
+              <dt>皆中率</dt>
+              <dd>
+                {percent(
+                  result.completeRounds ? result.breakdown[4] / result.completeRounds : null,
+                )}
+                <small>
+                  （{result.breakdown[4]}/{result.completeRounds}立）
+                </small>
+              </dd>
+            </div>
+          </dl>
+          {manageable && (
+            <ReasonEditor
+              key={member.memberId}
+              reason={member.reason}
+              onChange={(reason) => onChange(member.memberId, { reason })}
+            />
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 function SelectionResults({
   selection,
   today,
@@ -312,11 +604,10 @@ function SelectionResults({
   manageable: boolean;
   reload: () => Promise<unknown>;
 }) {
-  const [panel, setPanel] = useState<Panel>('rate');
-  const [ratio, setRatio] = useState(false);
   const [personId, setPersonId] = useState<string | null>(null);
-  const [reasonFor, setReasonFor] = useState<string | null>(null);
-  const [reasonText, setReasonText] = useState('');
+  const [comparing, setComparing] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(
     () => loadClubRounds(selection.from, selection.supplementUntil),
@@ -362,28 +653,73 @@ function SelectionResults({
       setError(messageOf(cause));
     }
   };
+  const togglePicked = (memberId: string) =>
+    setPicked((before) =>
+      before.includes(memberId)
+        ? before.filter((id) => id !== memberId)
+        : before.length < COMPARE_MAX
+          ? [...before, memberId]
+          : before,
+    );
   const chosen = results.find((result) => result.member.memberId === personId);
   return (
     <>
-      <ChoiceRow label="選考の集計" options={RATE} value={panel} onChange={setPanel} />
       {/* メンバーの印を付けるのは、選考を扱う人だけ。部員には、選ぶよう促さない */}
       {tie && manageable && (
         <p className="notice">⚠ 同率の人が選考線をまたいでいます。メンバーを選んでください。</p>
       )}
+      {manageable && (
+        <div className="club-compare-bar">
+          {comparing ? (
+            <>
+              <button
+                type="button"
+                className="small"
+                disabled={picked.length < 2}
+                onClick={() => setCompareIds(picked)}
+              >
+                {picked.length}人を比べる
+              </button>
+              <button
+                type="button"
+                className="small secondary"
+                onClick={() => {
+                  setComparing(false);
+                  setPicked([]);
+                }}
+              >
+                やめる
+              </button>
+              <small>2〜{COMPARE_MAX}人を選んでください（同率や選考線の近くの人など）</small>
+            </>
+          ) : (
+            <button type="button" className="small secondary" onClick={() => setComparing(true)}>
+              人を選んで比べる
+            </button>
+          )}
+        </div>
+      )}
       {loadError && <p className="form-error">{loadError}</p>}
       {!rounds && !loadError && <Skeleton shape="blocks" />}
-      {rounds && panel === 'rate' && (
+      {rounds && (
         <div className="club-summary-scroll">
           <table className="data-table club-selection-table">
             <thead>
               <tr>
+                {comparing && <th>比較</th>}
                 <th>順位</th>
                 <th>氏名</th>
                 <th>射数</th>
                 <th>的中</th>
                 <th>率</th>
                 <th>状態</th>
-                {manageable && <th>メンバー</th>}
+                {manageable && (
+                  <th>
+                    メンバーに
+                    <br />
+                    決定
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -398,8 +734,31 @@ function SelectionResults({
                       : ''
                   }
                 >
+                  {comparing && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`${result.member.name}を比べる`}
+                        checked={picked.includes(result.member.memberId)}
+                        disabled={
+                          !picked.includes(result.member.memberId) && picked.length >= COMPARE_MAX
+                        }
+                        onChange={() => togglePicked(result.member.memberId)}
+                      />
+                    </td>
+                  )}
                   <td>{result.rank ?? '－'}</td>
-                  <th scope="row">{result.member.name}</th>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="text-button"
+                      aria-haspopup="dialog"
+                      onClick={() => setPersonId(result.member.memberId)}
+                    >
+                      {result.member.name}
+                    </button>
+                    {result.member.hasReason && <small className="club-reason-tag">理由あり</small>}
+                  </th>
                   <td className="club-shots-cell">
                     <CountUp value={result.shots} />/{selection.countShots}
                     <svg
@@ -436,7 +795,7 @@ function SelectionResults({
                       {result.rank !== null && (
                         <input
                           type="checkbox"
-                          aria-label={`${result.member.name}をメンバーに入れる`}
+                          aria-label={`${result.member.name}をメンバーに決定する`}
                           checked={result.member.selected}
                           onChange={(event) =>
                             void changeMember(result.member.memberId, {
@@ -453,174 +812,49 @@ function SelectionResults({
           </table>
         </div>
       )}
-      {rounds && panel === 'breakdown' && (
-        <>
-          <ChoiceRow
-            label="内訳の出し方"
-            options={{ count: '回数', ratio: '割合' }}
-            value={ratio ? 'ratio' : 'count'}
-            onChange={(next) => setRatio(next === 'ratio')}
-          />
-          <div className="club-summary-scroll">
-            <table className="data-table club-breakdown-table">
-              <thead>
-                <tr>
-                  <th>氏名</th>
-                  <th>立数</th>
-                  {[0, 1, 2, 3].map((count) => (
-                    <th key={count}>{count}中</th>
-                  ))}
-                  <th>
-                    4中
-                    <small>皆中</small>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((result) => (
-                  <tr
-                    key={result.member.memberId}
-                    className={result.member.memberId === personId ? 'club-chosen' : ''}
-                  >
-                    <th scope="row">
-                      <button
-                        type="button"
-                        className="text-button"
-                        aria-expanded={result.member.memberId === personId}
-                        onClick={() =>
-                          setPersonId(
-                            result.member.memberId === personId ? null : result.member.memberId,
-                          )
-                        }
-                      >
-                        {result.member.name}
-                      </button>
-                    </th>
-                    <td>{result.completeRounds}</td>
-                    {result.breakdown.map((count, index) => (
-                      <td key={index}>
-                        {ratio
-                          ? percent(result.completeRounds ? count / result.completeRounds : null)
-                          : count}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {chosen && (
-            <div className="club-breakdown-detail pop-in">
-              <h3>{chosen.member.name}</h3>
-              <BreakdownBand breakdown={chosen.breakdown} />
-              <p className="club-band-legend">
-                {[0, 1, 2, 3, 4].map((index) => (
-                  <span key={index}>
-                    <i className={`club-band-${index}`} />
-                    {index}中
-                  </span>
-                ))}
-              </p>
-              <dl className="club-breakdown-rates">
-                <div className="club-rate-low">
-                  <dt>0中・1中をした率</dt>
-                  <dd>
-                    {percent(
-                      chosen.completeRounds
-                        ? (chosen.breakdown[0] + chosen.breakdown[1]) / chosen.completeRounds
-                        : null,
-                    )}
-                    <small>
-                      （{chosen.breakdown[0] + chosen.breakdown[1]}/{chosen.completeRounds}立）
-                    </small>
-                  </dd>
-                </div>
-                <div className="club-rate-high">
-                  <dt>3中・4中をした率</dt>
-                  <dd>
-                    {percent(highRoundRate(chosen))}
-                    <small>
-                      （{chosen.highRounds}/{chosen.completeRounds}立）
-                    </small>
-                  </dd>
-                </div>
-                <div>
-                  <dt>皆中率</dt>
-                  <dd>
-                    {percent(
-                      chosen.completeRounds ? chosen.breakdown[4] / chosen.completeRounds : null,
-                    )}
-                    <small>
-                      （{chosen.breakdown[4]}/{chosen.completeRounds}立）
-                    </small>
-                  </dd>
-                </div>
-                <div>
-                  <dt>的中率</dt>
-                  <dd>
-                    {percent(selectionRate(chosen))}
-                    <small>
-                      （{chosen.hits}/{chosen.shots}射）
-                    </small>
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </>
-      )}
+      <p className="hint">
+        名前を押すと、0〜4中の内訳{manageable && '、理由の付け外し'}が見られます。
+      </p>
       {manageable && (
-        <div className="club-reasons">
-          <h3>不足の人の補充</h3>
-          {results
-            .filter(
-              (result) => result.status === 'insufficient' || result.status === 'supplementing',
-            )
-            .map((result) => (
-              <div key={result.member.memberId}>
-                <span>
-                  {result.member.name} {result.status === 'supplementing' ? '補充中' : '不足'}
-                </span>
-                {result.member.reason ? (
-                  <ConfirmButton
-                    label="理由ありを外す"
-                    className="small secondary"
-                    onConfirm={() => void changeMember(result.member.memberId, { reason: null })}
-                  />
-                ) : reasonFor === result.member.memberId ? (
-                  <span className="club-reason-input">
-                    <input
-                      aria-label={`${result.member.name}の理由`}
-                      value={reasonText}
-                      onChange={(event) => setReasonText(event.target.value)}
-                    />
-                    <ConfirmButton
-                      label="理由ありにする"
-                      className="small secondary"
-                      disabled={!reasonText.trim()}
-                      onConfirm={() => {
-                        void changeMember(result.member.memberId, { reason: reasonText.trim() });
-                        setReasonFor(null);
-                        setReasonText('');
-                      }}
-                    />
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="small secondary"
-                    onClick={() => {
-                      setReasonFor(result.member.memberId);
-                      setReasonText('');
-                    }}
-                  >
-                    理由を入力
-                  </button>
-                )}
-              </div>
-            ))}
-        </div>
+        <p className="hint">
+          「メンバーに決定」にチェックすると、その人を選考の結果としてメンバーに入れます。選考線は、メンバーの人数の下に引かれ、同率の人が選考線をまたぐあいだは点線です。順位が付くのは、規定本数を引いた人だけです。
+        </p>
       )}
+      <dl className="club-status-legend">
+        <div>
+          <dt>選考中</dt>
+          <dd>期間中。数える射まで、あと何射か</dd>
+        </div>
+        <div>
+          <dt>引き終え</dt>
+          <dd>数える射をすべて引いた</dd>
+        </div>
+        <div>
+          <dt>規定OK</dt>
+          <dd>期間が終わり、規定本数は引いた</dd>
+        </div>
+        <div>
+          <dt>不足</dt>
+          <dd>期間が終わり、規定本数に届かなかった</dd>
+        </div>
+        <div>
+          <dt>補充中</dt>
+          <dd>理由があり、補充の期限まで足りない射を補充できる</dd>
+        </div>
+      </dl>
+      <PersonSheet
+        selection={selection}
+        result={chosen}
+        manageable={manageable}
+        onClose={() => setPersonId(null)}
+        onChange={changeMember}
+      />
+      <CompareSheet
+        selection={selection}
+        results={results}
+        memberIds={compareIds}
+        onClose={() => setCompareIds(null)}
+      />
       <p className="form-error" role="alert">
         {error}
       </p>
@@ -751,7 +985,10 @@ export function SelectionSection({ today, manageable }: { today: string; managea
                   </div>
                   <div>
                     <dt>補充の期限</dt>
-                    <dd>{dateWithWeekday(chosen.supplementUntil)}まで</dd>
+                    <dd>
+                      {dateWithWeekday(chosen.supplementUntil)}まで
+                      <small>（理由がある人だけ、終了日のあとに足りない射を補充できます）</small>
+                    </dd>
                   </div>
                   {chosen.memo && (
                     <div>
