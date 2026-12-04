@@ -12,10 +12,12 @@ import {
 import { loadPenaltyTypes, loadRecentTaskContents, loadRoster } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { AddPenaltyForm } from './AddPenaltyForm.tsx';
 import { AssignSheet } from './AssignSheet.tsx';
 import type { PenaltyOperations, PenaltyViewer } from './operations.ts';
 import { PenaltyCardView } from './PenaltyCardView.tsx';
+import { PenaltyHistory, type HistoryTarget } from './PenaltyHistory.tsx';
 
 /** 罰をつける・割り当てるときに使う内容 */
 const loadData = async () => {
@@ -53,6 +55,16 @@ export function PenaltyManage({
   const { data, error, reload } = useRemote(loadData);
   const action = useAction();
   const [adding, setAdding] = useState(false);
+  /** 「いま残っている」か「履歴」か */
+  const [view, setView] = useState<'now' | 'history'>('now');
+  /** 1人の履歴を開いているとき */
+  const [person, setPerson] = useState<HistoryTarget | null>(null);
+  /** 履歴は、初めて開くまで読まない */
+  const [historyOpened, setHistoryOpened] = useState(false);
+  const openPerson = (target: HistoryTarget) => {
+    setHistoryOpened(true);
+    setPerson(target);
+  };
   /** やることをまとめて決めている罰 */
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const operations: PenaltyOperations = {
@@ -70,77 +82,109 @@ export function PenaltyManage({
 
   return (
     <>
-      <div className="penalty-manage-head">
-        <h2>罰の管理</h2>
-        <button
-          type="button"
-          className="small secondary"
-          aria-expanded={adding}
-          onClick={() => setAdding(!adding)}
-        >
-          {adding ? '閉じる' : '＋ 罰をつける'}
-        </button>
-      </div>
-      <p className="form-error" role="alert">
-        {action.error || error}
-      </p>
-      {data && (
-        <>
-          <AddPenaltyForm
-            members={data.members}
-            types={data.types}
-            today={today}
-            leaderMultiplier={leaderMultiplier}
-            operations={operations}
-            open={adding}
-          />
-          <datalist id="task-suggestions">
-            {data.suggestions.map((content) => (
-              <option key={content} value={content} />
-            ))}
-          </datalist>
-        </>
-      )}
-      {totals ? (
-        <dl className="penalty-totals">
-          <div className="penalty-total penalty-total-gold">
-            <dd>{totals.unassigned}</dd>
-            <dt>やること未定</dt>
-          </div>
-          <div className="penalty-total">
-            <dd>{totals.openTasks}</dd>
-            <dt>消化待ち</dt>
-          </div>
-          <div
-            className={
-              totals.doublingPeople > 0 ? 'penalty-total penalty-total-red' : 'penalty-total'
-            }
+      <div hidden={person !== null}>
+        <div className="penalty-manage-head">
+          <h2>罰の管理</h2>
+          <button
+            type="button"
+            className="small secondary"
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
           >
-            <dd>{totals.doublingPeople}人</dd>
-            <dt>明日2倍</dt>
-          </div>
-        </dl>
-      ) : (
-        !error && <Skeleton shape="rows" />
-      )}
-      {cards?.length === 0 && <p className="list empty">いま罰がある人はいません</p>}
-      {cards && cards.length > 0 && (
-        <ul className="penalty-cards">
-          {cards.map((card) => (
-            <PenaltyCardView
-              key={card.memberId}
-              card={card}
-              viewer={viewer}
+            {adding ? '閉じる' : '＋ 罰をつける'}
+          </button>
+        </div>
+        <p className="form-error" role="alert">
+          {action.error || error}
+        </p>
+        {data && (
+          <>
+            <AddPenaltyForm
+              members={data.members}
+              types={data.types}
+              today={today}
+              leaderMultiplier={leaderMultiplier}
               operations={operations}
-              onAssign={(penalty) => setAssigningId(penalty.id)}
+              open={adding}
             />
-          ))}
-        </ul>
+            <datalist id="task-suggestions">
+              {data.suggestions.map((content) => (
+                <option key={content} value={content} />
+              ))}
+            </datalist>
+          </>
+        )}
+        <ChoiceRow
+          label="見る内容"
+          options={{
+            now: `いま残っている${cards ? `（${cards.length}人）` : ''}`,
+            history: '履歴',
+          }}
+          value={view}
+          onChange={(next) => {
+            setView(next);
+            if (next === 'history') setHistoryOpened(true);
+          }}
+        />
+        {view === 'now' && (
+          <>
+            {totals ? (
+              <dl className="penalty-totals">
+                <div className="penalty-total penalty-total-gold">
+                  <dd>{totals.unassigned}</dd>
+                  <dt>やること未定</dt>
+                </div>
+                <div className="penalty-total">
+                  <dd>{totals.openTasks}</dd>
+                  <dt>消化待ち</dt>
+                </div>
+                <div
+                  className={
+                    totals.doublingPeople > 0 ? 'penalty-total penalty-total-red' : 'penalty-total'
+                  }
+                >
+                  <dd>{totals.doublingPeople}人</dd>
+                  <dt>明日2倍</dt>
+                </div>
+              </dl>
+            ) : (
+              !error && <Skeleton shape="rows" />
+            )}
+            {cards?.length === 0 && <p className="list empty">いま罰がある人はいません</p>}
+            {cards && cards.length > 0 && (
+              <ul className="penalty-cards">
+                {cards.map((card) => (
+                  <PenaltyCardView
+                    key={card.memberId}
+                    card={card}
+                    viewer={viewer}
+                    operations={operations}
+                    today={today}
+                    doublingDays={doublingDays}
+                    onAssign={(penalty) => setAssigningId(penalty.id)}
+                    onHistory={() => openPerson({ memberId: card.memberId, focusId: null })}
+                  />
+                ))}
+              </ul>
+            )}
+            <p className="hint">
+              人ごとに古い順。名前を押すと開きます。証拠の画像を確認したら「✓
+              消化」を2回押します。残っている罰は{doublingDays}日ごとに2倍。
+            </p>
+          </>
+        )}
+      </div>
+      {historyOpened && (
+        <div hidden={view !== 'history' && person === null}>
+          <PenaltyHistory
+            today={today}
+            doublingDays={doublingDays}
+            person={person}
+            onOpenPerson={openPerson}
+            onBack={() => setPerson(null)}
+          />
+        </div>
       )}
-      <p className="hint">
-        人ごとに古い順。名前を押すと開きます。証拠の画像を確認したら「✓
-        消化」を2回押します。残っている罰は{doublingDays}日ごとに2倍。
-      </p>
       <AssignSheet
         penalty={assigning}
         suggestions={data?.suggestions ?? []}

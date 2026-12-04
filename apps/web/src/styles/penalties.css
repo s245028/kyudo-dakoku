@@ -349,6 +349,10 @@
 }
 
 .penalty-item-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   color: var(--sub);
   font-size: 12px;
 }
@@ -359,7 +363,58 @@
 }
 
 .penalty-counted {
-  margin-left: 4px;
+  flex-basis: 100%;
+}
+
+/* 経過日数の目盛り：次に2倍になるまでのマス */
+.elapsed-gauge {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.elapsed-gauge i {
+  width: 9px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--line);
+  opacity: 0.5;
+}
+
+.elapsed-gauge i[data-filled='true'] {
+  background: var(--sub);
+  opacity: 1;
+}
+
+.elapsed-gauge-urgent i[data-filled='true'] {
+  background: var(--red);
+}
+
+.elapsed-bar {
+  display: inline-block;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.elapsed-bar span {
+  display: block;
+  height: 100%;
+  background: var(--sub);
+}
+
+.elapsed-gauge-urgent.elapsed-bar span {
+  background: var(--red);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* 「⋯」 */
@@ -534,4 +589,290 @@ button.assign-chip {
   color: var(--green);
   font-size: 18px;
   font-weight: 800;
+}
+
+/* 履歴 */
+.penalty-manage-head + .form-error + .choice-row,
+.choice-row + .choice-row,
+.history-search {
+  margin-top: 8px;
+}
+
+.history-search {
+  width: 100%;
+}
+
+.history-month h3 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
+
+.history-rows {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.history-rows li + li {
+  border-top: 1px solid var(--line);
+}
+
+button.history-row,
+button.history-box-head {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.history-row-main {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-row-main b {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.history-row-main b small,
+.history-row-main small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.history-row-main b small {
+  margin-left: 4px;
+}
+
+.history-row[data-canceled='true'] .history-row-main {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+.history-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.history-open {
+  background: var(--red);
+  color: #fff;
+}
+
+.history-done {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.history-canceled {
+  background: var(--soft);
+  color: var(--sub);
+}
+
+button.history-link {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* 1人の画面 */
+button.history-back {
+  width: auto;
+  min-height: 40px;
+  margin: 0 0 8px;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 14px;
+}
+
+.history-summary {
+  padding: 14px;
+  border: 1.5px solid var(--red);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.history-summary h2 {
+  margin-bottom: 8px;
+  font-size: 22px;
+  text-align: left;
+}
+
+.history-summary h2 small {
+  margin-left: 8px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.history-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.history-figures div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 2px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.history-figures dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-figures dt {
+  color: var(--sub);
+  font-size: 11px;
+}
+
+.history-figures .figure-open dd {
+  color: var(--red);
+}
+
+.history-canceled-note,
+.history-order {
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.history-order {
+  margin: 16px 0 6px;
+  font-weight: 700;
+}
+
+.history-boxes {
+  display: grid;
+  gap: 10px;
+}
+
+.history-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.history-box[data-status='open'] {
+  border: 1.5px solid var(--red);
+}
+
+button.history-box-head {
+  grid-template-columns: 3.4em minmax(0, 1fr) auto auto;
+}
+
+.history-box[data-open='true'] button.history-box-head {
+  border-bottom: 1px dashed var(--line);
+}
+
+.history-box[data-status='canceled'] .history-row-main b {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+/* 罰ごとの流れ：縦の線と丸 */
+.history-flow {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 14px 14px 16px 36px;
+}
+
+.history-flow::before {
+  position: absolute;
+  top: 18px;
+  bottom: 20px;
+  left: 20px;
+  width: 2px;
+  background: var(--line);
+  content: '';
+}
+
+.history-flow li {
+  position: relative;
+  display: grid;
+  gap: 1px;
+}
+
+.history-flow li::before {
+  position: absolute;
+  top: 3px;
+  left: -23px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  content: '';
+}
+
+.history-flow small {
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-flow b {
+  font-size: 14px;
+}
+
+.history-flow .flow-start::before,
+.history-flow .flow-double::before {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.history-flow .flow-assign::before {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+}
+
+.history-flow .flow-done::before {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.history-flow .flow-cancel::before,
+.history-flow .flow-recount::before {
+  border-color: var(--line);
+  background: var(--soft);
+}
+
+.history-flow .flow-now::before {
+  border-color: var(--ink);
+  background: var(--card);
 }

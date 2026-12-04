@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import type { PenaltyOperations } from './operations.ts';
 
-/** 罰1件の「⋯」。いまできるのは、つけ間違いの取り消し（2回押しで確定）だけ */
+/** 罰1件の「⋯」。いまできるのは、取り消し（つけ間違い。2回押しで確定）だけ */
 export function PenaltyMenu({
   penaltyId,
   operations,
@@ -42,7 +42,8 @@ export function PenaltyMenu({
       {open && (
         <div className="penalty-menu-list fade-in" role="menu">
           <ConfirmButton
-            label="つけ間違いを取り消す"
+            label="取り消す"
+            ariaLabel="この罰を取り消す"
             className="small penalty-cancel"
             disabled={operations.sending}
             onConfirm={() => void operations.run('cancel-penalty', { penaltyId })}
