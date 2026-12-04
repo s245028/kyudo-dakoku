@@ -1,12 +1,21 @@
 import { taskSuggestions } from '@kyudo/core';
+import { useState } from 'react';
+import { Skeleton } from '../../components/Skeleton.tsx';
 import { callFunction } from '../../lib/api.ts';
-import { countPenalties, type Home, type Penalty } from '../../lib/home.ts';
+import {
+  countPenalties,
+  penaltyCards,
+  penaltyTotals,
+  type Home,
+  type Penalty,
+} from '../../lib/home.ts';
 import { loadPenaltyTypes, loadRecentTaskContents, loadRoster } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { AddPenaltyForm } from './AddPenaltyForm.tsx';
-import type { PenaltyOperations } from './operations.ts';
-import { PenaltyList, type PenaltyViewer } from './PenaltyList.tsx';
+import { AssignSheet } from './AssignSheet.tsx';
+import type { PenaltyOperations, PenaltyViewer } from './operations.ts';
+import { PenaltyCardView } from './PenaltyCardView.tsx';
 
 /** 罰をつける・割り当てるときに使う内容 */
 const loadData = async () => {
@@ -26,7 +35,7 @@ const loadData = async () => {
   };
 };
 
-/** 副務と管理者の、罰の操作 */
+/** 副務と管理者の、罰の操作。罰を人ごとのカードにまとめて見せる */
 export function PenaltyManage({
   viewer,
   today,
@@ -43,6 +52,9 @@ export function PenaltyManage({
 }) {
   const { data, error, reload } = useRemote(loadData);
   const action = useAction();
+  const [adding, setAdding] = useState(false);
+  /** やることをまとめて決めている罰 */
+  const [assigningId, setAssigningId] = useState<string | null>(null);
   const operations: PenaltyOperations = {
     sending: action.sending,
     run: (name, params) =>
@@ -52,11 +64,23 @@ export function PenaltyManage({
       }),
   };
   const penalties = data && countPenalties(data.board, today, doublingDays);
-  const waiting = penalties?.filter((penalty) => penalty.unassigned > 0) ?? null;
-  const assigned = penalties?.filter((penalty) => penalty.unassigned === 0) ?? null;
+  const cards = penalties && penaltyCards(penalties, viewer.memberId);
+  const totals = cards && penaltyTotals(cards);
+  const assigning = penalties?.find((penalty) => penalty.id === assigningId) ?? null;
 
   return (
     <>
+      <div className="penalty-manage-head">
+        <h2>罰の管理</h2>
+        <button
+          type="button"
+          className="small secondary"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
+        >
+          {adding ? '閉じる' : '＋ 罰をつける'}
+        </button>
+      </div>
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
@@ -68,6 +92,7 @@ export function PenaltyManage({
             today={today}
             leaderMultiplier={leaderMultiplier}
             operations={operations}
+            open={adding}
           />
           <datalist id="task-suggestions">
             {data.suggestions.map((content) => (
@@ -76,25 +101,52 @@ export function PenaltyManage({
           </datalist>
         </>
       )}
-      <h3>割り当て待ち（古い順）</h3>
-      <PenaltyList
-        penalties={waiting}
-        viewer={viewer}
-        operations={operations}
-        empty="割り当て待ちの罰はありません"
-      />
-      <h3>割り当て済み（古い順）</h3>
-      <PenaltyList
-        penalties={assigned}
-        viewer={viewer}
-        operations={operations}
-        empty="割り当て済みの罰はありません"
-      />
+      {totals ? (
+        <dl className="penalty-totals">
+          <div className="penalty-total penalty-total-gold">
+            <dd>{totals.unassigned}</dd>
+            <dt>やること未定</dt>
+          </div>
+          <div className="penalty-total">
+            <dd>{totals.openTasks}</dd>
+            <dt>消化待ち</dt>
+          </div>
+          <div
+            className={
+              totals.doublingPeople > 0 ? 'penalty-total penalty-total-red' : 'penalty-total'
+            }
+          >
+            <dd>{totals.doublingPeople}人</dd>
+            <dt>明日2倍</dt>
+          </div>
+        </dl>
+      ) : (
+        !error && <Skeleton shape="rows" />
+      )}
+      {cards?.length === 0 && <p className="list empty">いま罰がある人はいません</p>}
+      {cards && cards.length > 0 && (
+        <ul className="penalty-cards">
+          {cards.map((card) => (
+            <PenaltyCardView
+              key={card.memberId}
+              card={card}
+              viewer={viewer}
+              operations={operations}
+              onAssign={(penalty) => setAssigningId(penalty.id)}
+            />
+          ))}
+        </ul>
+      )}
       <p className="hint">
-        証拠の画像を確認したら「消化済み」を2回押します。自分の罰は、管理者でなければ消化できません。残っている罰は、ついた日から
-        {doublingDays}
-        日ごとに2倍になります。
+        人ごとに古い順。名前を押すと開きます。証拠の画像を確認したら「✓
+        消化」を2回押します。残っている罰は{doublingDays}日ごとに2倍。
       </p>
+      <AssignSheet
+        penalty={assigning}
+        suggestions={data?.suggestions ?? []}
+        operations={operations}
+        onClose={() => setAssigningId(null)}
+      />
     </>
   );
 }

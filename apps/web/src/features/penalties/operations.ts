@@ -3,3 +3,6 @@ export type PenaltyOperations = {
   sending: boolean;
   run: (action: string, params: object) => Promise<boolean>;
 };
+
+/** 罰を見ている人。管理者ログインは部員ではないので `memberId` が null */
+export type PenaltyViewer = { memberId: string | null; admin: boolean };
