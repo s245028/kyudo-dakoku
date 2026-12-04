@@ -179,7 +179,7 @@ export function NoticeSection({
           run={runEntered}
         />
       )}
-      <h3>これからの連絡</h3>
+      <h3>今日以降の連絡</h3>
       {list(
         items.filter((item) => item.to >= today),
         'ありません',

@@ -40,7 +40,7 @@ export function JoinSection({
     <>
       <h3>OB・OGの参加</h3>
       <ul className="list">
-        {joins.length === 0 && <li className="empty">これからの参加の登録はありません</li>}
+        {joins.length === 0 && <li className="empty">今日以降の参加はありません</li>}
         {joins.map((join) => (
           <li className="list-row" key={join.id}>
             <span>
