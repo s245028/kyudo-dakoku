@@ -1,7 +1,6 @@
 import {
   countRows,
   formatHitRate,
-  HIT_CATEGORIES,
   HIT_CATEGORY_LABELS,
   sumTallies,
   validateTally,
@@ -14,6 +13,7 @@ import { callAction, messageOf } from '../../../lib/api.ts';
 import type { StoredHitRecord } from '../../../lib/hitQueries.ts';
 import { discardDraft, draftKey, type SaveReply } from '../../../lib/hitSync.ts';
 import { useHitDrafts } from '../../../lib/useHitDrafts.ts';
+import { CARD_ORDER } from './hitOrder.ts';
 import { readBulk, storeBulk, valuesOf, type BulkValue, type BulkValues } from './bulkValues.ts';
 
 const CONFLICT_MESSAGE = 'ほかで記録が変わりました。今の内容を確かめて、もう一度保存してください。';
@@ -77,10 +77,14 @@ export function BulkForm({
   const draftOf = (category: HitCategory) => drafts[draftKey({ memberId, date, category })];
   /** 一射ずつの記録があり、置き換えると決めていない区分 */
   const locked = (category: HitCategory) =>
+    category === 'standing' ||
     recordOf(category)?.source === 'club' ||
     (!values[category].replace &&
       (recordOf(category)?.mode === 'shots' || draftOf(category) !== undefined));
-  const shown = HIT_CATEGORIES.filter((category) => own || recordOf(category));
+  // 立ちは部の立ちの記録から入る。個人では入れられないので、あるときだけ見せる
+  const shown = CARD_ORDER.filter((category) =>
+    category === 'standing' ? recordOf(category) : own || recordOf(category),
+  );
   const open = shown.filter((category) => !locked(category));
 
   const tallyOf = (category: HitCategory): HitTally => {
@@ -161,11 +165,13 @@ export function BulkForm({
                     {tallyOf(category).hits}中／{tallyOf(category).shots}射
                   </strong>
                   <small className="sub">
-                    {recordOf(category)?.source === 'club'
-                      ? '部の立ちの記録から'
+                    {category === 'standing'
+                      ? recordOf(category)?.source === 'club'
+                        ? '部の立ちの記録から'
+                        : '個人で入れた記録'
                       : '○×の記録があります'}
                   </small>
-                  {recordOf(category)?.source !== 'club' && (
+                  {category !== 'standing' && (
                     <ConfirmButton
                       label="合計に置き換える"
                       className="small secondary"

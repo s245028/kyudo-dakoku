@@ -100,6 +100,11 @@ export async function writeHistory(
  */
 export async function saveHits({ sql, userId, now }: RequestContext, params: Params) {
   const entries = parseEntries(params);
+  if (entries.some((entry) => entry.category === 'standing')) {
+    throw new AppError(
+      '立ちは部の立ちの記録から入ります。自練で立ちをしたときは「自練」に入れてください。',
+    );
+  }
 
   return inTransaction(sql, async (tx) => {
     const writer = await findWriter(tx, userId);

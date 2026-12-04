@@ -86,7 +86,7 @@ describe('本人の記録', () => {
     const result = await save('member', [
       total('drill', 28, 15),
       {
-        category: 'standing',
+        category: 'self',
         mode: 'shots',
         rows: [
           [1, 0, 1, 1],
@@ -99,8 +99,15 @@ describe('本人の記録', () => {
     expect(result).toMatchObject({ ok: true, conflict: false });
     expect(await records()).toMatchObject([
       { category: 'drill', mode: 'total', shots: 28, hits: 15 },
-      { category: 'standing', mode: 'shots', shots: 6, hits: 5, updatedBy: ids.member },
+      { category: 'self', mode: 'shots', shots: 6, hits: 5, updatedBy: ids.member },
     ]);
+  });
+
+  it('立ちは個人では入れられない。自練に入れる', async () => {
+    const result = await save('member', [total('standing', 4, 4)]);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(await records()).toEqual([]);
   });
 
   it('同じ日と区分は1件で、直すと足さずに置き換わる', async () => {
@@ -310,7 +317,11 @@ describe('読める範囲', () => {
   });
 
   it('期間の両端の日を含め、部員と日ごとにまとめて返す', async () => {
-    await save('member', [total('standing', 4, 4)], { date: '2026-11-01' });
+    // 立ちの手入力をやめる前の記録（過去のデータ）も、これまでどおり数える
+    await sql`insert into public.hit_records
+      (member_id, practice_date, category, mode, shots, hits, revision, updated_at)
+      values (${ids.member}, '2026-11-01', 'standing', 'total', 4, 4,
+        nextval('public.hit_revision'), now())`;
     await save('other', [total('self', 8, 2)], { date: '2026-11-01' });
     await setStartDate('2026-10-01');
     await save('member', [total('drill', 12, 3)], { date: '2026-10-31' });

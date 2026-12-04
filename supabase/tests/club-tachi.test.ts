@@ -66,6 +66,12 @@ const revisionOf = async () => {
   const [row] = await sql<{ revision: number }[]>`select revision from public.club_tachi_rounds`;
   return row!.revision;
 };
+/** 個人の立ちの手入力をやめる前に入れられた記録（過去のデータ）を作る */
+const legacyStanding = (shots: number, hits: number) =>
+  sql`insert into public.hit_records
+    (member_id, practice_date, category, mode, shots, hits, revision, updated_at, updated_by)
+    values (${ids.member}, ${TODAY}, 'standing', 'total', ${shots}, ${hits},
+      nextval('public.hit_revision'), now(), ${ids.member})`;
 const standing = () =>
   sql<
     { source: string; hits: number; shots: number }[]
@@ -106,10 +112,7 @@ describe('部の立ちの記録', () => {
   });
 
   it('本人の立ちを置き換え、本人からの修正を拒否し、削除も連動する', async () => {
-    await run('member', 'save-hits', {
-      date: TODAY,
-      entries: [{ category: 'standing', mode: 'total', shots: 4, hits: 0, baseRevision: null }],
-    });
+    await legacyStanding(4, 0);
     const saved = await run('vice', 'club-tachi-save', { record: record(1), baseRevision: null });
     expect(saved).toMatchObject({ ok: true, conflict: false });
     const [hit] = await sql<
@@ -141,10 +144,7 @@ describe('部の立ちの記録', () => {
   });
 
   it('名前だけで射が0の回は、本人の手入力を外さない。射が入れば置き換え、全部消えたら部の記録からの分だけ消す', async () => {
-    await run('member', 'save-hits', {
-      date: TODAY,
-      entries: [{ category: 'standing', mode: 'total', shots: 4, hits: 2, baseRevision: null }],
-    });
+    await legacyStanding(4, 2);
     const archer = (shots: (0 | 1 | null)[]) => ({
       ...record(1),
       archers: [{ memberId: ids.member, name: '部員', position: '大前', shots }],
