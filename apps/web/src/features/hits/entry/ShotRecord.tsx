@@ -7,10 +7,11 @@ import {
   SHOTS_PER_ROW,
   toClockTime,
   trimRows,
-  type Shot,
   type ShotRow,
 } from '@kyudo/core';
 import { useState } from 'react';
+import { nameOf } from './hitOrder.ts';
+import { Mark } from './ShotMarks.tsx';
 import { ConfirmButton } from '../../../components/ConfirmButton.tsx';
 import type { StoredHitRecord } from '../../../lib/hitQueries.ts';
 import {
@@ -22,20 +23,6 @@ import {
 } from '../../../lib/hitSync.ts';
 
 const MAX_ROWS = HIT_MAX_SHOTS / SHOTS_PER_ROW;
-const SHOT_NAMES = { hit: '中り', miss: '外れ', none: '未入力' };
-
-const nameOf = (shot: Shot) =>
-  shot === 1 ? SHOT_NAMES.hit : shot === 0 ? SHOT_NAMES.miss : SHOT_NAMES.none;
-
-function Mark({ shot, bounce }: { shot: Shot; bounce: boolean }) {
-  if (shot === null) return null;
-  const tone = shot ? 'shot-hit' : 'shot-miss';
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={bounce ? `${tone} jump` : tone}>
-      {shot ? <circle cx="16" cy="16" r="12" /> : <path d="M6 6l20 20M26 6L6 26" />}
-    </svg>
-  );
-}
 
 /** 一射ずつの入力。4射を1段にまとめる */
 export function ShotRecord({

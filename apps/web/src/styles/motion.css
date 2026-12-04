@@ -9,6 +9,8 @@
   --motion-sheet: 0.28s;
   --motion-reward: 0.6s;
   --motion-flash: 0.9s;
+  /* 読み込み中の枠を出すまでの待ち */
+  --skeleton-delay: 0.2s;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --press-scale: 0.97;
@@ -215,11 +217,20 @@ button.slide-back {
   }
 }
 
+/* 読み込みが短いときは、枠を見せない。場所は空けたまま、遅れて現れる */
+@keyframes skeleton-show {
+  to {
+    opacity: 1;
+  }
+}
+
 .skeleton {
   display: grid;
   gap: 10px;
   padding: 4px 0;
   list-style: none;
+  opacity: 0;
+  animation: skeleton-show var(--motion-base) var(--ease-out) var(--skeleton-delay) forwards;
 }
 
 .skeleton-item {
@@ -360,6 +371,11 @@ body[data-sending] button[data-pressed]:disabled::after {
   .done-check path,
   .skeleton-item {
     animation: none;
+  }
+
+  /* 動かさず、待ってから一度に出す */
+  .skeleton {
+    animation-duration: 0.01s;
   }
 
   .collapse {

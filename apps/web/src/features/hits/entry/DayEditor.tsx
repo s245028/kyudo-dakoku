@@ -7,9 +7,14 @@ import { useHitDrafts } from '../../../lib/useHitDrafts.ts';
 import { useRemote } from '../../../lib/useRemote.ts';
 import { BulkForm } from './BulkForm.tsx';
 import { CategoryCards } from './CategoryCards.tsx';
+import { CARD_ORDER } from './hitOrder.ts';
+import { DaySummary, StandingCard } from './DaySummary.tsx';
 import { ShotRecord } from './ShotRecord.tsx';
 import { TotalRecord } from './TotalRecord.tsx';
 import { Skeleton } from '../../../components/Skeleton.tsx';
+
+/** 個人で入力できる区分。立ちは部の立ちの記録から入る */
+const EDITABLE = CARD_ORDER.filter((category) => category !== 'standing');
 
 /** 1人の1日分の記録を見て直す。人か日を変えるときは、`key` で作り直すこと */
 export function DayEditor({
@@ -30,6 +35,8 @@ export function DayEditor({
   const drafts = useHitDrafts();
   const action = useAction();
   const [selected, setSelected] = useState<HitCategory | null>(null);
+  /** 「合計」を押して、その日のまとめを見ているか */
+  const [summary, setSummary] = useState(false);
   const [bulk, setBulk] = useState(false);
   /** 合計の記録を、一射ずつに置き換えている区分 */
   const [replacing, setReplacing] = useState<HitCategory | null>(null);
@@ -60,9 +67,9 @@ export function DayEditor({
       return [category, draft ? countRows(draft.rows) : (recordOf(category) ?? countRows([]))];
     }),
   ) as Record<HitCategory, HitTally>;
-  // はじめは、記録のある区分を開く
+  // はじめは、記録のある区分を開く。立ちは部の記録を見るだけなので、入力できる区分から選ぶ
   const category =
-    selected ?? HIT_CATEGORIES.find((candidate) => recordOf(candidate)) ?? HIT_CATEGORIES[0];
+    selected ?? EDITABLE.find((candidate) => recordOf(candidate)) ?? EDITABLE[0] ?? CARD_ORDER[0]!;
   const record = recordOf(category);
   const draft = draftOf(category);
 
@@ -92,29 +99,43 @@ export function DayEditor({
   }
 
   const showTotal = record?.mode === 'total' && !draft && replacing !== category;
-  const clubRecord = record?.source === 'club';
   const nothing = !own && !record && !draft;
+  const standing = category === 'standing';
 
   return (
     <>
-      <CategoryCards tallies={tallies} selected={category} onSelect={setSelected} />
-      <button type="button" className="import-button" onClick={() => setBulk(true)}>
-        採点簿などの記録を入力
-      </button>
+      <CategoryCards
+        tallies={tallies}
+        selected={category}
+        summary={summary}
+        onSelect={(next) => {
+          setSummary(false);
+          setSelected(next);
+        }}
+        onSummary={() => setSummary(true)}
+      />
+      {!summary && (
+        <button type="button" className="import-button" onClick={() => setBulk(true)}>
+          採点簿などの記録を入力
+        </button>
+      )}
       <p className="form-error" role="alert">
         {action.error || message || error}
       </p>
-      {nothing && <p className="empty">この区分の記録はありません</p>}
-      {clubRecord && (
-        <section className="club-source-record">
-          <h3>立ち</h3>
-          <p>部の立ちの記録から</p>
-          <strong>
-            {record.hits}中／{record.shots}射
-          </strong>
-        </section>
+      {summary && (
+        <DaySummary
+          memberId={memberId}
+          date={date}
+          records={records}
+          draftOf={draftOf}
+          tallies={tallies}
+        />
       )}
-      {showTotal && !clubRecord && (
+      {!summary && standing && (
+        <StandingCard memberId={memberId} date={date} record={record} tally={tallies.standing} />
+      )}
+      {!summary && !standing && nothing && <p className="empty">この区分の記録はありません</p>}
+      {!summary && !standing && showTotal && (
         <TotalRecord
           record={record}
           sending={action.sending}
@@ -123,7 +144,7 @@ export function DayEditor({
           onDelete={() => remove(record.revision)}
         />
       )}
-      {!nothing && !showTotal && !clubRecord && (
+      {!summary && !standing && !nothing && !showTotal && (
         <ShotRecord
           key={category}
           target={{ memberId, date, category }}
