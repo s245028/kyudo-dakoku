@@ -14,10 +14,13 @@ import {
   isAnnounced,
   mergeRosters,
   trainingRoster,
+  SQUAD_SCOPE_LABELS,
+  toPracticeDate,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadLineupDay } from '../../lib/lineupQueries.ts';
+import { loadEvents } from '../../lib/queries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { LineupDay, type SquadPlan } from './LineupDay.tsx';
@@ -38,7 +41,7 @@ function helpSeen(): boolean {
 }
 
 /** 今日の参加者の確認と、立ち順づくり */
-export function LineupSection() {
+export function LineupSection({ startOnSquad = false }: { startOnSquad?: boolean }) {
   const load = useCallback(async () => {
     const day = await loadLineupDay();
     const stored = await loadSelections();
@@ -87,6 +90,15 @@ export function LineupSection() {
     };
   }, []);
   const { data, error, reload } = useRemote(load);
+  // 「強練の立ち順」から開いたとき、今日に強練がなければ、次の強練の日を知らせる
+  const nextSquad = useRemote(
+    useCallback(async () => {
+      if (!startOnSquad) return null;
+      const today = toPracticeDate(new Date());
+      const events = await loadEvents(today);
+      return events.find((stored) => stored.event.squad && stored.date > today) ?? null;
+    }, [startOnSquad]),
+  ).data;
   // 初めて開いたときだけ、使い方を自動で出す（端末ごと）
   const [helpOpen, setHelpOpen] = useState(() => !helpSeen());
   useEffect(() => {
@@ -176,11 +188,20 @@ export function LineupSection() {
         {error}
       </p>
       {!data && !error && <Skeleton shape="blocks" />}
+      {data && startOnSquad && squads.length === 0 && (
+        <p className="empty" role="status">
+          今日は強練がありません。
+          {nextSquad
+            ? `次の強練：${dateWithWeekday(nextSquad.date)} ${SQUAD_SCOPE_LABELS[nextSquad.event.squad!]}強練（その日に、立ち順を作れます）`
+            : '足した強練は、「強練の予定」から見られます。'}
+        </p>
+      )}
       {data && parts.length === 0 && <p className="empty">今日は練習日ではありません</p>}
       {data && parts.length > 0 && (
         <LineupDay
           date={data.date}
           parts={[...parts, ...squads.map((entry) => entry.part)]}
+          startOnSquad={startOnSquad}
           squads={squads}
           participants={participants}
           members={data.members}

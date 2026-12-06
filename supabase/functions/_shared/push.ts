@@ -197,3 +197,12 @@ export async function memberUserIds(sql: Sql, memberId: string): Promise<string[
     where id = ${memberId} and auth_user_id is not null`;
   return rows.map((row) => row.id);
 }
+
+/** 通知を受け取れる、承認済みの全部員のログイン（操作した本人を除く） */
+export async function allMemberUserIds(sql: Sql, exceptUserId: string): Promise<string[]> {
+  const rows = await sql<{ id: string }[]>`
+    select auth_user_id as id from public.members
+    where approved and status in ('active', 'retired')
+      and auth_user_id is not null and auth_user_id <> ${exceptUserId}`;
+  return rows.map((row) => row.id);
+}

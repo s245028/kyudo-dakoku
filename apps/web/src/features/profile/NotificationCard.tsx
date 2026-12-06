@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Switch } from '../../components/Switch.tsx';
 import { messageOf } from '../../lib/api.ts';
 import {
   disablePush,
@@ -61,24 +62,14 @@ export function NotificationCard({ description }: { description: string }) {
       <p className="form-error" role="alert">
         {error}
       </p>
-      {status === 'off' && publicKey && (
-        <button
-          type="button"
+      {(status === 'on' || (status === 'off' && publicKey)) && (
+        <Switch
+          checked={status === 'on'}
           disabled={sending}
-          onClick={() => void change(() => enablePush(publicKey))}
+          onChange={(next) => void change(next ? () => enablePush(publicKey) : disablePush)}
         >
-          通知を受け取る
-        </button>
-      )}
-      {status === 'on' && (
-        <button
-          type="button"
-          className="secondary"
-          disabled={sending}
-          onClick={() => void change(disablePush)}
-        >
-          通知を止める
-        </button>
+          この端末で通知を受け取る
+        </Switch>
       )}
     </section>
   );

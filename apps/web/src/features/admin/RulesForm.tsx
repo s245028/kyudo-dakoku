@@ -7,6 +7,7 @@ import {
 } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
+import { TimeField } from '../../components/TimeField.tsx';
 import { WEEKDAY_LABELS } from '../../lib/format.ts';
 import type { StoredRule } from '../../lib/queries.ts';
 import { Options } from './Options.tsx';
@@ -25,18 +26,28 @@ function TimeFields({ rule }: { rule?: PracticeRule }) {
           <Options values={PARTS} labels={PART_LABELS} />
         </select>
       </label>
-      <label>
-        集合時刻（遅刻の基準）
-        <input type="time" name="deadline" defaultValue={rule?.deadline} required />
-      </label>
-      <label>
-        練習開始
-        <input type="time" name="startTime" defaultValue={rule?.startTime} required />
-      </label>
-      <label>
-        練習終了（これより後の入室は欠席）
-        <input type="time" name="endTime" defaultValue={rule?.endTime ?? ''} />
-      </label>
+      <TimeField
+        name="deadline"
+        label="集合時刻（遅刻の基準）"
+        defaultValue={rule?.deadline}
+        required
+        compact
+      />
+      <TimeField
+        name="startTime"
+        label="練習開始"
+        defaultValue={rule?.startTime}
+        required
+        compact
+        likeField="deadline"
+      />
+      <TimeField
+        name="endTime"
+        label="練習終了（これより後の入室は欠席）"
+        defaultValue={rule?.endTime ?? ''}
+        compact
+        afterField="startTime"
+      />
     </>
   );
 }

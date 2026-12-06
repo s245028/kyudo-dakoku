@@ -85,6 +85,14 @@ describe('部員名簿', () => {
     expect(await readAll('vice', 'members', 'id')).toHaveLength(6);
   });
 
+  it('名簿の画面が読む列（苗字・名前・ふりがな）を、主将と副務は読める', async () => {
+    const columns = 'id, family_name, given_name, family_kana, given_kana';
+    for (const who of ['captain', 'vice'] as const) {
+      const { error } = await devices[who].client.from('members').select(columns);
+      expect(error).toBeNull();
+    }
+  });
+
   it('端末の識別子は主将も読めない', async () => {
     const { error } = await devices.captain.client.from('members').select('auth_user_id');
 

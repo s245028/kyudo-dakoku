@@ -16,6 +16,7 @@ import {
   type Tournament,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
+import { tournamentChoice } from '../../lib/tournamentChoice.ts';
 import { createPortal } from 'react-dom';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { CountUp } from '../../components/CountUp.tsx';
@@ -1107,7 +1108,7 @@ export function SelectionSection({
   useEffect(() => {
     if (changes > 0) void reload();
   }, [changes, reload]);
-  const [groupId, setGroupId] = useState<string | null>(null);
+  const [groupId, setGroupId] = useState<string | null>(() => tournamentChoice.get());
   const [chosenId, setChosenId] = useState<string | null>(null);
   /** 開いているフォーム。`change` は今の選考の変更、`add` は大会に男子・女子の選考を足す、`new` は大会を作る */
   const [form, setForm] = useState<

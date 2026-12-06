@@ -69,7 +69,7 @@ export function AdminScreen({
         menu={{
           waiting,
           open: navigation.menuOpen,
-          onOpen: () => navigation.setMenuOpen(true),
+          onOpen: () => navigation.openMenu(),
         }}
       />
       <main
@@ -77,6 +77,7 @@ export function AdminScreen({
           view === 'officer' &&
           (navigation.section === 'clubTachi' ||
             navigation.section === 'selections' ||
+            navigation.section === 'squadLineup' ||
             navigation.section === 'lineup')
             ? 'app-main club-wide'
             : 'app-main'
@@ -96,6 +97,7 @@ export function AdminScreen({
               settings={home.settings}
               onHome={onHome}
               onOpenSection={openSection}
+              onOpenTournament={() => navigation.openMenu('tournament')}
             />
             <NotificationCard
               description={`届いた連絡・申請・部員登録を知らせます。${ICON_BADGE_NOTE}`}
@@ -131,6 +133,10 @@ export function AdminScreen({
       />
       <OfficerMenu
         open={navigation.menuOpen}
+        level={navigation.menuLevel}
+        today={today}
+        selectionsViewOnly={false}
+        onLevel={navigation.setMenuLevel}
         sections={OFFICER_SECTIONS}
         current={view === 'officer' ? navigation.section : null}
         counts={sectionCounts(counts)}

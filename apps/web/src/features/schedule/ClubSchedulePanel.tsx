@@ -1,0 +1,550 @@
+import {
+  addDays,
+  addMonths,
+  buildClubMonth,
+  CLUB_ITEM_LABELS,
+  datesOnWeekday,
+  monthOf,
+  squadSeries,
+  trainingPeriod,
+  type SquadScope,
+  weekColumnOf,
+  weekHeaders,
+  type ClubDay,
+  type ClubItem,
+  type Month,
+  type StoredClubEvent,
+} from '@kyudo/core';
+import { useCallback, useState } from 'react';
+import { ConfirmButton } from '../../components/ConfirmButton.tsx';
+import { Sheet } from '../../components/Sheet.tsx';
+import { Skeleton } from '../../components/Skeleton.tsx';
+import { loadSelections } from '../../lib/clubTachiQueries.ts';
+import { dateWithWeekday } from '../../lib/format.ts';
+import { loadEvents, loadSchedule } from '../../lib/queries.ts';
+import { useAction } from '../../lib/useAction.ts';
+import { useRemote } from '../../lib/useRemote.ts';
+import { useWeekStart } from '../../lib/weekStart.ts';
+import { ADD_KIND_LABELS, type AddKind } from './addKinds.ts';
+import { ClubAddSheet } from './ClubAddSheet.tsx';
+import { SquadTimesSheet } from './SquadTimesSheet.tsx';
+
+/** 何か月前・先まで動かせるか */
+const MONTH_RANGE = 12;
+const SUNDAY = 0;
+const SATURDAY = 6;
+/** 「毎週○曜を選ぶ」で、さかのぼらない・先に進む日数の範囲は、見ている月 */
+const ITEM_SHOWN = 3;
+
+/** 帯・ラベルの文字。日をまたぐ帯は、始まりの日と日曜だけ名前を出す */
+function itemText(item: ClubItem, date: string, weekStartDay: number): string {
+  if (item.span === 'middle' || item.span === 'end') {
+    return new Date(`${date}T00:00:00Z`).getUTCDay() === weekStartDay ? item.label : '';
+  }
+  return item.label;
+}
+
+/**
+ * 部の予定のカレンダー。出欠タブの「部の予定」・役職の「部全体の予定」・大会の「強練の予定」が、同じものを使う。
+ * 部員は見るだけ。`canEdit` の人は、日を選んで予定を足せる
+ */
+export function ClubSchedulePanel({
+  today,
+  canEdit,
+  canEditPast,
+  squadOnly = false,
+  month: controlledMonth,
+  onMonth,
+  onChanged,
+}: {
+  today: string;
+  canEdit: boolean;
+  canEditPast: boolean;
+  /** 強練だけを出す（大会の「強練の予定」）。足すときも、はじめは強練 */
+  squadOnly?: boolean;
+  /** 月を外から決める（PC で自分の出欠と並べるとき、月の移動を一緒に動かす） */
+  month?: Month;
+  onMonth?: (month: Month) => void;
+  /** 予定を足す・消すなどで変わったあとに呼ぶ */
+  onChanged?: () => void;
+}) {
+  const [ownMonth, setOwnMonth] = useState<Month>(monthOf(today));
+  const month = controlledMonth ?? ownMonth;
+  const setMonth = onMonth ?? setOwnMonth;
+  const weekStart = useWeekStart();
+  const load = useCallback(async () => {
+    const since = `${addMonths(month, -1)}-01`;
+    const [entries, events, selections] = await Promise.all([
+      loadSchedule(since),
+      loadEvents(since),
+      loadSelections(),
+    ]);
+    return { entries, events, selections };
+  }, [month]);
+  const { data, error, reload } = useRemote(load);
+  const action = useAction();
+  /** カレンダーで複数の日を選んでいるとき、続けて足す予定の種類と対象 */
+  const [selecting, setSelecting] = useState<{ kind: AddKind; scope: SquadScope } | null>(null);
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [detail, setDetail] = useState<string | null>(null);
+  const [add, setAdd] = useState<{
+    kind: AddKind;
+    dates: readonly string[];
+    multi: boolean;
+    scope: SquadScope;
+  } | null>(null);
+  /** 時間をまとめて変える強練 */
+  const [retime, setRetime] = useState<readonly StoredClubEvent[] | null>(null);
+
+  const days: ClubDay[] = data
+    ? buildClubMonth({
+        month,
+        entries: data.entries,
+        events: data.events,
+        selections: data.selections,
+      }).map((day) => ({
+        ...day,
+        items: squadOnly
+          ? day.items.filter((item) => ['squad', 'tournament', 'training'].includes(item.kind))
+          : day.items,
+      }))
+    : [];
+  const weekStartDay = weekStart === 'monday' ? 1 : SUNDAY;
+  const blanks = days[0] ? weekColumnOf(days[0].date, weekStart) : 0;
+  const detailDay = days.find((day) => day.date === detail);
+  const earliest = canEditPast ? undefined : today;
+  const takenBySquad = (date: string) =>
+    selecting?.kind === 'squad' &&
+    (data?.events ?? []).some(
+      (stored) => stored.date === date && stored.event.squad === selecting.scope,
+    );
+  const selectable = (date: string) => (canEditPast || date >= today) && !takenBySquad(date);
+
+  const toggle = (date: string) =>
+    setPicked((current) =>
+      current.includes(date)
+        ? current.filter((entry) => entry !== date)
+        : [...current, date].sort(),
+    );
+  const pickWeekday = (weekday: number) => {
+    const first = days[0]?.date;
+    const last = days.at(-1)?.date;
+    if (!first || !last) return;
+    const dates = datesOnWeekday(first, last, weekday).filter(selectable);
+    setPicked((current) => [...new Set([...current, ...dates])].sort());
+  };
+  const openAdd = (
+    kind: AddKind,
+    dates: readonly string[],
+    options: { multi?: boolean; scope?: SquadScope } = {},
+  ) => setAdd({ kind, dates, multi: options.multi ?? false, scope: options.scope ?? 'male' });
+  // 日を選び直すとき：足す画面を閉じて、カレンダーで選ぶ
+  const pickDays = (kind: AddKind, scope: SquadScope) => {
+    setPicked(add?.dates ?? []);
+    setSelecting({ kind, scope });
+    setAdd(null);
+  };
+  const stopSelecting = () => {
+    setSelecting(null);
+    setPicked([]);
+  };
+
+  const run = async (name: string, params: object) => {
+    const ok = await action.run(name, params, reload);
+    if (ok) onChanged?.();
+    return ok;
+  };
+
+  return (
+    <div className="club-schedule">
+      <div className="cal-nav">
+        <button
+          type="button"
+          aria-label="前の月"
+          disabled={month <= monthOf(addDays(today, -MONTH_RANGE * 31))}
+          onClick={() => setMonth(addMonths(month, -1))}
+        >
+          ‹
+        </button>
+        <strong>
+          {month.slice(0, 4)}年{Number(month.slice(5))}月
+        </strong>
+        <button
+          type="button"
+          aria-label="次の月"
+          disabled={month >= monthOf(addDays(today, MONTH_RANGE * 31))}
+          onClick={() => setMonth(addMonths(month, 1))}
+        >
+          ›
+        </button>
+      </div>
+      {canEdit && !selecting && (
+        <div className="club-schedule-tools">
+          <button
+            type="button"
+            className="small"
+            onClick={() => openAdd(squadOnly ? 'squad' : 'rest', [today])}
+          >
+            ＋{squadOnly ? '強練を足す' : '足す'}
+          </button>
+        </div>
+      )}
+      <p className="form-error" role="alert">
+        {action.error || error}
+      </p>
+      {data && <PeriodLine selections={data.selections} />}
+      <Legend squadOnly={squadOnly} />
+      {!data && !error && <Skeleton shape="blocks" count={3} />}
+      {data && (
+        <div className="cal club-cal">
+          <div className="cal-grid cal-weekdays" aria-hidden="true">
+            {weekHeaders(weekStart).map(({ label, weekday }) => (
+              <span
+                key={label}
+                className={
+                  weekday === SATURDAY ? 'cal-sat' : weekday === SUNDAY ? 'cal-sun' : undefined
+                }
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+          <div className="cal-grid">
+            {Array.from({ length: blanks }, (_, index) => (
+              <span key={`blank-${index}`} />
+            ))}
+            {days.map((day) => {
+              const isPicked = picked.includes(day.date);
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
+                  data-training={day.items.some((item) => item.kind === 'training')}
+                  aria-pressed={selecting !== null ? isPicked : undefined}
+                  aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
+                  disabled={selecting !== null && !selectable(day.date)}
+                  onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
+                >
+                  <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
+                    {Number(day.date.slice(8))}
+                  </span>
+                  {add?.dates.includes(day.date) && (
+                    <span className="club-item club-item-preview">{ADD_KIND_LABELS[add.kind]}</span>
+                  )}
+                  {day.items
+                    .filter((item) => item.kind !== 'training')
+                    .slice(0, ITEM_SHOWN)
+                    .map((item, index) => (
+                      <span
+                        key={`${item.kind}-${index}`}
+                        className={`club-item club-item-${item.kind} club-span-${item.span}`}
+                      >
+                        {itemText(item, day.date, weekStartDay)}
+                      </span>
+                    ))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {data && (
+        <MonthList
+          days={days}
+          events={data.events}
+          sending={action.sending}
+          canEdit={canEdit}
+          onCancel={(ids) => void run('schedule-delete', { ids })}
+          onRetime={setRetime}
+        />
+      )}
+      {selecting && (
+        <div className="club-select-bar" role="region" aria-label="選んだ日">
+          <p>
+            <strong>{picked.length}日</strong>を選択中（{ADD_KIND_LABELS[selecting.kind]}）
+          </p>
+          <div className="club-shortcuts">
+            <button type="button" className="small secondary" onClick={() => pickWeekday(SUNDAY)}>
+              毎週日曜を選ぶ
+            </button>
+            <button type="button" className="small secondary" onClick={() => pickWeekday(SATURDAY)}>
+              毎週土曜を選ぶ
+            </button>
+            <button type="button" className="small secondary" onClick={() => setPicked([])}>
+              全部外す
+            </button>
+          </div>
+          <div className="club-select-actions">
+            <button
+              type="button"
+              className="small"
+              disabled={picked.length === 0}
+              onClick={() => {
+                openAdd(selecting.kind, picked, { multi: true, scope: selecting.scope });
+                setSelecting(null);
+              }}
+            >
+              次へ（内容を入れる）
+            </button>
+            <button type="button" className="small secondary" onClick={stopSelecting}>
+              やめる
+            </button>
+          </div>
+        </div>
+      )}
+      <Sheet
+        open={detail !== null && selecting === null}
+        label="この日の予定"
+        onClose={() => setDetail(null)}
+      >
+        {detailDay && (
+          <div className="club-detail">
+            <h2 className="sheet-title">{dateWithWeekday(detailDay.date)}</h2>
+            {detailDay.items.filter((item) => item.kind !== 'training').length === 0 && (
+              <p className="empty">予定はありません</p>
+            )}
+            <ul className="list club-detail-list">
+              {detailDay.items
+                .filter((item) => item.kind !== 'training')
+                .map((item, index) => (
+                  <li key={`${item.kind}-${index}`} className="club-detail-item">
+                    <strong>{item.label}</strong>
+                    <small className="sub">{CLUB_ITEM_LABELS[item.kind]}</small>
+                    {canEdit && !item.readOnly && (
+                      <div className="club-detail-actions">
+                        <ConfirmButton
+                          label={item.kind === 'squad' ? 'この日だけ取り消す' : '取り消す'}
+                          className="small secondary"
+                          disabled={action.sending}
+                          onConfirm={() => void run('schedule-delete', { ids: item.ids })}
+                        />
+                        {item.kind === 'squad' && (
+                          <SeriesActions
+                            stored={data?.events.find((entry) => entry.id === item.ids[0])}
+                            events={data?.events ?? []}
+                            sending={action.sending}
+                            onRetime={(events) => {
+                              setDetail(null);
+                              setRetime(events);
+                            }}
+                            onCancel={(ids) => void run('schedule-delete', { ids })}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+            </ul>
+            {detailDay.items.some((item) => item.kind === 'training') && (
+              <p className="sub">強練の期間中（選考で設定）</p>
+            )}
+            {canEdit && selectable(detailDay.date) && (
+              <button
+                type="button"
+                className="small secondary"
+                onClick={() => {
+                  setDetail(null);
+                  openAdd(squadOnly ? 'squad' : 'rest', [detailDay.date]);
+                }}
+              >
+                ＋この日にほかの予定を足す
+              </button>
+            )}
+          </div>
+        )}
+      </Sheet>
+      {retime && (
+        <SquadTimesSheet
+          open
+          events={retime}
+          sending={action.sending}
+          error={action.error}
+          run={run}
+          onClose={() => setRetime(null)}
+          onSaved={() => {
+            setRetime(null);
+            void reload();
+          }}
+        />
+      )}
+      {add && data && (
+        <ClubAddSheet
+          open
+          initialKind={add.kind}
+          dates={add.dates}
+          multi={add.multi}
+          initialScope={add.scope}
+          onPickDays={pickDays}
+          earliest={earliest}
+          events={data.events}
+          entries={data.entries}
+          sending={action.sending}
+          error={action.error}
+          run={run}
+          onClose={() => setAdd(null)}
+          onKind={(kind) => setAdd((previous) => previous && { ...previous, kind })}
+          onAdded={() => {
+            setAdd(null);
+            stopSelecting();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** 「これ以降すべて」の変更・取り消し（毎週まとめて足した強練の続きを、まとめて扱う） */
+function SeriesActions({
+  stored,
+  events,
+  sending,
+  onRetime,
+  onCancel,
+}: {
+  stored: StoredClubEvent | undefined;
+  events: readonly StoredClubEvent[];
+  sending: boolean;
+  onRetime: (events: StoredClubEvent[]) => void;
+  onCancel: (ids: string[]) => void;
+}) {
+  if (!stored) return null;
+  const series = squadSeries(events, stored);
+  return (
+    <span className="row-actions club-series">
+      <button type="button" className="small secondary" onClick={() => onRetime([stored])}>
+        この日だけ時間を変える
+      </button>
+      {series.length > 1 && (
+        <>
+          <button type="button" className="small secondary" onClick={() => onRetime(series)}>
+            これ以降すべて時間を変える（{series.length}日）
+          </button>
+          <ConfirmButton
+            label={`これ以降すべて取り消す（${series.length}日）`}
+            className="small secondary"
+            disabled={sending}
+            onConfirm={() => onCancel(series.map((entry) => entry.id))}
+          />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** カレンダーの下の、その月の予定の一覧。強練は、複数選んでまとめて変える・取り消せる */
+function MonthList({
+  days,
+  events,
+  sending,
+  canEdit,
+  onCancel,
+  onRetime,
+}: {
+  days: ClubDay[];
+  events: readonly StoredClubEvent[];
+  sending: boolean;
+  canEdit: boolean;
+  onCancel: (ids: string[]) => void;
+  onRetime: (events: StoredClubEvent[]) => void;
+}) {
+  const [checked, setChecked] = useState<readonly string[]>([]);
+  const rows = days.flatMap((day) =>
+    day.items
+      .filter((item) => item.kind !== 'training')
+      .filter((item) => item.span === 'single' || item.span === 'start')
+      .map((item) => ({ day, item })),
+  );
+  if (rows.length === 0) return <p className="empty">この月の予定はありません</p>;
+  const toggle = (id: string) =>
+    setChecked((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    );
+  const chosen = events.filter((stored) => checked.includes(stored.id));
+  return (
+    <>
+      {canEdit && checked.length > 0 && (
+        <div className="club-bulk" role="region" aria-label="選んだ強練">
+          <strong>{checked.length}件を選択中</strong>
+          <button type="button" className="small" onClick={() => onRetime(chosen)}>
+            時間をまとめて変える
+          </button>
+          <ConfirmButton
+            label="まとめて取り消す"
+            className="small secondary"
+            disabled={sending}
+            onConfirm={() => {
+              onCancel(chosen.map((entry) => entry.id));
+              setChecked([]);
+            }}
+          />
+        </div>
+      )}
+      <ul className="list club-month-list">
+        {rows.map(({ day, item }, index) => (
+          <li key={`${day.date}-${item.kind}-${index}`} className="list-row">
+            {canEdit && item.kind === 'squad' && item.ids[0] && (
+              <input
+                type="checkbox"
+                aria-label={`${dateWithWeekday(day.date)} ${item.label}を選ぶ`}
+                checked={checked.includes(item.ids[0])}
+                onChange={() => toggle(item.ids[0]!)}
+              />
+            )}
+            <span>
+              <strong>
+                {dateWithWeekday(day.date)} {item.label}
+              </strong>
+              <small className="sub">{CLUB_ITEM_LABELS[item.kind]}</small>
+            </span>
+            {canEdit && !item.readOnly && (
+              <ConfirmButton
+                label="取り消す"
+                className="small secondary"
+                disabled={sending}
+                onConfirm={() => onCancel(item.ids)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** 凡例。カレンダーの上に出す（スマホでも見える） */
+function Legend({ squadOnly }: { squadOnly: boolean }) {
+  const kinds = (['rest', 'koma', 'event', 'squad', 'tournament', 'training'] as const).filter(
+    (kind) => !squadOnly || ['squad', 'tournament', 'training'].includes(kind),
+  );
+  return (
+    <div className="club-legend" aria-label="色の見かた">
+      {kinds.map((kind) => (
+        <span key={kind}>
+          <i className={`club-item club-item-${kind}`} aria-hidden="true" />
+          {CLUB_ITEM_LABELS[kind]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 強練の期間を、カレンダーの上に1行で。終わりの日が分からなければ「から」 */
+function PeriodLine({ selections }: { selections: Parameters<typeof trainingPeriod>[0][] }) {
+  const periods = selections.flatMap((selection) => {
+    const period = trainingPeriod(selection);
+    return period ? [period] : [];
+  });
+  const from = periods.map((period) => period.from).sort()[0];
+  const to = periods
+    .map((period) => period.to)
+    .sort()
+    .at(-1);
+  if (!from) return null;
+  return (
+    <p className="club-period">
+      強練の期間：{dateWithWeekday(from)}
+      {to ? `〜${dateWithWeekday(to)}` : 'から'}
+    </p>
+  );
+}

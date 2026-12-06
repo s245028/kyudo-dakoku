@@ -1,5 +1,6 @@
-import type { EditableSettings } from '@kyudo/core';
+import { LATEST_AUTO_CHECKOUT_TIME, type EditableSettings } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
+import { TimeField } from '../../components/TimeField.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
 
 const NUMBER_FIELDS = [
@@ -69,15 +70,13 @@ export function SettingsForm({
           <input type="number" name={key} defaultValue={settings[key]} min={0} required />
         </label>
       ))}
-      <label>
-        自動退室の時刻
-        <input
-          type="time"
-          name="autoCheckoutTime"
-          defaultValue={settings.autoCheckoutTime}
-          required
-        />
-      </label>
+      <TimeField
+        name="autoCheckoutTime"
+        label="自動退室の時刻"
+        defaultValue={settings.autoCheckoutTime}
+        required
+        max={LATEST_AUTO_CHECKOUT_TIME}
+      />
       <label>
         的中の記録を始める日（空なら記録できない）
         <input type="date" name="hitStartDate" defaultValue={settings.hitStartDate ?? ''} />

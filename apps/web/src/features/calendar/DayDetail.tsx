@@ -97,6 +97,9 @@ export function DayDetail(props: DayDetailProps) {
       {squads.map((squad) => (
         <SquadCard key={squad.id} day={squad} today={today} onChanged={onSquadChanged} />
       ))}
+      {squads.some((squad) => !squad.mine) && (
+        <p className="sheet-note">団体メンバーの練習です。あなたの出欠には関係ありません。</p>
+      )}
     </DaySheet>
   );
 }

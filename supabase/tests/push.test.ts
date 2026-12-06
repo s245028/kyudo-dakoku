@@ -117,6 +117,25 @@ describe('通知の登録', () => {
   });
 });
 
+describe('部の予定の通知', () => {
+  it('足した人が知らせると、本人以外の全部員に届く。部員は知らせられない', async () => {
+    const result = await run('captain', 'schedule-announce', { summary: '12/9〜12/11 休み' });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(sent.map((entry) => entry.endpoint).sort()).toEqual(
+      (['member', 'other', 'vice'] as const).map(endpointOf).sort(),
+    );
+    expect(sent[0]?.message).toMatchObject({ title: '部の予定が追加されました', open: 'me' });
+    expect(sent[0]?.message.body).toContain('12/9〜12/11 休み');
+
+    sent = [];
+    expect(await run('member', 'schedule-announce', { summary: 'x' })).toMatchObject({
+      ok: false,
+    });
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('送る通知', () => {
   it('連絡は主将にだけ届き、理由は入らない', async () => {
     await run('member', 'submit-notice', notice);

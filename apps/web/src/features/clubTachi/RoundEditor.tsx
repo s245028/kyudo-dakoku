@@ -4,6 +4,7 @@ import {
   type ClubArcher,
   type ClubRound,
   type Shot,
+  moveRecordCell,
 } from '@kyudo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
@@ -23,6 +24,8 @@ import {
 import { RoundTable, type SelectionMark } from './RoundTable.tsx';
 
 const CLUB_SAVE_DELAY_MS = 1500;
+
+const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const;
 
 export function RoundEditor({
   record,
@@ -137,19 +140,15 @@ export function RoundEditor({
         localStorage.setItem(key, JSON.stringify({ record: next, base }));
         return;
       }
-      const steps: Record<string, [number, number]> = {
-        ArrowLeft: [1, 0],
-        ArrowRight: [-1, 0],
-        ArrowUp: [0, 1],
-        ArrowDown: [0, -1],
-      };
-      const step = steps[event.key];
-      if (!step) return;
+      const arrow = ARROWS.find((entry) => entry === event.key);
+      if (!arrow) return;
       event.preventDefault();
-      const next: [number, number] = [
-        Math.min(draft.archers.length - 1, Math.max(0, focused[0] + step[0])),
-        Math.min(3, Math.max(0, focused[1] + step[1])),
-      ];
+      const moved = moveRecordCell(
+        { column: focused[0], shot: focused[1] },
+        arrow,
+        draft.archers.length,
+      );
+      const next: [number, number] = [moved.column, moved.shot];
       root.current
         .querySelector<HTMLButtonElement>(`[data-club-cell="${next[0]}:${next[1]}"]`)
         ?.focus();

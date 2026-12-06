@@ -286,7 +286,8 @@ button.lineup-discard {
 }
 
 .lineup-head h2 small {
-  margin-left: 8px;
+  display: block;
+  margin: 2px 0 0;
   color: var(--sub);
   font-size: 13px;
   font-weight: 400;
@@ -472,6 +473,7 @@ button.lineup-arrange.danger {
 
 .lineup-bar-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -504,47 +506,8 @@ button.lineup-arrange.danger {
 }
 
 .lineup-publish {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
+  flex: 1 1 auto;
   white-space: nowrap;
-}
-
-.lineup-publish input[role='switch'] {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--line);
-  appearance: none;
-  transition: background-color var(--motion-base) var(--ease-out);
-}
-
-.lineup-publish input[role='switch']::after {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
-  content: '';
-  transition: transform var(--motion-base) var(--ease-out);
-}
-
-.lineup-publish input[role='switch']:checked {
-  background: var(--green);
-}
-
-.lineup-publish input[role='switch']:checked::after {
-  transform: translateX(18px);
 }
 
 /* ドラッグ中に出る吹き出しと、短く押したときのメニュー */
@@ -630,6 +593,7 @@ button.lineup-arrange.danger {
 /* 設定の1行（⚙ とシャッフル） */
 .lineup-settings {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 14px;
@@ -639,7 +603,7 @@ button.lineup-arrange.danger {
 }
 
 .lineup-settings p {
-  flex: 1;
+  flex: 1 1 14em;
   min-width: 0;
   font-size: 13px;
   font-weight: 700;
@@ -1147,11 +1111,10 @@ button.lineup-shuffle:disabled {
 .lineup-view button {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   padding-inline: 6px;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 /* 強練の画面の、ワンタップで並べるボタン */
@@ -1166,8 +1129,82 @@ button.lineup-one-tap {
 }
 
 .lineup-view-published {
-  margin-left: 4px;
+  display: block;
   font-size: 11px;
   font-weight: 400;
   opacity: 0.75;
+}
+
+/* 打刻画面：今日のあなたの立ちの帯（入室の前） */
+.lineup-bands {
+  display: grid;
+  gap: 8px;
+  margin: var(--stack-gap) 0 0;
+}
+
+.lineup-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--green);
+  box-shadow: var(--shadow-primary);
+  color: #fff;
+  font-size: 15px;
+  text-align: left;
+}
+
+.lineup-band > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.lineup-band > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.lineup-band b {
+  font-size: 18px;
+}
+
+/* 打刻画面の板では、自分の札を金色の枠で囲む */
+.lineup-boards .board .tag.tag-highlighted {
+  box-shadow:
+    0 0 0 3px var(--gold-line),
+    0 0 0 5px var(--gold-soft);
+}
+
+.lineup-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lineup-boards {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lineup-boards .board {
+  margin-top: 8px;
+}
+
+.lineup-sheet {
+  display: grid;
+  gap: 10px;
+  max-height: 80dvh;
+  overflow: auto;
+}
+
+.lineup-sheet h3 {
+  margin: 0;
 }

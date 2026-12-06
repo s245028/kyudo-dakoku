@@ -11,7 +11,9 @@ import { LineupSection } from '../lineup/LineupSection.tsx';
 import { PenaltyManage } from '../penalties/PenaltyManage.tsx';
 import { ScheduleSection } from '../schedule/ScheduleSection.tsx';
 import { StatsSection } from '../stats/StatsSection.tsx';
-import { SECTION_LABELS } from './sections.ts';
+import { SquadAttendanceSection } from '../admin/SquadAttendanceSection.tsx';
+import { SquadStatsScreen } from '../squadStats/SquadStatsScreen.tsx';
+import { isTournamentSection, SECTION_LABELS } from './sections.ts';
 import { ClubTachiSection } from '../clubTachi/ClubTachiSection.tsx';
 import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
 
@@ -36,16 +38,28 @@ export type OfficerTabProps = {
   onHome: (home: Home) => void;
   /** ほかの項目を開く（出欠の判定から連絡の承認へ移るときに使う） */
   onOpenSection: (section: OfficerSection) => void;
+  /** 一覧を、「大会」の段で開く（上の帯の「‹ 大会」） */
+  onOpenTournament: () => void;
 };
 
 /** 役職のある人の画面。左上の3本線から項目を選ぶ */
 export function OfficerTab(props: OfficerTabProps) {
   return (
     <>
-      {/* 罰の管理と立ち順は、右に操作のボタンがある自分の見出しを持つ */}
-      {props.section !== 'penalties' && props.section !== 'lineup' && (
-        <h2 className="section-title">{SECTION_LABELS[props.section]}</h2>
+      {isTournamentSection(props.section) && (
+        <nav className="crumbs" aria-label="いまの場所">
+          <button type="button" className="crumbs-back" onClick={props.onOpenTournament}>
+            ‹ 大会
+          </button>
+          <span>役職の項目 › 大会 › {SECTION_LABELS[props.section]}</span>
+        </nav>
       )}
+      {/* 罰の管理と立ち順は、右に操作のボタンがある自分の見出しを持つ */}
+      {props.section !== 'penalties' &&
+        props.section !== 'lineup' &&
+        props.section !== 'squadLineup' && (
+          <h2 className="section-title">{SECTION_LABELS[props.section]}</h2>
+        )}
       <SectionContent {...props} />
     </>
   );
@@ -72,6 +86,14 @@ function SectionContent({
       );
     case 'lineup':
       return <LineupSection />;
+    case 'squadLineup':
+      return <LineupSection startOnSquad />;
+    case 'squadStats':
+      return <SquadStatsScreen today={today} />;
+    case 'squadAttendance':
+      return <SquadAttendanceSection today={today} standalone />;
+    case 'squadSchedule':
+      return <ScheduleSection today={today} canEditPast={viewer.administers} squadOnly />;
     case 'clubTachi':
       return <ClubTachiSection today={today} />;
     case 'selections':

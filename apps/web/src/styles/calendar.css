@@ -515,8 +515,8 @@ button.sent-button-red-fill {
   overflow: hidden;
   padding: 0 2px;
   border-radius: 3px;
-  background: var(--gold-strong);
-  color: var(--gold-ink);
+  background: var(--club-squad);
+  color: var(--club-squad-ink);
   font-size: 10px;
   line-height: 12px;
   text-align: center;

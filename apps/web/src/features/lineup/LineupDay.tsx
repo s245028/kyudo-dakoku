@@ -52,6 +52,7 @@ import {
   type Person,
 } from '@kyudo/core';
 import { useEffect, useState } from 'react';
+import { Switch } from '../../components/Switch.tsx';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import {
   readLineupDraft,
@@ -124,6 +125,8 @@ type LineupDayProps = {
   rosters: TrainingRosters;
   /** 今日の強練（団体メンバーだけ。対象ごとに最大3つ）。`pool` は団体メンバー（欠席を連絡した人は `absent`） */
   squads: SquadPlan[];
+  /** 「強練の立ち順」から開いたとき、はじめから強練の区分を出す */
+  startOnSquad?: boolean;
   lineups: SavedLineup[];
   defaultFormat: LineupFormat;
   /** 保存した内容を読み直す */
@@ -141,7 +144,9 @@ export function LineupDay(props: LineupDayProps) {
   const regularParts = parts.filter((part) => !isSquadPart(part));
   /** 見ている画面。ふだんの練習か、強練の1つ */
   const [view, setView] = useState<'regular' | SquadPart>(
-    regularParts.length > 0 || squads.length === 0 ? 'regular' : squads[0]!.part,
+    squads.length > 0 && (props.startOnSquad || regularParts.length === 0)
+      ? squads[0]!.part
+      : 'regular',
   );
   const visibleParts = parts.filter((part) =>
     view === 'regular' ? !isSquadPart(part) : part === view,
@@ -735,8 +740,10 @@ export function LineupDay(props: LineupDayProps) {
   // メンバーを発表する前は、強練の立ち順（登録メンバーが分かる並び）は公開できない
   const lockedBeforeAnnounce = (part: LineupPart) =>
     !props.trainingAnnounced && (isSquadPart(part) || Boolean(draftOf(part)?.training));
-  const publishable = draftParts.filter((part) => !lockedBeforeAnnounce(part));
-  const hasLocked = draftParts.some(lockedBeforeAnnounce);
+  // 公開は、いま開いているタブ（団練・男子強練・女子強練）だけを切り替える
+  const viewDraftParts = visibleParts.filter((part) => draftOf(part));
+  const publishable = viewDraftParts.filter((part) => !lockedBeforeAnnounce(part));
+  const hasLocked = viewDraftParts.some(lockedBeforeAnnounce);
   const published = publishable.length > 0 && publishable.every((part) => draftOf(part)!.published);
   const setPublished = (value: boolean) =>
     apply(
@@ -1116,17 +1123,14 @@ export function LineupDay(props: LineupDayProps) {
             <span className={dirty ? 'lineup-status lineup-status-dirty' : 'lineup-status'}>
               {dirty ? '未保存' : '保存済み'}
             </span>
-            <label className="lineup-publish">
+            <Switch
+              className="lineup-publish"
+              checked={published}
+              disabled={publishable.length === 0}
+              onChange={setPublished}
+            >
               {view === 'regular' ? '団練を公開' : `${squadLabelOf(view) ?? '強練'}を公開`}
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={published}
-                checked={published}
-                disabled={publishable.length === 0}
-                onChange={(event) => setPublished(event.target.checked)}
-              />
-            </label>
+            </Switch>
             {hasLocked && (
               <span className="lineup-bar-note lineup-bar-lock">
                 メンバー発表の前は、強練の立ち順は公開できません

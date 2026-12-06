@@ -8,6 +8,7 @@ import {
 } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { TimeField } from '../../components/TimeField.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
 
 const AUDIENCE_LABELS = { all: '全員', squad: '団体メンバーだけ' } as const;
@@ -98,19 +99,29 @@ export function EventForm({
           required
         />
       </label>
-      <label>
-        集合時刻（遅刻の基準）
-        <input type="time" name="deadline" defaultValue={event?.deadline} required />
-      </label>
+      <TimeField
+        name="deadline"
+        label="集合時刻（遅刻の基準）"
+        defaultValue={event?.deadline}
+        required
+        compact
+      />
       <div className="date-range">
-        <label>
-          開始
-          <input type="time" name="startTime" defaultValue={event?.startTime} required />
-        </label>
-        <label>
-          終了（任意）
-          <input type="time" name="endTime" defaultValue={event?.endTime ?? ''} />
-        </label>
+        <TimeField
+          name="startTime"
+          label="開始"
+          defaultValue={event?.startTime}
+          required
+          compact
+          likeField="deadline"
+        />
+        <TimeField
+          name="endTime"
+          label="終了（任意）"
+          defaultValue={event?.endTime ?? ''}
+          compact
+          afterField="startTime"
+        />
       </div>
       <label>
         引く射数（任意）

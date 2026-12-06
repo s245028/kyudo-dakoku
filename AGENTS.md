@@ -54,6 +54,7 @@ pnpm test          # 業務ロジックと画面のテスト
 pnpm test:db       # データベースのテスト（ローカルの Supabase が必要）
 pnpm lint
 pnpm check         # CI と同じ確認
+pnpm audit:layout  # 全画面の横はみ出し・文字の縦折れの確認（お試し環境が要る。docs/handoff.md）
 pnpm --filter web dev
 pnpm exec supabase start     # ローカルの Supabase
 pnpm exec supabase db reset  # マイグレーションと seed を適用し直す

@@ -28,6 +28,8 @@
   --wood-rack: #8a6438;
   --wood-box: #6e4f2c;
   --wood-label: #5b3f22;
+  /* 画面の中の、カードどうしの縦の間 */
+  --stack-gap: 12px;
   --radius: 14px;
   --radius-small: 10px;
 

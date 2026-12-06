@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "test:db": "vitest run --root supabase"
+    "test:db": "vitest run --root supabase",
+    "audit:layout": "node scripts/audit-layout.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -26,6 +27,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
+    "playwright": "^1.65.2",
     "prettier": "^3.10.1",
     "supabase": "^3.4.0",
     "typescript": "~6.0.3",

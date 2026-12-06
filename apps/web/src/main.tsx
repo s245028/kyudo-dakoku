@@ -21,6 +21,10 @@ import './styles/officer.css';
 import './styles/stats.css';
 import './styles/hits.css';
 import './styles/club-tachi.css';
+import './styles/squad-stats.css';
+import './styles/switch.css';
+import './styles/time-field.css';
+import './styles/club-schedule.css';
 import './styles/poster.css';
 
 // アプリ本体を端末に保存して、2回目から速く開く

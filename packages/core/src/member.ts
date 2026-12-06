@@ -160,6 +160,10 @@ export const OFFICER_SECTIONS = [
   'clubSchedule',
   'roster',
   'selections',
+  'squadStats',
+  'squadLineup',
+  'squadAttendance',
+  'squadSchedule',
   'stats',
   'export',
   'practiceTimes',
@@ -186,12 +190,20 @@ export function officerSections(member: WithRole): OfficerSection[] {
     roster: daily,
     selections: canViewSelections(member),
     clubSchedule: canEditLineups(member),
+    // 大会の段の強練の項目。立ち順と予定は立ち順を作る人、出欠は連絡を見られる人
+    squadLineup: canEditLineups(member),
+    squadSchedule: canEditLineups(member),
+    squadAttendance: canViewNotices(member),
     stats: canViewStats(member),
     // 張り出す順位は、集計を見られる人が出せる。データの書き出しは、毎日の仕事ができる人が出せる
     export: canViewStats(member),
     practiceTimes: daily,
   };
-  return OFFICER_SECTIONS.filter((section) => allowed[section]);
+  const sections = OFFICER_SECTIONS.filter((section) => allowed[section]);
+  // 強練のまとめは、役職の画面を開ける人なら誰でも見られる（ほかに項目がない人には、画面そのものを出さない）
+  return sections.length > 0
+    ? OFFICER_SECTIONS.filter((section) => section === 'squadStats' || sections.includes(section))
+    : sections;
 }
 
 /** 罰をつける・割り当てる・消化する・取り消すことができるか。主将はできない。 */
