@@ -1,0 +1,351 @@
+/* 部の予定のカレンダー（出欠タブの「部の予定」・役職の「部全体の予定」・大会の「強練の予定」） */
+:root {
+  --club-rest: #d9d4c6;
+  --club-rest-ink: #3f3b31;
+  --club-koma: #d7e6f5;
+  --club-koma-ink: #1d3f66;
+  --club-event: #f2d58a;
+  --club-event-ink: #5c4400;
+  /* 強練＝緑の帯、大会＝金色の塗り、強練の期間＝マスの下の線。3つを色と形で分ける */
+  --club-squad: #cfe8da;
+  --club-squad-ink: #123d2a;
+  --club-tournament: #e3b53a;
+  --club-tournament-ink: #3b2a00;
+  --club-training-line: #7a5a1f;
+  --club-training-line-width: 3px;
+  --club-picked: #1f5a40;
+}
+
+.club-schedule {
+  display: grid;
+  gap: 12px;
+}
+
+.club-schedule-tools {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.club-schedule-tools button[aria-pressed='true'] {
+  background: var(--green-soft);
+}
+
+button.cal-cell.club-cell {
+  min-height: 74px;
+  align-items: stretch;
+  overflow: hidden;
+  text-align: left;
+}
+
+button.club-cell.is-picked {
+  border-color: var(--club-picked);
+  box-shadow: 0 0 0 2px var(--club-picked);
+}
+
+.club-period {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+button.club-cell.is-locked {
+  opacity: 0.4;
+}
+
+.club-item {
+  display: block;
+  overflow: hidden;
+  padding: 1px 3px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.club-item:empty {
+  min-height: 14px;
+}
+
+.club-item-rest {
+  background: var(--club-rest);
+  color: var(--club-rest-ink);
+}
+
+.club-item-koma {
+  background: var(--club-koma);
+  color: var(--club-koma-ink);
+}
+
+.club-item-event {
+  background: var(--club-event);
+  color: var(--club-event-ink);
+}
+
+.club-item-squad {
+  background: var(--club-squad);
+  color: var(--club-squad-ink);
+}
+
+.club-item-tournament {
+  background: var(--club-tournament);
+  color: var(--club-tournament-ink);
+  font-weight: 700;
+}
+
+/* 強練の期間は、帯にせず、マスの下の線だけ */
+button.club-cell[data-training='true'] {
+  box-shadow: inset 0 calc(-1 * var(--club-training-line-width)) 0 var(--club-training-line);
+}
+
+.club-item-training {
+  height: var(--club-training-line-width);
+  padding: 0;
+  border-radius: 0;
+  background: var(--club-training-line);
+}
+
+/* 日をまたぐ帯は、日の境目の余白を埋めて、つながって見せる */
+.club-span-start {
+  margin-right: -3px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.club-span-middle {
+  margin-right: -3px;
+  margin-left: -3px;
+  border-radius: 0;
+}
+
+.club-span-end {
+  margin-left: -3px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.club-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+.club-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.club-legend .club-item {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  padding: 0;
+}
+
+.club-legend .club-item:empty {
+  min-height: 0;
+}
+
+.club-legend .club-item-training {
+  height: var(--club-training-line-width);
+}
+
+.club-select-bar {
+  position: sticky;
+  bottom: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.club-select-bar p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.club-shortcuts,
+.club-select-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.club-add {
+  display: grid;
+  gap: 12px;
+}
+
+.club-effects {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+.club-effects ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.club-warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  font-size: 13px;
+}
+
+.club-detail {
+  display: grid;
+  gap: 10px;
+}
+
+/* 足す前の、点線の予告 */
+.club-item-preview {
+  border: 1px dashed var(--club-picked);
+  background: transparent;
+  color: var(--club-picked);
+}
+
+.club-days {
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+.club-days ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-days li {
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  background: var(--surface);
+}
+
+.club-days li.is-custom {
+  background: var(--gold-soft);
+}
+
+.club-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.club-day-times {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.club-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--green-soft);
+  font-size: 13px;
+}
+
+.club-month-list input[type='checkbox'] {
+  flex: none;
+  margin-right: 8px;
+}
+
+.club-series {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* PC：自分の出欠と部の予定を左右に並べる */
+@media (min-width: 900px) {
+  .attendance-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .attendance-split .club-schedule {
+    grid-template-columns: 1fr;
+  }
+
+  .attendance-split .club-schedule > .cal-nav {
+    display: none;
+  }
+}
+
+/* 左右に並べるときは、画面の幅を広げる */
+@media (min-width: 900px) {
+  .app-main:has(.attendance-split) {
+    max-width: var(--club-content-width);
+  }
+}
+
+.club-month-list .list-row > span:not(.row-actions) {
+  flex: 1;
+}
+
+.club-day-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.club-day-mode .choice-row {
+  flex: 1 1 14em;
+}
+
+/* 日付のシートの、予定1件ぶん。ボタンは次の行へ回して重ねない */
+.club-detail-list {
+  display: grid;
+  gap: 8px;
+}
+
+.club-detail-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+}
+
+.club-detail-item strong {
+  overflow-wrap: anywhere;
+}
+
+.club-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.club-detail-actions .club-series {
+  display: contents;
+}
+
+.club-detail-actions button {
+  white-space: normal;
+}

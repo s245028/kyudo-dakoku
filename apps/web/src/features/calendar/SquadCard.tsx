@@ -1,14 +1,21 @@
 import {
-  describeEvent,
   SQUAD_REASON_MAX_LENGTH,
   squadAbsenceDeadline,
   squadAbsenceOpen,
   SQUAD_SCOPE_LABELS,
+  type PracticeEvent,
   type SquadDay,
 } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { useAction } from '../../lib/useAction.ts';
+
+/** `13:15集合・13:30〜16:00`。終わりが決まっていなければ `13:30〜`、射数があれば最後に足す */
+function timesText({ deadline, startTime, endTime, shots }: PracticeEvent): string {
+  const parts = [`${deadline}集合`, `${startTime}〜${endTime ?? ''}`];
+  if (shots !== null) parts.push(`${shots}射`);
+  return parts.join('・');
+}
 
 /**
  * 日付のシートの、強練（団体メンバーだけ）の欄。
@@ -44,17 +51,13 @@ export function SquadCard({
     <section className="squad-card" aria-label={event.title}>
       <h3>
         {event.title}
-        <span className="squad-badge">団体メンバーだけ（{SQUAD_SCOPE_LABELS[event.squad]}）</span>
+        <span className="squad-badge">団体メンバー（{SQUAD_SCOPE_LABELS[event.squad]}）</span>
       </h3>
       <p className="sub">
-        {describeEvent(event)}・出欠の罰はつきません
+        {timesText(event)}
         {event.memo && <small>{event.memo}</small>}
       </p>
-      {!day.mine ? (
-        <p className="sub">
-          団体メンバーのための練習です。あなたの練習日ではないので、連絡も判定もありません。
-        </p>
-      ) : day.absent ? (
+      {!day.mine ? null : day.absent ? (
         <>
           <p>
             <b className="squad-absent">欠席を連絡済み</b>
@@ -74,7 +77,7 @@ export function SquadCard({
       ) : (
         <>
           <p>
-            <b className="squad-join">参加</b>（団体メンバーははじめから参加）
+            <b className="squad-join">参加</b>・出欠の罰はつきません
           </p>
           {open && !writing && (
             <button type="button" className="sheet-button" onClick={() => setWriting(true)}>
@@ -107,7 +110,7 @@ export function SquadCard({
       {day.mine && (
         <p className="sub">
           {open
-            ? `${until}まで連絡・取り消しができます。承認はいりません。連絡は取りまとめの人に届きます。`
+            ? `${until}まで、欠席を連絡できます（承認なし）`
             : '連絡・取り消しができるのは前日までです。変えるときは、主将か女子副将に伝えてください。'}
         </p>
       )}

@@ -266,3 +266,19 @@ export async function loadLastPromotionYear(): Promise<number | null> {
   );
   return rows[0]?.year ?? null;
 }
+
+/** 指定した日に、部員から出ている欠席・遅刻の連絡と申請の数。数えられなければ null */
+export async function loadNoticeCount(dates: readonly string[]): Promise<number | null> {
+  try {
+    await ensureSession();
+    const { count, error } = await supabase()
+      .from('exceptions')
+      .select('id', { count: 'exact', head: true })
+      .in('date', [...dates])
+      .in('kind', [...NOTICE_KINDS])
+      .not('member_id', 'is', null);
+    return error ? null : (count ?? 0);
+  } catch {
+    return null;
+  }
+}

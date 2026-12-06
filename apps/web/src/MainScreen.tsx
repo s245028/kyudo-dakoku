@@ -125,7 +125,7 @@ export function MainScreen(props: MainScreenProps) {
             ? {
                 waiting,
                 open: navigation.menuOpen,
-                onOpen: () => navigation.setMenuOpen(true),
+                onOpen: () => navigation.openMenu(),
               }
             : undefined
         }
@@ -136,6 +136,7 @@ export function MainScreen(props: MainScreenProps) {
             current === 'officer' &&
             (navigation.section === 'clubTachi' ||
               navigation.section === 'selections' ||
+              navigation.section === 'squadLineup' ||
               navigation.section === 'lineup')
               ? 'app-main club-wide'
               : 'app-main'
@@ -209,6 +210,7 @@ export function MainScreen(props: MainScreenProps) {
                   settings={home.settings}
                   onHome={onHome}
                   onOpenSection={openSection}
+                  onOpenTournament={() => navigation.openMenu('tournament')}
                 />
               )}
             </div>
@@ -236,7 +238,11 @@ export function MainScreen(props: MainScreenProps) {
       <DoneCheck show={cleared} />
       <OfficerMenu
         open={navigation.menuOpen}
+        level={navigation.menuLevel}
+        today={view.today}
         sections={sections}
+        selectionsViewOnly={!canManageSelections(member)}
+        onLevel={navigation.setMenuLevel}
         current={tab === 'officer' ? navigation.section : null}
         counts={sectionCounts(counts)}
         onSelect={openSection}

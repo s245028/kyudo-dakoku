@@ -91,6 +91,23 @@ describe('立ち順', () => {
     ]);
   });
 
+  it('公開は区分ごと。ある区分を公開しても、ほかの区分は部員に見えない', async () => {
+    const saveWhole = (published: boolean) =>
+      run('captain', 'admin-save-lineup', {
+        date: TODAY,
+        part: 'whole',
+        format: 'groups',
+        groups: [[ids.member]],
+        published,
+      });
+    await save(true);
+    await saveWhole(false);
+
+    expect(((await published('member')) as { part: string }[]).map((entry) => entry.part)).toEqual([
+      'first',
+    ]);
+  });
+
   it('承認待ちの人には見せない', async () => {
     await save(true);
     await sql`update public.members set approved = false where id = ${ids.member}`;

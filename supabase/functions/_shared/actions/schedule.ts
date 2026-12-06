@@ -1,5 +1,6 @@
 // 部全体の予定（休み・休講補講・行事）と、部員ごとの予定（4役と管理者）。臨時変更の表に記録する
 import {
+  scheduleMessage,
   SCHEDULE_KINDS,
   toPracticeDate,
   validateEvent,
@@ -8,7 +9,8 @@ import {
 import { requireScheduleEditor, type RequestContext } from '../context.ts';
 import { inTransaction } from '../db.ts';
 import { AppError } from '../errors.ts';
-import { uuidListParam, uuidParam, type Params } from '../params.ts';
+import { allMemberUserIds, notify } from '../push.ts';
+import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
 
 export async function addSchedule({ sql, userId, now }: RequestContext, params: Params) {
   const count = await inTransaction(sql, async (tx) => {
@@ -103,5 +105,20 @@ export async function deleteSchedule({ sql, userId, now }: RequestContext, param
       throw new AppError('今日より前の予定は、主将か管理者が変えます。');
     }
   });
+  return {};
+}
+
+/** 足した予定を、部員全員に通知で知らせる（足した人が、スイッチを入れたときだけ呼ばれる） */
+export async function announceSchedule(context: RequestContext, params: Params) {
+  const { sql, userId } = context;
+  const summary = stringParam(params, 'summary');
+  await inTransaction(sql, (tx) => requireScheduleEditor(tx, userId));
+  if (summary.trim() === '') throw new AppError('知らせる内容を入れてください。');
+  await notify(
+    sql,
+    await allMemberUserIds(sql, userId),
+    scheduleMessage(summary),
+    context.sendPush,
+  );
   return {};
 }

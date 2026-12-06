@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { competitionAnnounced, competitionScope, groupCompetitions } from './competition.ts';
+import {
+  competitionAnnounced,
+  competitionFacts,
+  competitionScope,
+  groupCompetitions,
+  upcomingCompetitions,
+} from './competition.ts';
 import type { Selection } from './selection.ts';
 
 const selection = (change: Partial<Selection>): Selection => ({
@@ -70,5 +76,51 @@ describe('大会', () => {
     expect(competitionAnnounced(competition, '2026-12-10')).toBe(true);
     expect(competitionAnnounced({ selections: [selection({})] }, '2026-12-10')).toBe(false);
     expect(competitionAnnounced({ selections: [] }, '2026-12-10')).toBe(false);
+  });
+});
+
+describe('大会のカード', () => {
+  const competition = (list: Partial<Selection>[]) => groupCompetitions(list.map(selection))[0]!;
+
+  it('強練の開始日と大会の日、強練の期間かどうか、公開済みかを返す', () => {
+    const facts = competitionFacts(
+      competition([{ id: 'm', announceOn: '2026-12-01' }]),
+      '2026-12-10',
+    );
+    expect(facts).toEqual({
+      trainingFrom: '2026-12-08',
+      firstDay: '2027-01-24',
+      lastDay: '2027-01-25',
+      inTraining: true,
+      announced: true,
+    });
+    expect(competitionFacts(competition([{ id: 'm' }]), '2026-12-01')).toMatchObject({
+      inTraining: false,
+      announced: false,
+    });
+  });
+
+  it('これからの大会を、近い順に。終わった大会は出さない。日が決まっていない大会は最後', () => {
+    const list = groupCompetitions([
+      selection({ id: 'a', groupId: 'g1', groupName: '選手権' }),
+      selection({
+        id: 'b',
+        groupId: 'g2',
+        groupName: '新人戦',
+        tournaments: [{ name: '新人戦', from: '2026-12-20', to: '2026-12-20' }],
+      }),
+      selection({
+        id: 'c',
+        groupId: 'g3',
+        groupName: '終わった大会',
+        tournaments: [{ name: '昔', from: '2026-10-01', to: '2026-10-02' }],
+      }),
+      selection({ id: 'd', groupId: 'g4', groupName: '未定', tournaments: [] }),
+    ]);
+    expect(upcomingCompetitions(list, '2026-12-10').map((entry) => entry.name)).toEqual([
+      '新人戦',
+      '選手権',
+      '未定',
+    ]);
   });
 });

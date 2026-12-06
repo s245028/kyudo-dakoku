@@ -58,6 +58,19 @@ export const PENALTY_WAITING_MESSAGE: PushMessage = {
   tag: 'penalty-waiting',
 };
 
+/** 通知の本文に使う、予定の説明の長さの上限 */
+export const SCHEDULE_ANNOUNCE_MAX_LENGTH = 80;
+
+/** 部員全員に、部の予定が足されたことを知らせる。開くのは出欠タブ */
+export function scheduleMessage(summary: string): PushMessage {
+  return {
+    title: '部の予定が追加されました',
+    body: `${summary.trim().slice(0, SCHEDULE_ANNOUNCE_MAX_LENGTH)}。アプリの「出欠」で確認してください。`,
+    open: 'me',
+    tag: 'club-schedule',
+  };
+}
+
 /** 本人に、承認か却下を知らせる */
 export function reviewedMessage(input: {
   date: PracticeDate;

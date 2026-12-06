@@ -97,14 +97,14 @@ button.pending-item {
 }
 
 .drawer {
+  --drawer-width: min(300px, 82vw);
+
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(300px, 82vw);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 24px);
+  width: var(--drawer-width);
+  overflow: hidden;
   background: var(--bg);
   transform: translateX(-100%);
   transition: transform var(--motion-slow) var(--ease-out);
@@ -112,6 +112,43 @@ button.pending-item {
 
 .drawer-layer.is-open .drawer {
   transform: translateX(0);
+}
+
+/* 1段目と2段目を横に並べ、スマホでは2段目を押したときに1段分だけ左へ動かす */
+.drawer-pages {
+  display: flex;
+  height: 100%;
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+
+.drawer[data-level='tournament'] .drawer-pages {
+  transform: translateX(calc(-1 * var(--drawer-width)));
+}
+
+.drawer-page {
+  flex: 0 0 var(--drawer-width);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 24px);
+}
+
+.drawer-second {
+  background: var(--bg-section);
+}
+
+@media (min-width: 900px) {
+  .drawer {
+    --drawer-width: 300px;
+  }
+
+  /* PC は1段目を残したまま、右に2段目を並べる */
+  .drawer[data-level='tournament'] {
+    width: calc(var(--drawer-width) * 2);
+  }
+
+  .drawer[data-level='tournament'] .drawer-pages {
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -123,6 +160,10 @@ button.pending-item {
 
   .drawer-layer.is-open .drawer {
     opacity: 1;
+  }
+
+  .drawer-pages {
+    transition: none;
   }
 }
 
@@ -168,4 +209,107 @@ button.drawer-item[aria-current='page'] {
   font-size: 11px;
   line-height: 20px;
   text-align: center;
+}
+
+button.drawer-item:disabled {
+  color: var(--sub);
+}
+
+.drawer-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.drawer-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+button.drawer-back {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 14px;
+}
+
+.drawer-crumbs {
+  margin: 8px 0 2px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+/* 今の大会のカード */
+.tournament-card {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-card);
+  background: var(--gold-soft);
+  box-shadow: var(--shadow-1);
+  color: var(--gold-ink);
+}
+
+.tournament-card.is-empty {
+  border-color: var(--divider);
+  background: var(--surface-sunken);
+  color: var(--sub);
+}
+
+.tournament-card small {
+  font-size: 12px;
+}
+
+.tournament-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tournament-card-head span {
+  font-size: 12px;
+}
+
+.tournament-card-head select {
+  width: auto;
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* 開いた項目の上の細い帯 */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+button.crumbs-back {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  box-shadow: none;
+  color: var(--green);
+  font-size: 13px;
+  white-space: nowrap;
 }

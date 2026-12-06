@@ -1,5 +1,5 @@
 import { addDays, groupSchedule, scheduleLabel, type ScheduleRange } from '@kyudo/core';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadEvents, loadSchedule, type StoredEvent } from '../../lib/queries.ts';
@@ -8,6 +8,7 @@ import { useRemote } from '../../lib/useRemote.ts';
 import { EventRow } from './EventRow.tsx';
 import { ScheduleForm } from './ScheduleForm.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { ClubSchedulePanel } from './ClubSchedulePanel.tsx';
 
 /** 過ぎた予定をさかのぼって出す日数 */
 const HISTORY_DAYS = 30;
@@ -18,8 +19,8 @@ const period = ({ from, to }: ScheduleRange) =>
 /** 一覧の1件。期間の予定か、行事 */
 type Item = { from: string; to: string } & ({ range: ScheduleRange } | { event: StoredEvent });
 
-/** 部全体の予定（全員の休み・休講・補講・行事）。部員ごとの休みやコマは、連絡の承認から入れる */
-export function ScheduleSection({
+/** 部全体の予定の一覧と、足すフォーム（一覧の表示） */
+function ScheduleList({
   today,
   canEditPast,
 }: {
@@ -106,6 +107,48 @@ export function ScheduleSection({
           </p>
           {list(past, 'ありません')}
         </details>
+      )}
+    </>
+  );
+}
+
+/**
+ * 部全体の予定（全員の休み・休講・補講・行事）。部員ごとの休みやコマは、連絡の承認から入れる。
+ * 月のカレンダーと一覧を切り替える。`squadOnly` は、大会の「強練の予定」（強練だけのカレンダー）
+ */
+export function ScheduleSection({
+  today,
+  canEditPast,
+  squadOnly = false,
+}: {
+  today: string;
+  /** 過ぎた日の予定も変えられる人（主将と管理者）か */
+  canEditPast: boolean;
+  squadOnly?: boolean;
+}) {
+  const [view, setView] = useState<'calendar' | 'list'>('calendar');
+  if (squadOnly) {
+    return <ClubSchedulePanel today={today} canEdit canEditPast={canEditPast} squadOnly />;
+  }
+  return (
+    <>
+      <div className="seg" role="group" aria-label="表示の切り替え">
+        {(['calendar', 'list'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={id === view ? 'seg-current' : undefined}
+            aria-pressed={id === view}
+            onClick={() => setView(id)}
+          >
+            {id === 'calendar' ? 'カレンダー' : '一覧'}
+          </button>
+        ))}
+      </div>
+      {view === 'calendar' ? (
+        <ClubSchedulePanel today={today} canEdit canEditPast={canEditPast} />
+      ) : (
+        <ScheduleList today={today} canEditPast={canEditPast} />
       )}
     </>
   );

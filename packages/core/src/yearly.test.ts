@@ -368,6 +368,10 @@ describe('役職の画面の項目', () => {
       'clubSchedule',
       'roster',
       'selections',
+      'squadStats',
+      'squadLineup',
+      'squadAttendance',
+      'squadSchedule',
       'stats',
       'export',
       'practiceTimes',
@@ -380,16 +384,24 @@ describe('役職の画面の項目', () => {
       'lineup',
       'clubTachi',
       'clubSchedule',
+      'squadStats',
+      'squadLineup',
+      'squadAttendance',
+      'squadSchedule',
     ]);
     expect(officerSections(as('vice'))).toEqual([
       'notices',
       'clubTachi',
       'penalties',
       'selections',
+      'squadStats',
+      'squadAttendance',
       'stats',
       'export',
     ]);
     expect(officerSections(as('member'))).toEqual([]);
+    // 強練のまとめだけでは、役職の画面を出さない
+    expect(officerSections(as('treasurer'))).not.toContain('squadStats');
     expect(officerSections(as('captain', { approved: false }))).toEqual([]);
   });
 });

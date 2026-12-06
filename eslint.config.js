@@ -32,6 +32,11 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
+    // 画面の確認のスクリプト。node で動き、ブラウザの中で動かす関数も含む
+    files: ['scripts/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['apps/web/public/*.js'],
     languageOptions: { globals: globals.serviceworker },
   },

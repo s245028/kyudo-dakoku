@@ -1,0 +1,69 @@
+/* オンとオフのスライドのスイッチ（components/Switch.tsx）。押せる大きさは 44px 以上 */
+:root {
+  --switch-width: 48px;
+  --switch-height: 28px;
+  --switch-knob: 22px;
+  --switch-inset: 3px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch-label {
+  min-width: 0;
+}
+
+.switch input[role='switch'] {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+/* 指で押す範囲を、見た目より広げる */
+.switch input[role='switch']::before {
+  position: absolute;
+  inset: -8px -4px;
+  content: '';
+}
+
+.switch input[role='switch']::after {
+  position: absolute;
+  top: var(--switch-inset);
+  left: var(--switch-inset);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  content: '';
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.switch input[role='switch']:checked {
+  background: var(--green);
+}
+
+.switch input[role='switch']:checked::after {
+  transform: translateX(calc(var(--switch-width) - var(--switch-knob) - var(--switch-inset) * 2));
+}
+
+.switch input[role='switch']:disabled {
+  opacity: 0.45;
+}

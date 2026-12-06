@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { LineupBoard } from './LineupBoard.tsx';
-import { Collapse } from '../../components/Collapse.tsx';
+import { Sheet } from '../../components/Sheet.tsx';
 
 type PublishedLineup = {
   part: LineupPart;
@@ -23,10 +23,26 @@ type PublishedLineup = {
 
 const loadPublished = () => callFunction<PublishedLineup[]>('published_lineups');
 
-/** 公開された今日の立ち順。自分の場所を先に出し、板は開いて見る。公開していなければ何も出さない。 */
-export function PublishedLineups({ memberId, active }: { memberId: string; active: boolean }) {
+const lineupName = (part: LineupPart) =>
+  isSquadPart(part) ? `${SQUAD_SCOPE_LABELS[squadScopeOfPart(part)]}強練` : PART_LABELS[part];
+
+/**
+ * 公開された今日の立ち順。公開していなければ何も出さない。
+ * `band`：自分の立ちの帯（入室の前）。押すと、全体が下から出る。
+ * `board`：立ち順の板をそのまま出す（入室のあと）。
+ * どちらも、自分の札は金色の枠。強練は、自分が入っているものだけ出す（記録をする人は全部）
+ */
+export function PublishedLineups({
+  memberId,
+  active,
+  mode,
+}: {
+  memberId: string;
+  active: boolean;
+  mode: 'band' | 'board';
+}) {
   const { data, reload } = useRemote(loadPublished);
-  const [opened, setOpened] = useState<LineupPart | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   // 打刻タブに戻ったときと、アプリに戻ったときに読み直す
   useEffect(() => {
@@ -40,52 +56,74 @@ export function PublishedLineups({ memberId, active }: { memberId: string; activ
   }, [active, reload]);
 
   if (!data?.length) return null;
-  const lineups = data.map((lineup) => ({
-    ...lineup,
-    position: describePosition(
-      lineup.format,
-      lineup.groups.map((group) => group.map(({ id }) => id)),
-      memberId,
-    ),
-  }));
-  // 強練の立ち順は、自分が入っているものだけ出す（記録をする人は、全部見える）
-  const shown = lineups.filter(
-    (lineup) => !isSquadPart(lineup.part) || lineup.position !== null || Boolean(lineup.roster),
-  );
+  const lineups = data
+    .map((lineup) => ({
+      ...lineup,
+      position: describePosition(
+        lineup.format,
+        lineup.groups.map((group) => group.map(({ id }) => id)),
+        memberId,
+      ),
+    }))
+    .filter(
+      (lineup) => !isSquadPart(lineup.part) || lineup.position !== null || Boolean(lineup.roster),
+    );
   // 自分が入っている区分を先に出す
-  shown.sort((a, b) => Number(a.position === null) - Number(b.position === null));
-  if (shown.length === 0) return null;
+  lineups.sort((a, b) => Number(a.position === null) - Number(b.position === null));
+  if (lineups.length === 0) return null;
+  const mine = lineups.filter((lineup) => lineup.position !== null);
+
+  const boards = (
+    <ul className="lineup-boards">
+      {lineups.map(({ part, format, groups, position }) => (
+        <li key={part}>
+          <p className={position ? 'lineup-mine' : 'lineup-mine lineup-mine-none'}>
+            <span>{lineupName(part)}</span>
+            {position ? `あなたは ${position}` : 'あなたは入っていません'}
+          </p>
+          <LineupBoard format={format} columns={groups} highlighted={memberId} />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <section className="section lineup-today">
-      <h3>今日の立ち順</h3>
-      <ul>
-        {shown.map(({ part, format, groups, position }) => (
-          <li key={part}>
-            <div className="lineup-summary">
-              <p className={position ? 'lineup-mine' : 'lineup-mine lineup-mine-none'}>
-                <span>
-                  {isSquadPart(part)
-                    ? `${SQUAD_SCOPE_LABELS[squadScopeOfPart(part)]}強練`
-                    : PART_LABELS[part]}
-                </span>
-                {position ? `あなたは ${position}` : 'あなたは入っていません'}
-              </p>
+    <>
+      {mode === 'band' ? (
+        mine.length > 0 && (
+          <div className="lineup-bands">
+            {mine.map(({ part, position }) => (
               <button
                 type="button"
-                className="small secondary"
-                aria-expanded={opened === part}
-                onClick={() => setOpened(opened === part ? null : part)}
+                key={part}
+                className="lineup-band"
+                onClick={() => setSheetOpen(true)}
               >
-                {opened === part ? '閉じる' : '板を見る'}
+                <span>
+                  今日のあなたの立ち（{lineupName(part)}）<b>{position}</b>
+                </span>
+                <span>全体 ›</span>
               </button>
-            </div>
-            <Collapse open={opened === part}>
-              <LineupBoard format={format} columns={groups} highlighted={memberId} />
-            </Collapse>
-          </li>
-        ))}
-      </ul>
-    </section>
+            ))}
+          </div>
+        )
+      ) : (
+        <section className="section lineup-today">
+          <div className="lineup-today-head">
+            <h3>今日の立ち順</h3>
+            <button type="button" className="small secondary" onClick={() => setSheetOpen(true)}>
+              全体 ›
+            </button>
+          </div>
+          {boards}
+        </section>
+      )}
+      <Sheet open={sheetOpen} label="今日の立ち順" onClose={() => setSheetOpen(false)}>
+        <div className="lineup-sheet">
+          <h3>今日の立ち順</h3>
+          {boards}
+        </div>
+      </Sheet>
+    </>
   );
 }

@@ -1,0 +1,277 @@
+/* 時刻の入力欄とダイヤル（components/TimeField.tsx） */
+:root {
+  --dial-bg: #f1efe8;
+  --dial-row: 36px;
+  --dial-height: 132px;
+  --dial-wheel-width: 84px;
+  --dial-band-radius: 9px;
+  --dial-colon-size: 22px;
+  --dial-font-center: 22px;
+  --dial-font-near: 15px;
+  --dial-font-far: 13px;
+  /* 開いたダイヤルを、下のタブバーに隠れない所まで動かす */
+  --dial-scroll-margin: 96px;
+}
+
+.time-field {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.time-field-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.time-field .time-field-button {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.time-field[data-open='true'] .time-field-button {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1.5px var(--green);
+}
+
+.time-field[data-invalid='true'] .time-field-button {
+  border-color: var(--red);
+  background: var(--red-faint);
+}
+
+.time-field .time-field-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.time-field-hint {
+  color: var(--sub);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.time-field-empty {
+  color: var(--sub);
+}
+
+/* 必須のチェックと送る値のための、見えない欄。欄のすぐ下に置いて、ブラウザの吹き出しを近くに出す */
+.time-field .time-field-value {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.time-field-error {
+  color: var(--red);
+  font-size: 13px;
+}
+
+.time-dial {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  scroll-margin-bottom: var(--dial-scroll-margin);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity var(--motion-sheet) var(--ease-sheet),
+    transform var(--motion-sheet) var(--ease-sheet);
+}
+
+.time-dial.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+.time-dial-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.time-field button.time-chip {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.time-field button.time-chip[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.time-dial-wheels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--dial-height);
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--dial-bg);
+}
+
+/* 真ん中の白い帯。数字より後ろに敷く */
+.time-dial-wheels::before {
+  position: absolute;
+  top: calc(50% - var(--dial-row) / 2);
+  right: 8px;
+  left: 8px;
+  height: var(--dial-row);
+  border: 1.5px solid var(--green);
+  border-radius: var(--dial-band-radius);
+  background: #fff;
+  content: '';
+}
+
+.time-wheel {
+  position: relative;
+  z-index: 1;
+  width: var(--dial-wheel-width);
+  height: var(--dial-height);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+
+.time-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.time-wheel ul {
+  margin: 0;
+  padding: calc((var(--dial-height) - var(--dial-row)) / 2) 0;
+  list-style: none;
+}
+
+.time-wheel li {
+  display: grid;
+  place-items: center;
+  height: var(--dial-row);
+  color: var(--ink);
+  font-size: var(--dial-font-far);
+  font-variant-numeric: tabular-nums;
+  scroll-snap-align: center;
+  cursor: pointer;
+  opacity: 0.35;
+}
+
+.time-wheel li[data-distance='1'] {
+  font-size: var(--dial-font-near);
+  opacity: 0.7;
+}
+
+.time-wheel li[data-selected='true'] {
+  font-size: var(--dial-font-center);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.time-wheel li[data-disabled='true'] {
+  color: var(--sub);
+  cursor: default;
+  opacity: 0.2;
+}
+
+.time-dial-colon {
+  position: relative;
+  z-index: 1;
+  font-size: var(--dial-colon-size);
+  font-weight: 700;
+}
+
+.time-dial-hint {
+  margin: 0;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+.time-dial-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.time-field .time-dial-actions button {
+  margin: 0;
+}
+
+/* 小さいダイヤル：同じ画面に欄が3つ以上あるとき、PC */
+.time-field[data-compact='true'] {
+  --dial-row: 26px;
+  --dial-height: 84px;
+  --dial-wheel-width: 60px;
+  --dial-band-radius: 7px;
+  --dial-colon-size: 17px;
+  --dial-font-center: 17px;
+  --dial-font-near: 12px;
+  --dial-font-far: 11px;
+}
+
+@media (min-width: 900px) {
+  .time-field {
+    --dial-row: 26px;
+    --dial-height: 84px;
+    --dial-wheel-width: 60px;
+    --dial-band-radius: 7px;
+    --dial-colon-size: 17px;
+    --dial-font-center: 17px;
+    --dial-font-near: 12px;
+    --dial-font-far: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-dial {
+    transform: none;
+    transition: opacity var(--motion-base) linear;
+  }
+}
+
+/* PC：キーボードで直接入れる */
+.time-field .time-field-native {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field[data-invalid='true'] .time-field-native {
+  border-color: var(--red);
+  background: var(--red-faint);
+}

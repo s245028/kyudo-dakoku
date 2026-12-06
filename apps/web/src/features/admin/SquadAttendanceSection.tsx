@@ -18,22 +18,31 @@ const AHEAD_DAYS = 120;
 const shortDate = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 
 /**
- * 強練の参加（取りまとめ）。団体メンバーだけの強練の、参加・欠席の人数と一人ずつの一覧。
+ * 強練の出欠（取りまとめ）。団体メンバーだけの強練の、参加・欠席の人数と一人ずつの一覧。
  * 見られるのは、男子強練＝主将、女子強練＝女子副将、男女合同＝両方（管理者も）
  */
-export function SquadAttendanceSection({ today }: { today: string }) {
+export function SquadAttendanceSection({
+  today,
+  standalone = false,
+}: {
+  today: string;
+  /** 役職の項目として単独で開いたとき（見られる強練がなくても、案内を出す） */
+  standalone?: boolean;
+}) {
   const days = useRemote(
     useCallback(() => loadSquadDays(today, addDays(today, AHEAD_DAYS)), [today]),
   );
   const visible: SquadDay[] = (days.data ?? []).filter((day) => day.canView);
   const [chosen, setChosen] = useState<string | null>(null);
   const current = visible.find((day) => day.id === chosen) ?? visible[0];
-  if (days.data && visible.length === 0) return null;
+  if (days.data && visible.length === 0) {
+    return standalone ? <p className="empty">これから見られる強練の出欠はありません</p> : null;
+  }
 
   return (
-    <section className="squad-attendance" aria-label="強練の参加">
+    <section className="squad-attendance" aria-label="強練の出欠">
       <h3>
-        強練の参加<small>取りまとめ</small>
+        強練の出欠<small>取りまとめ</small>
       </h3>
       {!days.data && !days.error && <Skeleton shape="rows" count={2} />}
       <p className="form-error" role="alert">
