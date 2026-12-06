@@ -53,17 +53,34 @@ export async function saveEvent({ sql, userId, now }: RequestContext, params: Pa
     });
     if (!input.ok) throw new AppError(input.message);
     const { date, event } = input.value;
-    await tx`delete from public.exceptions where date = ${date} and kind = 'event'`;
-    await tx`insert into public.exceptions ${tx({
-      date,
-      member_id: null,
-      kind: 'event',
+    const squad = event.squad ?? null;
+    const row = {
       memo: event.memo,
       event_title: event.title,
       event_deadline: event.deadline,
       event_start_time: event.startTime,
       event_end_time: event.endTime,
       event_shots: event.shots,
+      event_squad: squad,
+    };
+    if (squad) {
+      // 団体メンバーだけの行事は、同じ日・同じ対象のものを書き換える（欠席の連絡を残すため、消して入れ直さない）
+      const [existing] = await tx<{ id: string }[]>`
+        select id from public.exceptions
+        where date = ${date} and kind = 'event' and event_squad = ${squad}`;
+      if (existing) {
+        await tx`update public.exceptions set ${tx(row)} where id = ${existing.id}`;
+        return;
+      }
+    } else {
+      await tx`delete from public.exceptions
+        where date = ${date} and kind = 'event' and event_squad is null`;
+    }
+    await tx`insert into public.exceptions ${tx({
+      date,
+      member_id: null,
+      kind: 'event',
+      ...row,
       created_by: actor.id,
       created_at: now,
     })}`;

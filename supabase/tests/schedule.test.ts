@@ -249,7 +249,14 @@ describe('予定を読む', () => {
     const rows = data as Record<string, unknown>[];
 
     expect(rows).toHaveLength(5);
-    expect(Object.keys(rows[0]!).sort()).toEqual(['gender', 'grade', 'id', 'name', 'status']);
+    expect(Object.keys(rows[0]!).sort()).toEqual([
+      'gender',
+      'grade',
+      'id',
+      'name',
+      'nameKana',
+      'status',
+    ]);
   });
 
   it('承認前の人には名前を返さない', async () => {

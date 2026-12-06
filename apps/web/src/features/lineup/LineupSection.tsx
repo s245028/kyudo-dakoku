@@ -2,18 +2,25 @@ import {
   listParticipants,
   PART_LABELS,
   PARTS,
+  type Part,
+  type Participant,
+  squadPartOf,
+  toInstant,
   practiceParts,
   eventOn,
   weekdayOf,
   selectionResults,
-  type Part,
+  inTrainingPeriod,
+  isAnnounced,
+  mergeRosters,
+  trainingRoster,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadLineupDay } from '../../lib/lineupQueries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
-import { LineupEditor } from './LineupEditor.tsx';
+import { LineupDay, type SquadPlan } from './LineupDay.tsx';
 import { LineupHelp } from './LineupHelp.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
@@ -34,12 +41,19 @@ function helpSeen(): boolean {
 export function LineupSection() {
   const load = useCallback(async () => {
     const day = await loadLineupDay();
-    const selections = (await loadSelections()).filter(
+    const stored = await loadSelections();
+    const selections = stored.filter(
       (selection) => selection.from <= day.date && day.date <= selection.to,
     );
-    const rounds = selections.length
-      ? await loadClubRounds(selections.map((selection) => selection.from).sort()[0]!, day.date)
-      : [];
+    // 強練の期間中の選考。登録メンバー（スタメンと控え）を、選考の結果から決める
+    const trainings = stored.filter((selection) => inTrainingPeriod(selection, day.date));
+    const firstDate = [...selections, ...trainings].map((selection) => selection.from).sort()[0];
+    const rounds = firstDate ? await loadClubRounds(firstDate, day.date) : [];
+    const rosters = mergeRosters(
+      trainings.map((selection) =>
+        trainingRoster(selection, selectionResults(selection, rounds, day.date)),
+      ),
+    );
     const all = new Set(
       selections.flatMap((selection) => selection.members.map((member) => member.memberId)),
     );
@@ -66,10 +80,13 @@ export function LineupSection() {
       selectionActive: selections.length > 0,
       selectionCompleted: new Set([...all].filter((id) => !pending.has(id))),
       selectionProgress: progress,
+      trainingActive: trainings.length > 0,
+      // メンバーを発表した日になったか。それまで、強練の立ち順は公開できない
+      trainingAnnounced: trainings.some((selection) => isAnnounced(selection, day.date)),
+      rosters,
     };
   }, []);
   const { data, error, reload } = useRemote(load);
-  const [chosen, setChosen] = useState<Part | null>(null);
   // 初めて開いたときだけ、使い方を自動で出す（端末ごと）
   const [helpOpen, setHelpOpen] = useState(() => !helpSeen());
   useEffect(() => {
@@ -98,17 +115,44 @@ export function LineupSection() {
       participants.some((entry) => entry.part === part) ||
       data?.lineups.some((lineup) => lineup.part === part),
   );
+  /** 今日の強練（団体メンバーだけ）。団体メンバーを、立ち順に並べる人として扱う */
+  const squads: SquadPlan[] = (data?.squads ?? []).flatMap((squadToday): SquadPlan[] => {
+    if (!data) return [];
+    return [
+      {
+        part: squadPartOf(squadToday.event.squad),
+        event: squadToday.event,
+        pool: squadToday.members.flatMap((id): Participant[] => {
+          const person = data.members.find((member) => member.id === id);
+          if (!person) return [];
+          return [
+            {
+              person,
+              part: 'whole',
+              status: squadToday.absent.includes(id) ? 'absent' : 'expected',
+              pending: false,
+              inRoom: false,
+              // 強練は出欠の判定がないので、集合時間を過ぎても「道場にいない」にはしない
+              startsAt: toInstant(data.date, squadToday.event.startTime),
+              gatherAt: toInstant(data.date, '23:59'),
+            },
+          ];
+        }),
+      },
+    ];
+  });
   const joiningIn = (part: Part) =>
     participants.filter((entry) => entry.part === part && entry.status !== 'absent').length;
-  const current = chosen && parts.includes(chosen) ? chosen : parts[0];
+  const twoParts = parts.length === 2 && parts[0] === 'first' && parts[1] === 'second';
   return (
-    <>
+    <div className="lineup-page" data-wide={twoParts}>
       <div className="lineup-head">
         <h2>
           立ち順
           <small>
             {data ? dateWithWeekday(data.date) : '今日'}
-            {current && `（参加${joiningIn(current)}人）`}
+            {parts.length > 0 &&
+              `（${parts.map((part) => `${PART_LABELS[part]}${joiningIn(part)}人`).join('・')}）`}
           </small>
         </h2>
         <button
@@ -119,8 +163,13 @@ export function LineupSection() {
         >
           <span aria-hidden="true">↻</span>
         </button>
-        <button type="button" className="small secondary" onClick={() => setHelpOpen(true)}>
-          <span aria-hidden="true">？</span>使い方
+        <button
+          type="button"
+          className="lineup-icon-button"
+          aria-label="使い方"
+          onClick={() => setHelpOpen(true)}
+        >
+          <span aria-hidden="true">？</span>
         </button>
       </div>
       <p className="form-error" role="alert">
@@ -128,50 +177,32 @@ export function LineupSection() {
       </p>
       {!data && !error && <Skeleton shape="blocks" />}
       {data && parts.length === 0 && <p className="empty">今日は練習日ではありません</p>}
-      {parts.length > 1 && (
-        <div className="part-menu">
-          {parts.map((part) => (
-            <button
-              key={part}
-              type="button"
-              className={part === current ? 'small' : 'small secondary'}
-              aria-pressed={part === current}
-              onClick={() => setChosen(part)}
-            >
-              {PART_LABELS[part]}（{joiningIn(part)}人）
-            </button>
-          ))}
-        </div>
+      {data && parts.length > 0 && (
+        <LineupDay
+          date={data.date}
+          parts={[...parts, ...squads.map((entry) => entry.part)]}
+          squads={squads}
+          participants={participants}
+          members={data.members}
+          selectionAll={data.selectionAll}
+          selectionPending={data.selectionPending}
+          selectionCompleted={data.selectionCompleted}
+          selectionProgress={data.selectionProgress}
+          selectionActive={data.selectionActive}
+          trainingActive={data.trainingActive}
+          trainingAnnounced={data.trainingAnnounced}
+          rosters={data.rosters}
+          lineups={data.lineups}
+          // 土曜と行事の日は立ち、ほかは的割りから始める
+          defaultFormat={
+            weekdayOf(data.date) === SATURDAY || eventOn(data.date, data.exceptions)
+              ? 'groups'
+              : 'targets'
+          }
+          onSaved={reload}
+        />
       )}
-      {/* 区分を切り替えても、編集中の内容が残るように隠すだけにする */}
-      {data &&
-        parts.map((part) => {
-          const inPart = participants.filter((entry) => entry.part === part);
-          return (
-            <div key={part} hidden={part !== current}>
-              <LineupEditor
-                date={data.date}
-                part={part}
-                participants={inPart}
-                members={data.members}
-                selectionAll={data.selectionAll}
-                selectionPending={data.selectionPending}
-                selectionCompleted={data.selectionCompleted}
-                selectionProgress={data.selectionProgress}
-                selectionActive={data.selectionActive}
-                saved={data.lineups.find((lineup) => lineup.part === part) ?? null}
-                // 土曜と行事の日は立ち、ほかは的割りから始める
-                defaultFormat={
-                  weekdayOf(data.date) === SATURDAY || eventOn(data.date, data.exceptions)
-                    ? 'groups'
-                    : 'targets'
-                }
-                onSaved={reload}
-              />
-            </div>
-          );
-        })}
       <LineupHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
-    </>
+    </div>
   );
 }

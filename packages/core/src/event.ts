@@ -6,6 +6,16 @@ export const EVENT_TITLE_MAX_LENGTH = 30;
 export const EVENT_MEMO_MAX_LENGTH = 200;
 export const EVENT_MAX_SHOTS = 200;
 
+/** 団体メンバーだけの行事（強練）の対象。男子・女子・男女合同 */
+export const SQUAD_SCOPES = ['male', 'female', 'both'] as const;
+export type SquadScope = (typeof SQUAD_SCOPES)[number];
+
+export const SQUAD_SCOPE_LABELS: Record<SquadScope, string> = {
+  male: '男子',
+  female: '女子',
+  both: '男女合同',
+};
+
 export type PracticeEvent = {
   title: string;
   /** 集合時刻。これを過ぎた入室は遅刻 */
@@ -17,6 +27,11 @@ export type PracticeEvent = {
   shots: number | null;
   /** 練習の内容。なければ空 */
   memo: string;
+  /**
+   * 参加する人。なければ（null）全員で、その日の練習を置き換える。
+   * 団体メンバーだけの行事（強練）は、その日の練習を置き換えず、同じ日に2つある形になる
+   */
+  squad?: SquadScope | null;
 };
 
 export type EventInput = { date: PracticeDate; event: PracticeEvent };
@@ -37,9 +52,12 @@ export function validateEvent(
   const deadline = text(input['deadline']);
   const startTime = text(input['startTime']);
   const endTime = text(input['endTime']) || null;
+  const participants = text(input['participants']) || 'all';
+  const squad = SQUAD_SCOPES.find((scope) => scope === participants) ?? null;
   const rawShots = text(input['shots']);
   const shots = rawShots === '' ? null : Number(rawShots);
 
+  if (participants !== 'all' && !squad) return invalid('参加する人の指定が正しくありません。');
   if (!isPracticeDate(date)) return invalid('日付を入れてください。');
   if (!options.allowPast && date < options.today) {
     return invalid('今日より前の予定は、主将か管理者が変えます。');
@@ -67,6 +85,7 @@ export function validateEvent(
         endTime,
         shots,
         memo: text(input['memo']).slice(0, EVENT_MEMO_MAX_LENGTH),
+        squad,
       },
     },
   };

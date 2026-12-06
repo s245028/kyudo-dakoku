@@ -11,10 +11,14 @@ import {
   lineupColumnCount,
   lineupColumnWarnings,
   lineupWarnings,
+  moveBetweenLineups,
   moveInLineup,
   SEPARATED_ROLES,
   swapInLineup,
   validateLineup,
+  isSquadPart,
+  squadPartOf,
+  squadScopeOfPart,
   type LineupGroups,
 } from './lineup.ts';
 import type { Grade, Role } from './member.ts';
@@ -56,6 +60,7 @@ const entry = (
   pending: false,
   inRoom: false,
   startsAt: toInstant(MONDAY, '17:30'),
+  gatherAt: toInstant(MONDAY, '17:00'),
 });
 
 const many = (count: number) =>
@@ -120,12 +125,13 @@ describe('参加者', () => {
 
 describe('道場にいない人', () => {
   const start = toInstant(MONDAY, '17:30');
+  const gather = toInstant(MONDAY, '17:00');
 
-  it('練習が始まったあと、道場にいない参加者を指す', () => {
-    expect(isAway(entry('m1'), new Date(start.getTime() - 1))).toBe(false);
-    expect(isAway(entry('m1'), start)).toBe(true);
-    expect(isAway({ ...entry('m1'), inRoom: true }, start)).toBe(false);
-    expect(isAway(entry('m1', { status: 'absent' }), start)).toBe(false);
+  it('集合時間を過ぎたあと、道場にいない参加者を指す（その前はふつうの候補）', () => {
+    expect(isAway(entry('m1'), new Date(gather.getTime() - 1))).toBe(false);
+    expect(isAway(entry('m1'), gather)).toBe(true);
+    expect(isAway({ ...entry('m1'), inRoom: true }, gather)).toBe(false);
+    expect(isAway(entry('m1', { status: 'absent' }), gather)).toBe(false);
   });
 
   it('練習の終了後に入室した人は欠席にする', () => {
@@ -229,7 +235,7 @@ describe('手で直す', () => {
     const roles: Record<string, Role> = { a: 'captain', b: 'chief_manager', c: 'vice' };
 
     expect(lineupWarnings('targets', [['a', 'b', 'c']], (id) => roles[id])).toEqual([
-      '大前に主将と主務がいます',
+      '四役が2人。できれば別の的に',
     ]);
   });
 });
@@ -450,12 +456,115 @@ describe('注意のある列', () => {
   it('同じ立ちに幹部が2人いる列の番号と文を返す', () => {
     const groups = [['a'], ['captain', 'men_vice_captain'], ['v1']];
     expect(lineupColumnWarnings('groups', groups, roleOf)).toEqual([
-      { column: 1, message: '2立ち目に主将と男子副将がいます' },
+      { column: 1, strength: 'soft', message: '四役が2人。できれば別の立ちに' },
     ]);
-    expect(lineupWarnings('groups', groups, roleOf)).toEqual(['2立ち目に主将と男子副将がいます']);
+    expect(lineupWarnings('groups', groups, roleOf)).toEqual(['四役が2人。できれば別の立ちに']);
+  });
+
+  it('副務は赤（hard）、四役は黄色（soft）。名字を入れられる', () => {
+    const roles: Record<string, Role> = { a: 'vice', b: 'vice', c: 'captain', d: 'chief_manager' };
+    const names: Record<string, string> = {
+      a: '伊藤 拓海',
+      b: '中村 莉子',
+      c: '高橋 彩香',
+      d: '鈴木 翔太',
+    };
+    expect(
+      lineupColumnWarnings(
+        'groups',
+        [
+          ['a', 'b'],
+          ['c', 'd'],
+        ],
+        (id) => roles[id],
+        (id) => names[id],
+      ),
+    ).toEqual([
+      { column: 0, strength: 'hard', message: '副務が2人（伊藤・中村）。別の立ちにしてください' },
+      { column: 1, strength: 'soft', message: '四役が2人（高橋・鈴木）。できれば別の立ちに' },
+    ]);
   });
 
   it('注意がなければ空', () => {
     expect(lineupColumnWarnings('groups', [['captain'], ['v1']], roleOf)).toEqual([]);
+  });
+});
+
+describe('強練の立ち順の区分', () => {
+  it('対象ごとに区分があり、区分から対象に戻せる', () => {
+    expect(squadPartOf('male')).toBe('squad_male');
+    expect(squadScopeOfPart('squad_both')).toBe('both');
+    expect(isSquadPart('squad_female')).toBe(true);
+    expect(isSquadPart('first')).toBe(false);
+  });
+
+  it('強練の区分で保存の内容を確かめられる。知らない区分は断る', () => {
+    const groups = [['11111111-1111-1111-1111-111111111111']];
+    expect(
+      validateLineup({ part: 'squad_male', format: 'groups', groups, published: false }),
+    ).toMatchObject({ ok: true, value: { part: 'squad_male' } });
+    expect(
+      validateLineup({ part: 'squad', format: 'groups', groups, published: false }),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe('前半と後半の間で札を動かす', () => {
+  const first = [['a', 'b'], ['c']];
+  const second = [['x', 'y']];
+
+  it('札の上に落とすと入れ替わり、相手は元の場所へ行く', () => {
+    expect(
+      moveBetweenLineups({
+        from: first,
+        to: second,
+        toFormat: 'groups',
+        memberId: 'b',
+        target: { type: 'tag', memberId: 'x' },
+      }),
+    ).toEqual({ from: [['a', 'x'], ['c']], to: [['b', 'y']] });
+  });
+
+  it('札の間や列の最後なら、入れる。元の板からは外れる', () => {
+    expect(
+      moveBetweenLineups({
+        from: first,
+        to: second,
+        toFormat: 'groups',
+        memberId: 'c',
+        target: { type: 'column', index: 0 },
+      }),
+    ).toEqual({ from: [['a', 'b'], []], to: [['x', 'y', 'c']] });
+    expect(
+      moveBetweenLineups({
+        from: first,
+        to: second,
+        toFormat: 'groups',
+        memberId: 'a',
+        target: { type: 'tag', memberId: 'x', side: 'after' },
+      }),
+    ).toEqual({ from: [['b'], ['c']], to: [['x', 'a', 'y']] });
+  });
+
+  it('置き場に落とすと、元の板から外すだけ。いっぱいの立ちには入れない', () => {
+    expect(
+      moveBetweenLineups({
+        from: first,
+        to: second,
+        toFormat: 'groups',
+        memberId: 'a',
+        target: { type: 'bench' },
+      }),
+    ).toEqual({ from: [['b'], ['c']], to: second });
+    const full = [['1', '2', '3', '4', '5', '6', '7', '8']];
+    expect(
+      moveBetweenLineups({
+        from: first,
+        to: full,
+        toFormat: 'groups',
+        memberId: 'a',
+        target: { type: 'column', index: 0 },
+      }),
+    ).toBeNull();
   });
 });

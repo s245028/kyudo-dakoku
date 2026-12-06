@@ -2,7 +2,9 @@
 import type {
   Koma,
   Lineup,
-  Part,
+  LineupPart,
+  PracticeEvent,
+  SquadScope,
   Person,
   PracticeException,
   PracticeRule,
@@ -11,7 +13,7 @@ import type {
 import { ApiError, callFunction, OFFLINE_MESSAGE } from './api.ts';
 
 export type SavedLineup = Lineup & {
-  part: Part;
+  part: LineupPart;
   updatedAt: string;
   /** 保存した部員の名前。管理者ログインなら null */
   updatedBy: string | null;
@@ -25,6 +27,13 @@ type LineupDayReply = {
   exceptions: Pick<PracticeException, 'date' | 'memberId' | 'kind' | 'approval' | 'event'>[];
   punches: { memberId: string; at: string; kind: Punch['kind']; canceledAt: string | null }[];
   lineups: SavedLineup[];
+  /** 今日の強練（団体メンバーだけ。対象ごとに最大3つ）と、団体メンバー・欠席を連絡した人 */
+  squads: {
+    id: string;
+    event: PracticeEvent & { squad: SquadScope };
+    members: string[];
+    absent: string[];
+  }[];
 };
 
 /** 今日の参加者を決めるのに必要なものと、保存した立ち順。連絡の理由は含まれない。 */

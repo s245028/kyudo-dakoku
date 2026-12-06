@@ -10,7 +10,7 @@ import {
 } from './actions/attendance.ts';
 import { deleteRule, savePenaltyType, saveRule, updateSettings } from './actions/configuration.ts';
 import { saveHits } from './actions/hits.ts';
-import { deleteClubTachi, saveClubTachi } from './actions/club-tachi.ts';
+import { deleteClubTachi, saveClubTachi, swapClubMembers } from './actions/club-tachi.ts';
 import { compareSelectionMembers, deleteSelection, saveSelection } from './actions/selections.ts';
 import { join, unjoin } from './actions/join.ts';
 import { setKoma } from './actions/koma.ts';
@@ -29,6 +29,7 @@ import { pushConfig, pushSubscribe, pushUnsubscribe } from './actions/push.ts';
 import { register } from './actions/register.ts';
 import { scan, undoScan } from './actions/scan.ts';
 import { addSchedule, deleteSchedule, saveEvent } from './actions/schedule.ts';
+import { setSquadAbsence } from './actions/squad.ts';
 import { claimTransfer, createTransferCode } from './actions/transfer.ts';
 import { changeGeneration, promoteGrades } from './actions/yearly.ts';
 import type { Params } from './params.ts';
@@ -48,6 +49,7 @@ export const ACTIONS = {
   'submit-notice': submitNotice,
   'cancel-notice': cancelNotice,
   'submit-koma-change': submitKomaChange,
+  'squad-absence': setSquadAbsence,
   'cancel-koma-change': cancelKomaChange,
   'push-config': pushConfig,
   'push-subscribe': pushSubscribe,
@@ -56,6 +58,7 @@ export const ACTIONS = {
   'save-hits': saveHits,
   'club-tachi-save': saveClubTachi,
   'club-tachi-delete': deleteClubTachi,
+  'club-swap': swapClubMembers,
   'selection-save': saveSelection,
   'selection-delete': deleteSelection,
   'selection-compare': compareSelectionMembers,

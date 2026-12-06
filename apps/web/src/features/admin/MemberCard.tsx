@@ -69,10 +69,44 @@ export function MemberCard({ member, viewerIsAdmin, sending, run }: MemberCardPr
         ) : (
           <>
             <form className="form" onSubmit={(event) => void save(event)}>
-              <label>
-                名前
-                <input name="name" defaultValue={member.name} maxLength={30} required />
-              </label>
+              <div className="name-fields">
+                <label>
+                  苗字
+                  <input
+                    name="familyName"
+                    defaultValue={member.familyName ?? member.name.split(' ')[0]}
+                    maxLength={14}
+                    required
+                  />
+                </label>
+                <label>
+                  名前
+                  <input
+                    name="givenName"
+                    defaultValue={member.givenName ?? member.name.split(' ').slice(1).join('')}
+                    maxLength={14}
+                    required
+                  />
+                </label>
+                <label>
+                  苗字のふりがな
+                  <input
+                    name="familyKana"
+                    defaultValue={member.familyKana ?? ''}
+                    maxLength={20}
+                    placeholder="例：しまね"
+                  />
+                </label>
+                <label>
+                  名前のふりがな
+                  <input
+                    name="givenKana"
+                    defaultValue={member.givenKana ?? ''}
+                    maxLength={20}
+                    placeholder="例：たろう"
+                  />
+                </label>
+              </div>
               <label>
                 学年
                 <select name="grade" defaultValue={member.grade}>

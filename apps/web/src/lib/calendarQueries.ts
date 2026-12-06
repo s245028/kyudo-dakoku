@@ -6,6 +6,10 @@ import {
   type Judgement,
   type Month,
   type PracticeException,
+  type SquadAttendee,
+  type SquadDay,
+  type PracticeEvent,
+  type SquadScope,
 } from '@kyudo/core';
 import { read } from './queries.ts';
 import { supabase } from './supabase.ts';
@@ -15,6 +19,8 @@ export type MonthRecords = {
   exceptions: PracticeException[];
   attendance: CalendarAttendance[];
   penalties: CalendarPenalty[];
+  /** この月の強練（団体メンバーだけ）。自分が団体メンバーか、欠席を連絡したかを添える */
+  squadDays: SquadDay[];
 };
 
 type ExceptionRow = Omit<PracticeException, 'contactedAt' | 'event' | 'selfSubmitted'> & {
@@ -25,16 +31,18 @@ type ExceptionRow = Omit<PracticeException, 'contactedAt' | 'event' | 'selfSubmi
   startTime: string | null;
   endTime: string | null;
   shots: number | null;
+  squad: SquadScope | null;
 };
 
 const EXCEPTION_COLUMNS =
-  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots';
+  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad';
 
 /** データベースの時刻は秒まであるので、`HH:mm` にそろえる */
 const clock = (time: string) => time.slice(0, 5);
 
 function toException(row: ExceptionRow): PracticeException {
-  const { createdBy, title, deadline, startTime, endTime, shots, contactedAt, ...rest } = row;
+  const { createdBy, title, deadline, startTime, endTime, shots, squad, contactedAt, ...rest } =
+    row;
   const event =
     rest.kind === 'event' && title && deadline && startTime
       ? {
@@ -44,6 +52,7 @@ function toException(row: ExceptionRow): PracticeException {
           endTime: endTime ? clock(endTime) : null,
           shots,
           memo: rest.memo,
+          squad,
         }
       : null;
   return {
@@ -59,7 +68,7 @@ export async function loadMonthRecords(memberId: string, month: Month): Promise<
   const dates = monthDates(month);
   const from = dates[0] ?? `${month}-01`;
   const to = dates.at(-1) ?? from;
-  const [exceptions, attendance, penalties] = await Promise.all([
+  const [exceptions, attendance, penalties, squadDays] = await Promise.all([
     read<ExceptionRow[]>(() =>
       supabase()
         .from('exceptions')
@@ -85,8 +94,9 @@ export async function loadMonthRecords(memberId: string, month: Month): Promise<
         .gte('practice_date', from)
         .lte('practice_date', to),
     ),
+    loadSquadDays(from, to),
   ]);
-  return { month, exceptions: exceptions.map(toException), attendance, penalties };
+  return { month, exceptions: exceptions.map(toException), attendance, penalties, squadDays };
 }
 
 /** 出欠の記録がある、いちばん古い日。なければ null */
@@ -101,3 +111,18 @@ export async function loadFirstRecordDate(memberId: string): Promise<string | nu
   );
   return rows[0]?.date ?? null;
 }
+
+/** 強練の一覧。団体メンバーの印は、本人についてだけ返る */
+export const loadSquadDays = (from: string, to: string) =>
+  read<SquadDay[]>(() => supabase().rpc('squad_days', { p_from: from, p_to: to }));
+
+/** 強練の参加・欠席の一覧（取りまとめ）。見られない人には null */
+export type SquadAttendance = {
+  id: string;
+  date: string;
+  event: PracticeEvent & { squad: SquadScope };
+  members: SquadAttendee[];
+};
+
+export const loadSquadAttendance = (id: string) =>
+  read<SquadAttendance | null>(() => supabase().rpc('squad_attendance', { p_id: id }));

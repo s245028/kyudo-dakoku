@@ -62,6 +62,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
           noticeDays: view.noticeDays,
           komaDays: view.komaDays,
           joinDays: view.joinDays,
+          squadDays: loaded.squadDays,
         },
         month,
       )
@@ -158,7 +159,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
           <CalendarLegend />
         </div>
       )}
-      {mode === 'calendar' && sheet && day?.tap && loaded && (
+      {mode === 'calendar' && sheet && day && (day.tap || day.squads.length > 0) && loaded && (
         <DayDetail
           key={sheet.id}
           open={sheet.open}
@@ -169,7 +170,10 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
           join={view.joinDays.find((candidate) => candidate.date === day.date)}
           attendance={loaded.attendance.find((entry) => entry.date === day.date)}
           penalties={loaded.penalties.filter((entry) => entry.date === day.date)}
+          squads={loaded.squadDays.filter((entry) => entry.date === day.date)}
+          today={today}
           onChanged={changed}
+          onSquadChanged={() => void records.reload()}
           onClose={() => setSheet((previous) => previous && { ...previous, open: false })}
         />
       )}

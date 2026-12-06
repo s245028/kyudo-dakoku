@@ -118,6 +118,7 @@ describe('行事の入力', () => {
           endTime: null,
           shots: null,
           memo: '的前',
+          squad: null,
         },
       },
     });

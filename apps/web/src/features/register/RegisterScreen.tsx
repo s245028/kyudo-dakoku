@@ -63,10 +63,51 @@ export function RegisterScreen({ onRegistered, onTransferred }: RegisterScreenPr
             required
           />
         </label>
-        <label>
-          名前
-          <input name="name" autoComplete="name" placeholder="例：島根 太郎" required />
-        </label>
+        <div className="name-fields">
+          <label>
+            苗字
+            <input
+              name="familyName"
+              autoComplete="family-name"
+              maxLength={14}
+              placeholder="例：島根"
+              required
+            />
+          </label>
+          <label>
+            名前
+            <input
+              name="givenName"
+              autoComplete="given-name"
+              maxLength={14}
+              placeholder="例：太郎"
+              required
+            />
+          </label>
+          <label>
+            苗字のふりがな
+            <input
+              name="familyKana"
+              autoComplete="off"
+              maxLength={20}
+              placeholder="例：しまね"
+              required
+            />
+          </label>
+          <label>
+            名前のふりがな
+            <input
+              name="givenKana"
+              autoComplete="off"
+              maxLength={20}
+              placeholder="例：たろう"
+              required
+            />
+          </label>
+        </div>
+        <p className="hint">
+          苗字と名前は、分けて入れてください（空白はいりません）。ふりがなは、ひらがなで入れます。
+        </p>
         <fieldset className="segmented">
           <legend>性別</legend>
           {GENDERS.map((gender) => (

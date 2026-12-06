@@ -1,18 +1,28 @@
 import {
   addDays,
   archersFromLineup,
+  isSquadPart,
   PART_LABELS,
   selectionResults,
+  SQUAD_PARTS,
+  SQUAD_SCOPE_LABELS,
+  squadLabel,
+  squadPartOf,
+  squadScopeOfPart,
   SUPPLEMENT_TACHI_BASE,
   type ClubRound,
   type Part,
+  type SquadDay,
+  type SquadPart,
 } from '@kyudo/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { loadSquadDays } from '../../lib/calendarQueries.ts';
 import {
   loadClubRounds,
   loadPublishedClubLineups,
   loadSelections,
+  type PublishedClubLineup,
   type StoredClubRound,
 } from '../../lib/clubTachiQueries.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
@@ -20,14 +30,18 @@ import { loadDirectory, type DirectoryEntry } from '../../lib/queries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { RoundEditor } from './RoundEditor.tsx';
-import { draftKey, roundProgress, type SaveState } from './roundSupport.ts';
+import { SquadRecorder } from './SquadRecorder.tsx';
+import { SwapBoard } from './SwapBoard.tsx';
+import { draftKey, recordingState, roundProgress, type SaveState } from './roundSupport.ts';
 import type { SelectionMark } from './RoundTable.tsx';
 
 type DayData = {
   rounds: StoredClubRound[];
   directory: DirectoryEntry[];
   /** 公開された立ち順。区分ごと */
-  lineups: { part: Part; groups: string[][] }[];
+  lineups: PublishedClubLineup[];
+  /** その日の強練（団体メンバーだけ。対象ごと） */
+  squadDays: SquadDay[];
   selectionNames: string[];
   /** 名前の下に出す、選考での状態 */
   marks: ReadonlyMap<string, SelectionMark>;
@@ -45,6 +59,8 @@ const PART_ORDER: readonly Part[] = ['first', 'second', 'whole'];
 
 export function ClubTachiSection({ today }: { today: string }) {
   const [date, setDate] = useState(today);
+  /** 記録する練習。ふだんの練習か、その日の強練（団体メンバーだけ）の1つ */
+  const [view, setView] = useState<'regular' | SquadPart>('regular');
   const [chosen, setChosen] = useState<{ part: Part | null; tachi: number }>({
     part: null,
     tachi: 1,
@@ -70,11 +86,12 @@ export function ClubTachiSection({ today }: { today: string }) {
     });
   }, []);
   const load = useCallback(async (): Promise<DayData> => {
-    const [rounds, directory, lineups, selections] = await Promise.all([
+    const [rounds, directory, lineups, selections, squadDays] = await Promise.all([
       loadClubRounds(date),
       loadDirectory(),
       loadPublishedClubLineups(date),
       loadSelections(),
+      loadSquadDays(date, date),
     ]);
     // 選考の期間中の人の進み具合を調べる
     const relevant = selections.filter(
@@ -100,6 +117,7 @@ export function ClubTachiSection({ today }: { today: string }) {
       rounds,
       directory,
       lineups,
+      squadDays,
       selectionNames: selections
         .filter((selection) => selection.from <= date && date <= selection.to)
         .map((selection) => selection.name),
@@ -112,7 +130,10 @@ export function ClubTachiSection({ today }: { today: string }) {
   }, [changes, reload]);
 
   const regularRounds = useMemo(
-    () => data?.rounds.filter((round) => round.tachi < SUPPLEMENT_TACHI_BASE) ?? [],
+    () =>
+      data?.rounds.filter(
+        (round) => round.tachi < SUPPLEMENT_TACHI_BASE && !isSquadPart(round.part),
+      ) ?? [],
     [data],
   );
   const states = Object.values(saveStates);
@@ -129,7 +150,9 @@ export function ClubTachiSection({ today }: { today: string }) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [overall]);
-  const hasDayParts = !!data && (data.lineups.length > 0 || regularRounds.length > 0);
+  const hasDayParts =
+    !!data &&
+    (data.lineups.some((lineup) => !isSquadPart(lineup.part)) || regularRounds.length > 0);
   // その日の区分。立ち順か記録がある区分を、前半 → 後半 → 全体の順に出す。何もない日は、選んだ区分
   const dayParts: Part[] = hasDayParts
     ? PART_ORDER.filter(
@@ -181,6 +204,22 @@ export function ClubTachiSection({ today }: { today: string }) {
     supplemental: false,
     archers: archersFromLineup(groupsOf(part)[tachi - 1] ?? [], names),
   });
+  // 強練の並べ方で作った立ち順（部員全員の日）には、スタメンと控えの入れ替えを出す
+  const swapLineup = data?.lineups.find((lineup) => lineup.part === part);
+  const swapState = recordingState(roundsOf(part), swapLineup?.groups.length ?? 0);
+  /** その日の強練（団体メンバーだけ）の区分。立ち順・記録・予定のどれかがあるもの */
+  const squadParts: SquadPart[] = data
+    ? SQUAD_PARTS.filter(
+        (candidate) =>
+          data.lineups.some((lineup) => lineup.part === candidate) ||
+          data.rounds.some((round) => round.part === candidate) ||
+          data.squadDays.some((day) => squadPartOf(day.event.squad) === candidate),
+      )
+    : [];
+  const squadLabelOf = (target: SquadPart) => {
+    const day = data?.squadDays.find((entry) => squadPartOf(entry.event.squad) === target);
+    return day ? squadLabel(day.event) : `${SQUAD_SCOPE_LABELS[squadScopeOfPart(target)]}強練`;
+  };
   const tachiSummary = (target: Part, number: number) => {
     const saved = roundsOf(target).filter((round) => round.tachi === number);
     const people = Math.max(
@@ -233,7 +272,44 @@ export function ClubTachiSection({ today }: { today: string }) {
       </div>
       {error && <p className="form-error">{error}</p>}
       {!data && !error && <Skeleton shape="blocks" />}
-      {data && (
+      {data && squadParts.length > 0 && (
+        <div className="seg club-view" role="group" aria-label="記録する練習">
+          <button
+            type="button"
+            className={view === 'regular' ? 'seg-current' : undefined}
+            aria-pressed={view === 'regular'}
+            onClick={() => setView('regular')}
+          >
+            団練
+          </button>
+          {squadParts.map((squadPart) => (
+            <button
+              key={squadPart}
+              type="button"
+              className={view === squadPart ? 'seg-current' : undefined}
+              aria-pressed={view === squadPart}
+              onClick={() => setView(squadPart)}
+            >
+              {squadLabelOf(squadPart)}
+            </button>
+          ))}
+        </div>
+      )}
+      {data && view !== 'regular' && squadParts.includes(view) && (
+        <SquadRecorder
+          date={date}
+          part={view}
+          label={squadLabelOf(view)}
+          lineup={data.lineups.find((lineup) => lineup.part === view)}
+          rounds={data.rounds.filter((round) => round.part === view)}
+          allRounds={data.rounds}
+          directory={data.directory}
+          marks={data.marks}
+          reload={reload}
+          onStatus={onStatus}
+        />
+      )}
+      {data && (view === 'regular' || !squadParts.includes(view)) && (
         <div className="club-recorder-work">
           <nav className="club-tachi-list" aria-label="立ち">
             {!hasDayParts && (
@@ -349,6 +425,23 @@ export function ClubTachiSection({ today }: { today: string }) {
                 <small>この立ちだけに足します</small>
               </button>
             </div>
+            {swapLineup?.training &&
+              swapLineup.roster &&
+              swapState.startedRound > 0 &&
+              !swapState.midRound && (
+                <SwapBoard
+                  date={date}
+                  part={part}
+                  kind={swapLineup.training}
+                  groups={swapLineup.groups}
+                  roster={swapLineup.roster}
+                  allRounds={data.rounds}
+                  partRounds={roundsOf(part)}
+                  lastRound={swapState.startedRound}
+                  nameOf={(id) => names.get(id) ?? ''}
+                  reload={reload}
+                />
+              )}
             <p className="club-key-help">
               キーボード：<kbd>←</kbd>
               <kbd>↑</kbd>

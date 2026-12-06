@@ -1,9 +1,15 @@
 // 部の立ちと選考の計算。DB や画面には触れない
 import { isPracticeDate, type PracticeDate } from './date.ts';
-import { GROUP_SIZE, MAX_GROUP_SIZE, groupPositionName } from './lineup.ts';
+import {
+  GROUP_SIZE,
+  isSquadPart,
+  LINEUP_PARTS,
+  MAX_GROUP_SIZE,
+  groupPositionName,
+  type LineupPart,
+} from './lineup.ts';
 import type { Gender } from './member.ts';
 import { SHOTS_PER_ROW, type Shot, type HitTally } from './hit.ts';
-import { PARTS, type Part } from './practice.ts';
 import { invalid, type Validated } from './validation.ts';
 
 export const SELECTION_GENDERS = ['male', 'female', 'both'] as const;
@@ -26,7 +32,8 @@ export type ClubArcher = {
 export type ClubRound = {
   date: PracticeDate;
   /** 区分（前半・後半・全体）。立ちの番号は区分ごとに1から数える */
-  part: Part;
+  /** 区分（前半・後半・全体と、強練＝団体メンバーだけの練習） */
+  part: LineupPart;
   tachi: number;
   round: number;
   supplemental: boolean;
@@ -45,8 +52,22 @@ export type SelectionMember = {
   selected: boolean;
 };
 
+/** 大会。名前と、開催の期間（1日だけの大会は from と to が同じ） */
+export type Tournament = { name: string; from: PracticeDate; to: PracticeDate };
+
+/** スタメン（何人立ち）の範囲 */
+export const STARTERS_RANGE = { min: 3, max: 9 } as const;
+/** 登録するメンバーの人数の範囲 */
+export const PLACES_RANGE = { min: 3, max: 12 } as const;
+/** 1つの選考に書ける大会の数 */
+export const MAX_TOURNAMENTS = 6;
+
 export type Selection = {
   id: string;
+  /** 大会（男子の選考と女子の選考の組）の id。同じ大会の選考は同じ id */
+  groupId: string;
+  /** 大会の名前。大会の中の選考で共通 */
+  groupName: string;
   name: string;
   gender: SelectionGender;
   from: PracticeDate;
@@ -57,12 +78,23 @@ export type Selection = {
   includeCompleted: boolean;
   supplementUntil: PracticeDate;
   memo: string;
+  /** 目指す大会。強練は、強練の開始日から最後の大会の最終日まで */
+  tournaments: Tournament[];
+  /** 強練の開始日。大会がなければ null */
+  trainingFrom: PracticeDate | null;
+  /** スタメン（何人立ち）。決めていなければ null。登録メンバー（places）のうち上位がスタメン */
+  starters: number | null;
+  /**
+   * メンバー発表の日。この日になるまで、登録メンバーを部員に見せない（強練の参加・期間中の後半への変更・強練の立ち順）。
+   * 決めていなければ null（ずっと発表前）
+   */
+  announceOn: PracticeDate | null;
   members: SelectionMember[];
 };
 
 export const SELECTION_STATUS = {
   finished: '終了',
-  qualified: '規定OK',
+  qualified: '下限OK',
   remaining: 'あと',
   insufficient: '不足',
   supplementing: '補充中',
@@ -75,6 +107,9 @@ export type SelectionStatus = keyof typeof SELECTION_STATUS;
  */
 export const SUPPLEMENT_TACHI_BASE = 100;
 
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
 const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
@@ -86,7 +121,7 @@ export function validateClubRound(input: unknown): Validated<ClubRound> {
   if (
     typeof raw['date'] !== 'string' ||
     !isPracticeDate(raw['date']) ||
-    !PARTS.some((part) => part === raw['part']) ||
+    !LINEUP_PARTS.some((part) => part === raw['part']) ||
     !positiveInteger(raw['tachi']) ||
     !positiveInteger(raw['round']) ||
     typeof raw['supplemental'] !== 'boolean' ||
@@ -145,7 +180,7 @@ export function memberClubRows(rounds: readonly ClubRound[], memberId: string): 
 }
 
 /** 数える順番の区分。前半 → 後半 → 全体 */
-const PART_ORDER: readonly Part[] = ['first', 'second', 'whole'];
+const PART_ORDER: readonly LineupPart[] = LINEUP_PARTS;
 
 /** 日付 → 区分（前半・後半・全体）→ 立ち → 回 の順 */
 export function compareClubRounds(a: ClubRound, b: ClubRound): number {
@@ -196,8 +231,50 @@ export function withPositions(archers: readonly ClubArcher[]): ClubArcher[] {
   }));
 }
 
+/** 大会・強練の開始日・スタメンの設定を確かめる。問題があれば、その文 */
+function validateTraining(input: Selection): string | null {
+  if (!Array.isArray(input.tournaments) || input.tournaments.length > MAX_TOURNAMENTS) {
+    return `大会は${MAX_TOURNAMENTS}つまでです。`;
+  }
+  for (const tournament of input.tournaments) {
+    if (
+      typeof tournament?.name !== 'string' ||
+      !tournament.name.trim() ||
+      !isPracticeDate(tournament.from) ||
+      !isPracticeDate(tournament.to) ||
+      tournament.from > tournament.to
+    ) {
+      return '大会の名前と日付を確認してください。';
+    }
+  }
+  if (input.trainingFrom !== null) {
+    const last = input.tournaments
+      .map((tournament) => tournament.to)
+      .sort()
+      .at(-1);
+    if (!isPracticeDate(input.trainingFrom) || !last || input.trainingFrom > last) {
+      return '強練の開始日は、大会の最終日までにしてください。';
+    }
+  }
+  if (input.starters !== null) {
+    const { min, max } = STARTERS_RANGE;
+    if (!Number.isInteger(input.starters) || input.starters < min || input.starters > max) {
+      return `スタメンは${min}〜${max}人立ちにしてください。`;
+    }
+    if (input.starters > input.places)
+      return 'スタメンは、登録するメンバーの人数以下にしてください。';
+  }
+  return null;
+}
+
 export function validateSelection(input: Selection): Validated<Selection> {
   if (!input.name.trim()) return invalid('選考の名前を入れてください。');
+  if (!input.groupName?.trim() || input.groupName.length > 30) {
+    return invalid('大会の名前を30文字までで入れてください。');
+  }
+  if (typeof input.groupId !== 'string' || !isUuid(input.groupId)) {
+    return invalid('大会の指定が正しくありません。');
+  }
   if (!SELECTION_GENDERS.includes(input.gender)) return invalid('選考の対象を選んでください。');
   if (!isPracticeDate(input.from) || !isPracticeDate(input.to) || input.from > input.to) {
     return invalid('選考の期間が正しくありません。');
@@ -211,8 +288,13 @@ export function validateSelection(input: Selection): Validated<Selection> {
     input.requiredShots > input.countShots ||
     !positiveInteger(input.places)
   ) {
-    return invalid('数える射数・規定本数・人数を確認してください。');
+    return invalid('規定本数・下限本数・人数を確認してください。');
   }
+  if (input.announceOn !== null && !isPracticeDate(input.announceOn)) {
+    return invalid('メンバー発表の日が正しくありません。');
+  }
+  const training = validateTraining(input);
+  if (training) return invalid(training);
   if (new Set(input.members.map((member) => member.memberId)).size !== input.members.length) {
     return invalid('同じ部員が対象に二度入っています。');
   }
@@ -270,7 +352,8 @@ export function selectionResults(
   rounds: readonly ClubRound[],
   today: PracticeDate,
 ): SelectionResult[] {
-  const ordered = [...rounds].sort(compareClubRounds);
+  // 強練（団体メンバーだけの練習）の記録は、選考の集計に入れない
+  const ordered = rounds.filter((round) => !isSquadPart(round.part)).sort(compareClubRounds);
   const results = selection.members.map((member): SelectionResult => {
     const eligible = ordered.filter(
       (round) =>
@@ -314,7 +397,7 @@ export function selectionResults(
       cutoffTie: false,
     };
   });
-  // 順位が付くのは、規定本数以上を数えた人だけ。届かない人は、期間中も期間後も順位なしで、射数の多い順に下へ並べる
+  // 順位が付くのは、下限本数以上を数えた人だけ。届かない人は、期間中も期間後も順位なしで、射数の多い順に下へ並べる
   const ranked = results
     .filter((result) => result.shots >= selection.requiredShots)
     .sort(compareResults);
@@ -356,8 +439,8 @@ export const isSupplementRound = (round: Pick<ClubRound, 'tachi'>): boolean =>
   round.tachi >= SUPPLEMENT_TACHI_BASE;
 
 /**
- * 補充できる人。補充の期間中で、理由があり、数える射をまだ引き終えていない人。
- * 規定本数に届いた人も、数える射までは入口を残す
+ * 補充できる人。補充の期間中で、理由があり、規定本数をまだ引き終えていない人。
+ * 下限本数に届いた人も、規定本数までは入口を残す
  */
 export function supplementTargets(
   selection: Selection,
@@ -376,7 +459,7 @@ export type SupplementPerson = {
   after: number;
 };
 
-/** ある日に補充できる人。その日の補充を入れる前に、数える射へ届いていない人 */
+/** ある日に補充できる人。その日の補充を入れる前に、規定本数へ届いていない人 */
 export function supplementPeople(
   selection: Selection,
   rounds: readonly ClubRound[],

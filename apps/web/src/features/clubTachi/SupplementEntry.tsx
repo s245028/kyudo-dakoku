@@ -263,9 +263,9 @@ export function SupplementEntry({
                       <span>
                         {person.before} → <b>{person.after}射</b>
                         {reaches ? (
-                          <strong className="supplement-ok">✓ 規定本数に届きます</strong>
+                          <strong className="supplement-ok">✓ 下限本数に届きます</strong>
                         ) : (
-                          `（規定まであと${selection.requiredShots - person.after}射）`
+                          `（下限まであと${selection.requiredShots - person.after}射）`
                         )}
                       </span>
                     </li>

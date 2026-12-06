@@ -6,19 +6,23 @@ import {
   HIT_MAX_SHOTS,
   isPracticeDate,
   memberClubRows,
-  PARTS,
+  LINEUP_PARTS,
   toPracticeDate,
+  registeredIds,
+  swapTrainingMembers,
   trimRows,
   validateClubRound,
   type ClubArcher,
   type ClubRound,
   type HitContent,
-  type Part,
+  type LineupPart,
+  type LineupRoster,
+  type TrainingKind,
 } from '../../../../packages/core/src/index.ts';
 import { requireClubRecorder, type RequestContext } from '../context.ts';
 import { inTransaction, type Sql } from '../db.ts';
 import { AppError } from '../errors.ts';
-import { stringParam, type Params } from '../params.ts';
+import { stringParam, uuidParam, type Params } from '../params.ts';
 import { loadSettings } from '../store.ts';
 import { writeHistory } from './hits.ts';
 
@@ -30,14 +34,14 @@ const validRevision = (value: unknown): value is number | null =>
 async function currentRound(
   tx: Sql,
   date: string,
-  part: Part,
+  part: LineupPart,
   tachi: number,
   round: number,
 ): Promise<StoredRound | null> {
   const [row] = await tx<
     {
       date: string;
-      part: Part;
+      part: LineupPart;
       tachi: number;
       round: number;
       supplemental: boolean;
@@ -69,7 +73,7 @@ async function syncStanding(
   const stored = await tx<
     {
       date: string;
-      part: Part;
+      part: LineupPart;
       tachi: number;
       round: number;
       supplemental: boolean;
@@ -210,7 +214,7 @@ export async function deleteClubTachi(context: RequestContext, params: Params) {
   const tachi = params['tachi'];
   const round = params['round'];
   if (
-    !PARTS.some((candidate) => candidate === part) ||
+    !LINEUP_PARTS.some((candidate) => candidate === part) ||
     typeof tachi !== 'number' ||
     !Number.isSafeInteger(tachi) ||
     tachi < 1 ||
@@ -225,11 +229,11 @@ export async function deleteClubTachi(context: RequestContext, params: Params) {
     const actor = await requireClubRecorder(tx, context.userId);
     await validateClubDate(tx, date);
     await tx`select pg_advisory_xact_lock(hashtext(${`club-tachi:${date}`}))`;
-    const current = await currentRound(tx, date, part as Part, tachi, round);
+    const current = await currentRound(tx, date, part as LineupPart, tachi, round);
     if ((current?.revision ?? null) !== params['baseRevision']) return { conflict: true, current };
     if (!current) return { conflict: false };
     await tx`delete from public.club_tachi_rounds
-      where practice_date = ${date} and part = ${part as Part} and tachi_no = ${tachi}
+      where practice_date = ${date} and part = ${part as LineupPart} and tachi_no = ${tachi}
         and round_no = ${round}`;
     await syncStanding(
       tx,
@@ -240,4 +244,55 @@ export async function deleteClubTachi(context: RequestContext, params: Params) {
     );
     return { conflict: false };
   });
+}
+
+// ── 登録メンバーの入れ替え ─────────────────────────────────
+
+/** 強練の立ち順（今日の分）を、入れ替えのためにロックして読む */
+async function lockTrainingLineup(
+  tx: Sql,
+  date: string,
+  part: LineupPart,
+): Promise<{ groups: string[][]; training: TrainingKind; roster: LineupRoster }> {
+  await tx`select pg_advisory_xact_lock(hashtext(${`lineup:${date}:${part}`}))`;
+  const [row] = await tx<
+    { groups: string[][]; training: TrainingKind | null; roster: LineupRoster | null }[]
+  >`
+    select groups, training, training_roster as roster
+    from public.lineups where practice_date = ${date} and part = ${part} for update`;
+  if (!row?.training || !row.roster) {
+    throw new AppError('強練の立ち順がありません。立ち順を作ってから入れ替えてください。');
+  }
+  return { groups: row.groups, training: row.training, roster: row.roster };
+}
+
+/**
+ * 登録メンバーの2人を入れ替える（次の回から）。スタメンの中・控えの中・スタメンと控えの間のどれでもよい。
+ * 立ち順にも同じ入れ替えが入る（その日だけ）。入れ替えの記録は残さず、今の並びだけが残る
+ */
+export async function swapClubMembers(context: RequestContext, params: Params) {
+  const date = stringParam(params, 'date');
+  if (date !== toPracticeDate(context.now)) {
+    throw new AppError('日付が変わりました。画面を開き直してください。');
+  }
+  const part = LINEUP_PARTS.find((candidate) => candidate === params['part']);
+  if (!part) throw new AppError('立ち順の指定が正しくありません。');
+  const first = uuidParam(params, 'a');
+  const second = uuidParam(params, 'b');
+  await inTransaction(context.sql, async (tx) => {
+    const actor = await requireClubRecorder(tx, context.userId);
+    const lineup = await lockTrainingLineup(tx, date, part);
+    const checked = swapTrainingMembers({
+      kind: lineup.training,
+      groups: lineup.groups,
+      registered: registeredIds(lineup.roster),
+      a: first,
+      b: second,
+    });
+    if (!checked.ok) throw new AppError(checked.message);
+    await tx`update public.lineups set groups = ${tx.json(checked.groups)},
+      updated_at = ${context.now}, updated_by = ${actor.id}
+      where practice_date = ${date} and part = ${part}`;
+  });
+  return {};
 }

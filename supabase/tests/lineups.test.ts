@@ -78,6 +78,9 @@ describe('立ち順', () => {
       {
         part: 'first',
         format: 'groups',
+        // 強練の並べ方・登録メンバーは、ふつうの部員には空で返る
+        training: null,
+        roster: null,
         groups: [
           [
             { id: ids.other, name: 'other' },

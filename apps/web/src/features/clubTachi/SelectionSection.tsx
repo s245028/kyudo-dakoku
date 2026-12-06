@@ -1,4 +1,9 @@
 import {
+  COMPETITION_SCOPE_LABELS,
+  competitionAnnounced,
+  groupCompetitions,
+  type Competition,
+  type CompetitionScope,
   DEFAULT_SELECTION_PLACES,
   type HitCategory,
   DEFAULT_SELECTION_SHOTS,
@@ -8,6 +13,7 @@ import {
   supplementTargets,
   type Selection,
   type SelectionResult,
+  type Tournament,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -29,80 +35,96 @@ import { dateWithWeekday } from '../../lib/format.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { MOTION_MS } from '../../lib/motion.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { Collapse } from '../../components/Collapse.tsx';
+import { IntegerInput } from '../../components/IntegerInput.tsx';
+import { AnnouncementBox } from './AnnouncementBox.tsx';
 import { SupplementBox } from './SupplementBox.tsx';
 import { SupplementEntry } from './SupplementEntry.tsx';
+import { TrainingFields } from './TrainingFields.tsx';
 
 type Data = { selections: StoredSelection[]; directory: DirectoryEntry[] };
 const percent = (value: number | null) => (value === null ? '—' : `${(value * 100).toFixed(1)}%`);
 const statusLabel = (result: SelectionResult) =>
   result.status === 'remaining'
     ? `選考中 あと${result.remainingShots}射`
-    : { finished: '終了', qualified: '規定OK', insufficient: '不足', supplementing: '補充中' }[
+    : { finished: '終了', qualified: '下限OK', insufficient: '不足', supplementing: '補充中' }[
         result.status
       ];
 
+const genderLabel = (gender: Selection['gender']) =>
+  gender === 'male' ? '男子' : gender === 'female' ? '女子' : '男女とも';
+
 function SelectionForm({
   current,
+  competition,
+  addGender,
   directory,
+  others,
   today,
   onDone,
   onCancel,
 }: {
+  /** 変更する選考。新しく作るときは null */
   current: StoredSelection | null;
+  /** 選考を足す大会。新しい大会を作るときは null（変更のときは、その選考の大会） */
+  competition: Competition | null;
+  /** 大会に足す選考の対象（男子・女子）。足さないときは null */
+  addGender: 'male' | 'female' | null;
   directory: DirectoryEntry[];
+  /** ほかの選考の大会（同じ大会を選べるように） */
+  others: Tournament[];
   today: string;
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const makeInitial = (): Selection =>
-    current ?? {
+  /** 男子・女子の選考で、大会に共通の項目を写す元（大会の中の、ほかの選考） */
+  const template = competition?.selections.find((entry) => entry.id !== current?.id) ?? null;
+  const membersOf = (gender: Selection['gender']): Selection['members'] =>
+    directory
+      .filter(
+        (person) => person.status === 'active' && (gender === 'both' || person.gender === gender),
+      )
+      .map((person) => ({
+        memberId: person.id,
+        name: person.name,
+        gender: person.gender,
+        reason: null,
+        hasReason: false,
+        selected: false,
+      }));
+  const makeInitial = (): Selection => {
+    if (current) return current;
+    const gender = addGender ?? 'male';
+    return {
       id: '',
+      groupId: competition?.id ?? crypto.randomUUID(),
+      groupName: competition?.name ?? '',
       name: '',
-      gender: 'male',
-      from: today,
-      to: today,
-      countShots: DEFAULT_SELECTION_SHOTS,
-      requiredShots: DEFAULT_SELECTION_SHOTS,
-      places: DEFAULT_SELECTION_PLACES,
-      includeCompleted: false,
-      supplementUntil: today,
+      gender,
+      from: template?.from ?? today,
+      to: template?.to ?? today,
+      countShots: template?.countShots ?? DEFAULT_SELECTION_SHOTS,
+      requiredShots: template?.requiredShots ?? DEFAULT_SELECTION_SHOTS,
+      places: template?.places ?? DEFAULT_SELECTION_PLACES,
+      includeCompleted: template?.includeCompleted ?? false,
+      supplementUntil: template?.supplementUntil ?? today,
       memo: '',
-      members: directory
-        .filter((person) => person.status === 'active' && person.gender === 'male')
-        .map((person) => ({
-          memberId: person.id,
-          name: person.name,
-          gender: person.gender,
-          reason: null,
-          hasReason: false,
-          selected: false,
-        })),
+      tournaments: template?.tournaments ?? [],
+      trainingFrom: template?.trainingFrom ?? null,
+      starters: null,
+      announceOn: template?.announceOn ?? null,
+      members: membersOf(gender),
     };
+  };
   const [value, setValue] = useState<Selection>(makeInitial);
+  /** 新しい大会を作るときの対象。男女なら、男子と女子の選考を一度に作る */
+  const [scope, setScope] = useState<CompetitionScope>('both');
+  const creatingCompetition = current === null && competition === null;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** 今までの設定（期間・規定本数・下限本数・補充の期限など）。作るときは開いておく */
+  const [basicOpen, setBasicOpen] = useState(current === null);
   const set = (next: Partial<Selection>) => setValue((previous) => ({ ...previous, ...next }));
-  const changeGender = (gender: Selection['gender']) => {
-    setValue((previous) => ({
-      ...previous,
-      gender,
-      members: directory
-        .filter(
-          (person) => person.status === 'active' && (gender === 'both' || person.gender === gender),
-        )
-        .map(
-          (person) =>
-            previous.members.find((member) => member.memberId === person.id) ?? {
-              memberId: person.id,
-              name: person.name,
-              gender: person.gender,
-              reason: null,
-              hasReason: false,
-              selected: false,
-            },
-        ),
-    }));
-  };
   const toggleMember = (person: DirectoryEntry) => {
     setValue((previous) => ({
       ...previous,
@@ -121,17 +143,41 @@ function SelectionForm({
           ],
     }));
   };
+  /** 男子・女子の選考が2つある大会では、選考の名前に対象をつける */
+  const paired = (creatingCompetition && scope === 'both') || template !== null;
+  const nameFor = (gender: Selection['gender']) =>
+    paired && gender !== 'both'
+      ? `${value.groupName.trim()}（${genderLabel(gender)}）`
+      : value.groupName.trim();
+  const saveOne = async (selection: Selection, baseRevision: number | null) => {
+    const reply = await callAction<{ conflict: boolean }>('selection-save', {
+      selection,
+      baseRevision,
+    });
+    return !reply.conflict;
+  };
   const save = async () => {
     setSaving(true);
     setError('');
     try {
-      const reply = await callAction<{ conflict: boolean }>('selection-save', {
-        selection: value,
-        baseRevision: current?.revision ?? null,
-      });
-      if (reply.conflict) {
+      const first: Selection = { ...value, name: nameFor(value.gender) };
+      const saved = await saveOne(first, current?.revision ?? null);
+      if (!saved) {
         setError('ほかの人が先に保存しました。読み直してください。');
         return;
+      }
+      if (creatingCompetition && scope === 'both') {
+        // 女子の選考にも、大会と期間・本数の設定を写す。人数・スタメンは、あとで別々に決める
+        await saveOne(
+          {
+            ...first,
+            id: '',
+            gender: 'female',
+            name: nameFor('female'),
+            members: membersOf('female'),
+          },
+          null,
+        );
       }
       await onDone();
     } catch (cause) {
@@ -142,94 +188,121 @@ function SelectionForm({
   };
   return (
     <section className="club-selection-form">
-      <h3>{current ? '選考を変更' : '選考を作る'}</h3>
+      <h3>
+        {current
+          ? `${genderLabel(current.gender)}の選考を変更`
+          : addGender
+            ? `${genderLabel(addGender)}の選考を足す`
+            : '大会を作る'}
+      </h3>
       <label>
-        名前
-        <input value={value.name} onChange={(event) => set({ name: event.target.value })} />
-      </label>
-      <div className="club-selection-field">
-        <span>対象</span>
-        <ChoiceRow
-          label="選考の対象"
-          options={{ male: '男子', female: '女子', both: '男女とも' }}
-          value={value.gender}
-          onChange={changeGender}
+        大会の名前
+        <input
+          value={value.groupName}
+          maxLength={30}
+          onChange={(event) => set({ groupName: event.target.value })}
         />
-      </div>
-      <div className="club-form-grid club-date-range">
-        <label>
-          開始日
-          <input
-            type="date"
-            value={value.from}
-            onChange={(event) => set({ from: event.target.value })}
+      </label>
+      {creatingCompetition ? (
+        <div className="club-selection-field">
+          <span>対象</span>
+          <ChoiceRow
+            label="大会の対象"
+            options={COMPETITION_SCOPE_LABELS}
+            value={scope}
+            onChange={(next) => {
+              setScope(next);
+              const gender = next === 'female' ? 'female' : 'male';
+              setValue((previous) => ({ ...previous, gender, members: membersOf(gender) }));
+            }}
           />
-        </label>
-        <label>
-          終了日
-          <input
-            type="date"
-            value={value.to}
-            onChange={(event) =>
-              set({
-                to: event.target.value,
-                supplementUntil:
-                  value.supplementUntil < event.target.value
-                    ? event.target.value
-                    : value.supplementUntil,
-              })
-            }
-          />
-        </label>
-      </div>
-      <label>
-        数える射数
-        <input
-          type="number"
-          min="1"
-          value={value.countShots}
-          onChange={(event) => set({ countShots: Number(event.target.value) })}
-        />
-      </label>
-      <label>
-        規定本数
-        <input
-          type="number"
-          min="1"
-          value={value.requiredShots}
-          onChange={(event) => set({ requiredShots: Number(event.target.value) })}
-        />
-      </label>
-      <label>
-        メンバーに入れる人数
-        <input
-          type="number"
-          min="1"
-          value={value.places}
-          onChange={(event) => set({ places: Number(event.target.value) })}
-        />
-      </label>
-      <label>
-        補充の期限
-        <input
-          type="date"
-          value={value.supplementUntil}
-          onChange={(event) => set({ supplementUntil: event.target.value })}
-        />
-      </label>
-      <div className="club-selection-field">
-        <span>数える射に届いた人の立ち</span>
-        <ChoiceRow
-          label="数える射に届いた人の立ち"
-          options={{ no: '立ちに入れない', yes: '入れる' }}
-          value={value.includeCompleted ? 'yes' : 'no'}
-          onChange={(next) => set({ includeCompleted: next === 'yes' })}
-        />
-      </div>
-      <label>
-        メモ
-        <textarea value={value.memo} onChange={(event) => set({ memo: event.target.value })} />
-      </label>
+          {scope === 'both' && (
+            <small>
+              男子と女子の選考を一度に作ります。日程と期間は共通で、順位・メンバーの人数・スタメンは、男子と女子で別々に決めます。
+            </small>
+          )}
+        </div>
+      ) : (
+        <p className="selection-hint">対象：{genderLabel(value.gender)}</p>
+      )}
+      <TrainingFields
+        value={value}
+        set={set}
+        others={others}
+        today={today}
+        savedAnnounceOn={current?.announceOn ?? null}
+      />
+      <button
+        type="button"
+        className="secondary selection-basic-toggle"
+        aria-expanded={basicOpen}
+        onClick={() => setBasicOpen(!basicOpen)}
+      >
+        <span>期間・規定本数・下限本数・補充の期限</span>
+        <span>{basicOpen ? '閉じる ‹' : '今までの設定 ›'}</span>
+      </button>
+      <Collapse open={basicOpen}>
+        <div className="selection-basic">
+          <div className="club-form-grid club-date-range">
+            <label>
+              開始日
+              <input
+                type="date"
+                value={value.from}
+                onChange={(event) => set({ from: event.target.value })}
+              />
+            </label>
+            <label>
+              終了日
+              <input
+                type="date"
+                value={value.to}
+                onChange={(event) =>
+                  set({
+                    to: event.target.value,
+                    supplementUntil:
+                      value.supplementUntil < event.target.value
+                        ? event.target.value
+                        : value.supplementUntil,
+                  })
+                }
+              />
+            </label>
+          </div>
+          <label>
+            規定本数
+            <IntegerInput value={value.countShots} onChange={(countShots) => set({ countShots })} />
+          </label>
+          <label>
+            下限本数
+            <IntegerInput
+              value={value.requiredShots}
+              onChange={(requiredShots) => set({ requiredShots })}
+            />
+          </label>
+          <label>
+            補充の期限
+            <input
+              type="date"
+              value={value.supplementUntil}
+              onChange={(event) => set({ supplementUntil: event.target.value })}
+            />
+          </label>
+          <div className="club-selection-field">
+            <span>規定本数に届いた人の立ち</span>
+            <ChoiceRow
+              label="規定本数に届いた人の立ち"
+              options={{ no: '立ちに入れない', yes: '入れる' }}
+              value={value.includeCompleted ? 'yes' : 'no'}
+              onChange={(next) => set({ includeCompleted: next === 'yes' })}
+            />
+          </div>
+          <label>
+            メモ
+            <textarea value={value.memo} onChange={(event) => set({ memo: event.target.value })} />
+          </label>
+        </div>
+      </Collapse>
       <fieldset>
         <legend>対象者</legend>
         <div className="club-member-checks">
@@ -824,10 +897,22 @@ function SelectionResults({
                     <RateCount tally={result} />
                   </td>
                   <td>
-                    <span className={`club-status club-status-${result.status}`}>
-                      {statusLabel(result)}
-                    </span>
-                    {result.cutoffTie && <span className="club-status club-status-tie">⚠同率</span>}
+                    <div className="club-status-cell">
+                      <span className={`club-status club-status-${result.status}`}>
+                        {result.status === 'remaining' ? (
+                          <>
+                            選考中
+                            <br />
+                            あと{result.remainingShots}射
+                          </>
+                        ) : (
+                          statusLabel(result)
+                        )}
+                      </span>
+                      {result.cutoffTie && (
+                        <span className="club-status club-status-tie">⚠同率</span>
+                      )}
+                    </div>
                   </td>
                   {manageable && (
                     <td>
@@ -856,25 +941,25 @@ function SelectionResults({
       </p>
       {manageable && (
         <p className="hint">
-          「メンバーに決定」にチェックすると、その人を選考の結果としてメンバーに入れます。選考線は、メンバーの人数の下に引かれ、同率の人が選考線をまたぐあいだは点線です。順位が付くのは、規定本数を引いた人だけです。
+          「メンバーに決定」にチェックすると、その人を選考の結果としてメンバーに入れます。選考線は、メンバーの人数の下に引かれ、同率の人が選考線をまたぐあいだは点線です。順位が付くのは、下限本数を引いた人だけです。
         </p>
       )}
       <dl className="club-status-legend">
         <div>
           <dt>選考中</dt>
-          <dd>期間中。数える射まで、あと何射か</dd>
+          <dd>期間中。規定本数まで、あと何射か</dd>
         </div>
         <div>
           <dt>終了</dt>
-          <dd>数える射をすべて引いた</dd>
+          <dd>規定本数をすべて引いた</dd>
         </div>
         <div>
-          <dt>規定OK</dt>
-          <dd>期間が終わり、規定本数は引いた</dd>
+          <dt>下限OK</dt>
+          <dd>期間が終わり、下限本数は引いた</dd>
         </div>
         <div>
           <dt>不足</dt>
-          <dd>期間が終わり、規定本数に届かなかった</dd>
+          <dd>期間が終わり、下限本数に届かなかった</dd>
         </div>
         <div>
           <dt>補充中</dt>
@@ -919,6 +1004,90 @@ function SelectionResults({
   );
 }
 
+/** 大会の詳細（開閉する）。選考の設定の読み取り */
+function SelectionDetail({ chosen, today }: { chosen: StoredSelection; today: string }) {
+  const announced = chosen.announceOn !== null && chosen.announceOn <= today;
+  return (
+    <dl className="club-selection-settings">
+      <div>
+        <dt>対象</dt>
+        <dd>{genderLabel(chosen.gender)}</dd>
+      </div>
+      <div>
+        <dt>期間</dt>
+        <dd>
+          {dateWithWeekday(chosen.from)}〜{dateWithWeekday(chosen.to)}
+        </dd>
+      </div>
+      <div>
+        <dt>規定本数</dt>
+        <dd>最初の{chosen.countShots}射</dd>
+      </div>
+      <div>
+        <dt>下限本数</dt>
+        <dd>{chosen.requiredShots}射</dd>
+      </div>
+      <div>
+        <dt>メンバーに入れる人数</dt>
+        <dd>
+          {chosen.places}人
+          {chosen.starters !== null && (
+            <small>
+              （スタメン{chosen.starters}人立ち＋控え{chosen.places - chosen.starters}人）
+            </small>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>メンバーの公開</dt>
+        <dd>
+          {chosen.announceOn === null
+            ? '未定'
+            : announced
+              ? '✓ 公開済み'
+              : `${dateWithWeekday(chosen.announceOn)}に公開`}
+          <small>
+            {announced
+              ? '（強練の参加・期間中の後半への変更・強練の立ち順が、部員に見えています）'
+              : '（公開の日まで、登録メンバーは部員に見えません）'}
+          </small>
+        </dd>
+      </div>
+      {chosen.tournaments.length > 0 && (
+        <div>
+          <dt>大会・強練</dt>
+          <dd>
+            {chosen.tournaments.map((tournament) => (
+              <span key={`${tournament.name}${tournament.from}`} className="block">
+                {tournament.name}（{dateWithWeekday(tournament.from)}
+                {tournament.to !== tournament.from && `〜${dateWithWeekday(tournament.to)}`}）
+              </span>
+            ))}
+            {chosen.trainingFrom && <small>強練は{dateWithWeekday(chosen.trainingFrom)}から</small>}
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>届いた人の立ち</dt>
+        <dd>{chosen.includeCompleted ? '入れる' : '立ちに入れない'}</dd>
+      </div>
+      <div>
+        <dt>補充の期限</dt>
+        <dd>
+          {dateWithWeekday(chosen.supplementUntil)}まで
+          <small>（理由がある人だけ、終了日のあとに足りない射を補充できます）</small>
+        </dd>
+      </div>
+      {chosen.memo && (
+        <div>
+          <dt>メモ</dt>
+          <dd>{chosen.memo}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 export function SelectionSection({
   today,
   manageable,
@@ -938,11 +1107,22 @@ export function SelectionSection({
   useEffect(() => {
     if (changes > 0) void reload();
   }, [changes, reload]);
+  const [groupId, setGroupId] = useState<string | null>(null);
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  /** 開いているフォーム。`change` は今の選考の変更、`add` は大会に男子・女子の選考を足す、`new` は大会を作る */
+  const [form, setForm] = useState<
+    { mode: 'new' } | { mode: 'change' } | { mode: 'add'; gender: 'male' | 'female' } | null
+  >(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [actionError, setActionError] = useState('');
+  const competitions = groupCompetitions(data?.selections ?? []);
+  const creating = form?.mode === 'new';
+  const competition =
+    (creating ? null : (competitions.find((entry) => entry.id === groupId) ?? competitions[0])) ??
+    null;
   const chosen =
-    data?.selections.find((selection) => selection.id === chosenId) ?? data?.selections[0];
+    competition?.selections.find((selection) => selection.id === chosenId) ??
+    competition?.selections[0];
   const remove = async () => {
     if (!chosen) return;
     setActionError('');
@@ -962,6 +1142,13 @@ export function SelectionSection({
       setActionError(messageOf(cause));
     }
   };
+  const missingGenders = (['male', 'female'] as const).filter(
+    (gender) =>
+      competition !== null &&
+      !competition.selections.some(
+        (selection) => selection.gender === gender || selection.gender === 'both',
+      ),
+  );
   return (
     <div className="club-selection-section">
       {actionError && (
@@ -973,116 +1160,136 @@ export function SelectionSection({
       {!data && !error && <Skeleton shape="blocks" />}
       {data && (
         <>
-          <div className="club-selection-list">
-            {data.selections.map((selection) => (
-              <button
-                type="button"
-                key={selection.id}
-                className={chosen?.id === selection.id ? 'small' : 'small secondary'}
-                onClick={() => {
-                  setChosenId(selection.id);
-                  setEditing(false);
-                }}
-              >
-                {selection.name}
-              </button>
-            ))}
+          <div className="club-selection-list" role="group" aria-label="大会">
+            {competitions.map((entry) => {
+              const announced = competitionAnnounced(entry, today);
+              const announceOn = entry.selections[0]?.announceOn ?? null;
+              return (
+                <button
+                  type="button"
+                  key={entry.id}
+                  className={
+                    competition?.id === entry.id ? 'club-competition' : 'club-competition secondary'
+                  }
+                  aria-pressed={competition?.id === entry.id}
+                  onClick={() => {
+                    setGroupId(entry.id);
+                    setChosenId(null);
+                    setForm(null);
+                    setDetailOpen(false);
+                  }}
+                >
+                  <span>{entry.name}</span>
+                  {announced ? (
+                    <small className="club-competition-status">✓ 公開済み</small>
+                  ) : (
+                    announceOn !== null && (
+                      <small className="club-competition-status">
+                        {dateWithWeekday(announceOn)}に公開
+                      </small>
+                    )
+                  )}
+                </button>
+              );
+            })}
             {manageable && (
               <button
                 type="button"
-                className="small secondary"
+                className={creating ? 'small' : 'small secondary'}
+                aria-pressed={creating}
                 onClick={() => {
-                  setChosenId(null);
-                  setEditing(true);
+                  setForm({ mode: 'new' });
                 }}
               >
-                ＋選考を作る
+                ＋大会を作る
               </button>
             )}
           </div>
-          {editing && manageable ? (
+          {competition && competition.selections.length + missingGenders.length > 1 && (
+            <div className="seg club-gender-tabs" role="group" aria-label="男子・女子">
+              {competition.selections.map((selection) => (
+                <button
+                  type="button"
+                  key={selection.id}
+                  className={chosen?.id === selection.id ? 'seg-current' : undefined}
+                  aria-pressed={chosen?.id === selection.id}
+                  onClick={() => {
+                    setChosenId(selection.id);
+                    setForm(null);
+                  }}
+                >
+                  {genderLabel(selection.gender)}
+                </button>
+              ))}
+              {manageable &&
+                missingGenders.map((gender) => (
+                  <button
+                    type="button"
+                    key={gender}
+                    onClick={() => setForm({ mode: 'add', gender })}
+                  >
+                    ＋{genderLabel(gender)}
+                  </button>
+                ))}
+            </div>
+          )}
+          {form && manageable ? (
             <SelectionForm
-              key={chosenId ?? 'new'}
-              current={chosenId ? (chosen ?? null) : null}
+              key={`${form.mode}${competition?.id ?? ''}${chosen?.id ?? ''}${form.mode === 'add' ? form.gender : ''}`}
+              current={form.mode === 'change' ? (chosen ?? null) : null}
+              competition={form.mode === 'new' ? null : competition}
+              addGender={form.mode === 'add' ? form.gender : null}
               directory={data.directory}
+              others={competitions
+                .filter((entry) => entry.id !== competition?.id || form.mode === 'new')
+                .flatMap((entry) => entry.selections.flatMap((selection) => selection.tournaments))}
               today={today}
               onDone={async () => {
-                setEditing(false);
+                setForm(null);
                 await reload();
               }}
-              onCancel={() => setEditing(false)}
+              onCancel={() => setForm(null)}
             />
           ) : chosen ? (
             <>
               <div className="club-selection-intro">
                 <h3>{chosen.name}</h3>
-                <dl className="club-selection-settings">
-                  <div>
-                    <dt>対象</dt>
-                    <dd>
-                      {chosen.gender === 'male'
-                        ? '男子'
-                        : chosen.gender === 'female'
-                          ? '女子'
-                          : '男女とも'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>期間</dt>
-                    <dd>
-                      {dateWithWeekday(chosen.from)}〜{dateWithWeekday(chosen.to)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>数える射</dt>
-                    <dd>最初の{chosen.countShots}射</dd>
-                  </div>
-                  <div>
-                    <dt>規定本数</dt>
-                    <dd>{chosen.requiredShots}射</dd>
-                  </div>
-                  <div>
-                    <dt>メンバーに入れる人数</dt>
-                    <dd>{chosen.places}人</dd>
-                  </div>
-                  <div>
-                    <dt>届いた人の立ち</dt>
-                    <dd>{chosen.includeCompleted ? '入れる' : '立ちに入れない'}</dd>
-                  </div>
-                  <div>
-                    <dt>補充の期限</dt>
-                    <dd>
-                      {dateWithWeekday(chosen.supplementUntil)}まで
-                      <small>（理由がある人だけ、終了日のあとに足りない射を補充できます）</small>
-                    </dd>
-                  </div>
-                  {chosen.memo && (
-                    <div>
-                      <dt>メモ</dt>
-                      <dd>{chosen.memo}</dd>
+                <button
+                  type="button"
+                  className="secondary selection-basic-toggle"
+                  aria-expanded={detailOpen}
+                  onClick={() => setDetailOpen(!detailOpen)}
+                >
+                  <span>大会の詳細</span>
+                  <span>{detailOpen ? '閉じる ‹' : '開く ›'}</span>
+                </button>
+                <Collapse open={detailOpen}>
+                  <SelectionDetail chosen={chosen} today={today} />
+                  {manageable && (
+                    <div className="club-round-actions">
+                      <button
+                        type="button"
+                        className="small secondary"
+                        onClick={() => setForm({ mode: 'change' })}
+                      >
+                        設定を変更
+                      </button>
+                      <ConfirmButton
+                        label="選考を削除"
+                        className="small secondary"
+                        onConfirm={() => void remove()}
+                      />
                     </div>
                   )}
-                </dl>
-                {manageable && (
-                  <div className="club-round-actions">
-                    <button
-                      type="button"
-                      className="small secondary"
-                      onClick={() => {
-                        setChosenId(chosen.id);
-                        setEditing(true);
-                      }}
-                    >
-                      設定を変更
-                    </button>
-                    <ConfirmButton
-                      label="選考を削除"
-                      className="small secondary"
-                      onConfirm={() => void remove()}
-                    />
-                  </div>
-                )}
+                </Collapse>
               </div>
+              {manageable && (
+                <AnnouncementBox
+                  chosen={chosen}
+                  selections={data.selections}
+                  directory={data.directory}
+                />
+              )}
               <SelectionResults
                 selection={chosen}
                 today={today}

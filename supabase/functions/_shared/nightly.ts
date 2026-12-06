@@ -1,4 +1,5 @@
 import {
+  addDays,
   hasDoubledToday,
   isNightlyDue,
   isPenaltyFree,
@@ -10,6 +11,7 @@ import { inTransaction, type Sql } from './db.ts';
 import { judgeDate } from './judge.ts';
 import { notifyPenaltyWaiting, type PushSender } from './push.ts';
 import { loadPunches, loadSettings, lockRoster } from './store.ts';
+import { syncTrainingDays } from './training-days.ts';
 
 export type NightlyResult =
   { ran: false } | { ran: true; date: string; checkedOut: number; judged: number };
@@ -59,6 +61,8 @@ export async function runNightly(
       })}`;
     }
     const { judged, addedPenalties } = await judgeDate(tx, { date, now, memberIds: null });
+    // 明日が発表の日になる選考の、期間中の「後半にする」変更を入れる（発表の日の朝から区分が変わる）
+    await syncTrainingDays(tx, addDays(date, 1));
     const [open] = await tx<{ penalties: OpenPenalty[] }[]>`
       select private.open_penalties(null) as penalties`;
     const doubled = hasDoubledToday(open!.penalties, date, settings.penaltyDoublingDays);

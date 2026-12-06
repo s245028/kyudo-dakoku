@@ -105,6 +105,8 @@ export type PracticeException = {
   basePlan?: PlanTime | null;
   /** 行事の内容。種類が `event`（全員）のときだけ */
   event?: PracticeEvent | null;
+  /** 強練の期間にシステムが入れた変更（登録メンバーを後半にする）。人が入れたものではない */
+  source?: 'training' | null;
 };
 
 export type Notice = Pick<PracticeException, 'contactedAt' | 'approval'>;
@@ -172,16 +174,28 @@ function effectiveNotice(
   return notices.find((notice) => notice.approval !== 'pending') ?? notices[0] ?? null;
 }
 
-/** その日の行事。なければ null。 */
+const eventsOn = (date: PracticeDate, exceptions: readonly PracticeException[]) =>
+  exceptions.filter(
+    (exception) =>
+      exception.date === date && exception.memberId === null && exception.kind === 'event',
+  );
+
+/** その日の行事（全員の練習を置き換えるもの）。なければ null。団体メンバーだけの行事は含めない */
 export function eventOn(
   date: PracticeDate,
   exceptions: readonly PracticeException[],
 ): PracticeEvent | null {
-  const found = exceptions.find(
-    (exception) =>
-      exception.date === date && exception.memberId === null && exception.kind === 'event',
+  return eventsOn(date, exceptions).find((exception) => !exception.event?.squad)?.event ?? null;
+}
+
+/** その日の団体メンバーだけの行事（強練）。対象（男子・女子・男女合同）ごとに最大3つ */
+export function squadEventsOn(
+  date: PracticeDate,
+  exceptions: readonly PracticeException[],
+): PracticeEvent[] {
+  return eventsOn(date, exceptions).flatMap((exception) =>
+    exception.event?.squad ? [exception.event] : [],
   );
-  return found?.event ?? null;
 }
 
 /**
@@ -219,7 +233,10 @@ export function resolvePracticePlan(input: {
     const changes = [...everyone, ...mine]
       .filter(isKomaException)
       .filter((change) => !change.approval);
-    if (changes.length > 0 || approved) notes.push('予定の変更あり');
+    // 強練の期間のための自動の変更は、人が入れた変更ではないので知らせない
+    if (changes.some((change) => change.source !== 'training') || approved) {
+      notes.push('予定の変更あり');
+    }
     // 承認した申請は、コマ表と主将の入力より優先する
     const condition = approved?.kind ?? komaConditionOf(weekday, koma, changes);
     rule = rules.find((candidate) => candidate.condition === condition);

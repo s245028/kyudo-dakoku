@@ -21,6 +21,7 @@ import { EnteredNoticeForm } from './EnteredNoticeForm.tsx';
 import { EnteredRow } from './EnteredRow.tsx';
 import { JoinSection } from './JoinSection.tsx';
 import { NoticeRow } from './NoticeRow.tsx';
+import { SquadAttendanceSection } from './SquadAttendanceSection.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 
 /** 過ぎた連絡をさかのぼって出す日数 */
@@ -195,6 +196,7 @@ export function NoticeSection({
           {list(past, 'ありません')}
         </details>
       )}
+      <SquadAttendanceSection today={today} />
       {data && (
         <JoinSection
           joins={data.joins}

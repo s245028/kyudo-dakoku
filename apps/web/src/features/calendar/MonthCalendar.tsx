@@ -9,6 +9,7 @@ import {
 
 const SATURDAY = 6;
 const SUNDAY = 0;
+const SQUAD_STATE_NAMES = { join: '参加', absent: '欠席', only: '団体のみ' } as const;
 const FILL_NAMES: Record<CalendarFill, string> = { present: '出席', late: '遅刻', absent: '欠席' };
 
 /** 読み上げ用。マスの色や帯を、言葉にして伝える */
@@ -18,6 +19,9 @@ function describeDay(day: CalendarDay): string {
   if (day.penalty) parts.push('罰あり');
   parts.push(...day.bands.map((band) => band.label));
   if (day.eventTitle) parts.push(day.eventTitle);
+  for (const squad of day.squads) {
+    parts.push(`${squad.label}（${SQUAD_STATE_NAMES[squad.state]}）`);
+  }
   return parts.join('、');
 }
 
@@ -76,6 +80,16 @@ export function MonthCalendar({
               {day.penalty && <span className="cal-penalty">罰</span>}
               {day.eventTitle && <small className="cal-event">{day.eventTitle}</small>}
               {day.restLabel && <small className="cal-rest">休み</small>}
+              {day.squads.map((squad) => (
+                <span key={squad.label} className="cal-squad-item">
+                  <small className="cal-squad" aria-hidden="true">
+                    {squad.short}
+                  </small>
+                  <span className={`cal-squad-state cal-squad-${squad.state}`}>
+                    {SQUAD_STATE_NAMES[squad.state]}
+                  </span>
+                </span>
+              ))}
               {day.bands.map((band) => (
                 <span
                   key={band.kind}

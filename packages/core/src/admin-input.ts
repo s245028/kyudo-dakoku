@@ -18,7 +18,12 @@ import {
   type PracticeRule,
 } from './practice.ts';
 import { LATEST_AUTO_CHECKOUT_TIME } from './nightly.ts';
-import { NAME_MAX_LENGTH } from './registration.ts';
+import {
+  cleanNamePart,
+  joinName,
+  NAME_PART_MAX_LENGTH,
+  normalizeKanaPart,
+} from './registration.ts';
 import type { Settings } from './settings.ts';
 import { invalid, type Validated } from './validation.ts';
 
@@ -49,7 +54,13 @@ const isIntegerIn = (value: unknown, min: number, max: number): value is number 
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
 export type MemberUpdate = Partial<{
+  /** 「苗字 名前」。苗字と名前を変えるときに、あわせて作る */
   name: string;
+  familyName: string;
+  givenName: string;
+  /** ふりがな（ひらがな）。消すときは null */
+  familyKana: string | null;
+  givenKana: string | null;
   grade: Grade;
   status: MemberStatus;
   role: Role;
@@ -68,10 +79,25 @@ export function validateMemberUpdate(
 ): Validated<MemberUpdate> {
   const update: MemberUpdate = {};
 
-  if (input['name'] !== undefined) {
-    const name = text(input['name']).replace(/\s+/g, ' ');
-    if (!name || name.length > NAME_MAX_LENGTH) return invalid('名前を入力してください。');
-    update.name = name;
+  // 苗字と名前は、いっしょに変える（くっつけたり、全角の空白を入れたりしても、そろえる）
+  if (input['familyName'] !== undefined || input['givenName'] !== undefined) {
+    const familyName = cleanNamePart(text(input['familyName']));
+    const givenName = cleanNamePart(text(input['givenName']));
+    if (!familyName || familyName.length > NAME_PART_MAX_LENGTH) {
+      return invalid(`苗字を${NAME_PART_MAX_LENGTH}文字までで入力してください。`);
+    }
+    if (!givenName || givenName.length > NAME_PART_MAX_LENGTH) {
+      return invalid(`名前を${NAME_PART_MAX_LENGTH}文字までで入力してください。`);
+    }
+    update.familyName = familyName;
+    update.givenName = givenName;
+    update.name = joinName(familyName, givenName);
+  }
+  for (const key of ['familyKana', 'givenKana'] as const) {
+    if (input[key] === undefined) continue;
+    const kana = normalizeKanaPart(text(input[key]));
+    if (kana === undefined) return invalid('ふりがなは、ひらがなで入力してください。');
+    update[key] = kana;
   }
   if (input['grade'] !== undefined) {
     const grade = oneOf(GRADES, input['grade']);

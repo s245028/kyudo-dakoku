@@ -1,17 +1,21 @@
 // 選考の設定、対象者、補充理由とメンバーの印
 import {
   selectionsOverlap,
+  toPracticeDate,
+  trainingPeriod,
   validateSelection,
   type Selection,
   type SelectionMember,
 } from '../../../../packages/core/src/index.ts';
 import { requireSelectionManager, type RequestContext } from '../context.ts';
 import { inTransaction, type Sql } from '../db.ts';
+import { syncTrainingDays } from '../training-days.ts';
 import { AppError } from '../errors.ts';
 import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
 
 type StoredSelection = {
   id: string;
+  groupId: string;
   gender: Selection['gender'];
   from: string;
   to: string;
@@ -27,6 +31,14 @@ function parseInput(params: Params): Selection {
   const raw = params['selection'];
   if (typeof raw !== 'object' || raw === null) throw new AppError('選考の設定が正しくありません。');
   const input = raw as Selection;
+  // 強練の項目がない古い画面からの保存は、「決めていない」として扱う
+  input.tournaments ??= [];
+  input.trainingFrom ??= null;
+  input.starters ??= null;
+  input.announceOn ??= null;
+  // 大会の項目がない古い画面からの保存は、その選考だけの大会として扱う
+  input.groupId ??= crypto.randomUUID();
+  input.groupName ??= typeof input.name === 'string' ? input.name.trim().slice(0, 30) : '';
   if (typeof input.id !== 'string' || (input.id && !validId(input.id)))
     throw new AppError('選考の指定が正しくありません。');
   if (
@@ -79,7 +91,7 @@ async function validateMembers(tx: Sql, input: Selection): Promise<SelectionMemb
 
 async function readStored(tx: Sql, id: string): Promise<StoredSelection | null> {
   const [row] = await tx<StoredSelection[]>`
-    select id, gender, date_from::text as "from", date_to::text as "to", revision
+    select id, group_id as "groupId", gender, date_from::text as "from", date_to::text as "to", revision
     from public.selections where id = ${id}`;
   return row ?? null;
 }
@@ -102,29 +114,53 @@ export async function saveSelection(context: RequestContext, params: Params) {
       throw new AppError('期間と対象が重なる選考があります。');
     }
     const members = await validateMembers(tx, input);
+    // 同じ大会に、同じ対象（男子・女子）の選考を2つ作らない
+    const [sameGender] = await tx<{ id: string }[]>`
+      select id from public.selections
+      where group_id = ${existing?.groupId ?? input.groupId} and gender = ${input.gender}
+        and id <> ${input.id || '00000000-0000-0000-0000-000000000000'}`;
+    if (sameGender) throw new AppError('この大会に、同じ対象の選考がすでにあります。');
     const [saved] = existing
       ? await tx<{ id: string; revision: number }[]>`
       update public.selections set
-        name = ${input.name.trim()}, gender = ${input.gender}, date_from = ${input.from},
+        name = ${input.name.trim()}, group_name = ${input.groupName.trim()},
+        gender = ${input.gender}, date_from = ${input.from},
         date_to = ${input.to}, count_shots = ${input.countShots},
         required_shots = ${input.requiredShots}, places = ${input.places},
         include_completed = ${input.includeCompleted}, supplement_until = ${input.supplementUntil},
-        memo = ${input.memo}, revision = nextval('public.selection_revision'),
+        memo = ${input.memo}, tournaments = ${tx.json(input.tournaments)},
+        training_from = ${input.trainingFrom}, starters = ${input.starters},
+        training_to = ${trainingPeriod(input)?.to ?? null}, announce_on = ${input.announceOn},
+        revision = nextval('public.selection_revision'),
         updated_at = ${context.now}, updated_by = ${actor.id}
       where id = ${input.id} returning id, revision`
       : await tx<{ id: string; revision: number }[]>`
       insert into public.selections
-        (name, gender, date_from, date_to, count_shots, required_shots, places,
-         include_completed, supplement_until, memo, revision, updated_at, updated_by)
-      values (${input.name.trim()}, ${input.gender}, ${input.from}, ${input.to},
+        (name, group_id, group_name, gender, date_from, date_to, count_shots, required_shots, places,
+         include_completed, supplement_until, memo, tournaments, training_from, starters,
+         training_to, announce_on, revision, updated_at, updated_by)
+      values (${input.name.trim()}, ${input.groupId}, ${input.groupName.trim()}, ${input.gender},
+        ${input.from}, ${input.to},
         ${input.countShots}, ${input.requiredShots}, ${input.places}, ${input.includeCompleted},
-        ${input.supplementUntil}, ${input.memo}, nextval('public.selection_revision'),
+        ${input.supplementUntil}, ${input.memo}, ${tx.json(input.tournaments)},
+        ${input.trainingFrom}, ${input.starters}, ${trainingPeriod(input)?.to ?? null},
+        ${input.announceOn},
+        nextval('public.selection_revision'),
         ${context.now}, ${actor.id}) returning id, revision`;
+    // 大会の名前・日程・強練の開始日・公開する日は、同じ大会の選考（男子・女子）で共通。
+    // 順番を待たずに保存できるよう、ほかの選考の番号は変えない
+    await tx`update public.selections set
+        group_name = ${input.groupName.trim()}, tournaments = ${tx.json(input.tournaments)},
+        training_from = ${input.trainingFrom}, training_to = ${trainingPeriod(input)?.to ?? null},
+        announce_on = ${input.announceOn}
+      where group_id = (select group_id from public.selections where id = ${saved!.id})
+        and id <> ${saved!.id}`;
     await tx`delete from public.selection_members where selection_id = ${saved!.id}`;
     for (const member of members) {
       await tx`insert into public.selection_members (selection_id, member_id, reason, selected)
         values (${saved!.id}, ${member.memberId}, ${member.reason}, ${member.selected})`;
     }
+    await syncTrainingDays(tx, toPracticeDate(context.now));
     return { conflict: false, id: saved!.id, revision: saved!.revision };
   });
 }
@@ -145,6 +181,7 @@ export async function deleteSelection(context: RequestContext, params: Params) {
       return { conflict: true, current: existing };
     }
     if (existing) await tx`delete from public.selections where id = ${id}`;
+    await syncTrainingDays(tx, toPracticeDate(context.now));
     return { conflict: false };
   });
 }

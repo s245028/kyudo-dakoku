@@ -1,10 +1,27 @@
 // 立ち順。木札のように、列（的や立ち）に部員を並べる
-import { GRADES, LEADER_ROLES, ROLE_LABELS, type Role } from './member.ts';
-import { PARTS, type Part } from './practice.ts';
+import { GRADES, LEADER_ROLES, type Role } from './member.ts';
+import { PARTS } from './practice.ts';
+
+/**
+ * 立ち順の区分。ふだんの練習の区分に加えて、その日の強練（団体メンバーだけ）が、
+ * 対象（男子・女子・男女合同）ごとに1つずつ。区分の名前に「:」は使わない（札の識別子の区切りのため）
+ */
+export const SQUAD_PARTS = ['squad_male', 'squad_female', 'squad_both'] as const;
+export type SquadPart = (typeof SQUAD_PARTS)[number];
+export const LINEUP_PARTS = [...PARTS, ...SQUAD_PARTS] as const;
+export type LineupPart = (typeof LINEUP_PARTS)[number];
+
+export const isSquadPart = (part: LineupPart): part is SquadPart =>
+  (SQUAD_PARTS as readonly string[]).includes(part);
+/** 強練の対象から、立ち順の区分 */
+export const squadPartOf = (scope: 'male' | 'female' | 'both'): SquadPart => `squad_${scope}`;
+/** 強練の立ち順の区分から、対象 */
+export const squadScopeOfPart = (part: SquadPart): 'male' | 'female' | 'both' =>
+  part.slice('squad_'.length) as 'male' | 'female' | 'both';
 import type { Participant } from './participants.ts';
 import { invalid, type Validated } from './validation.ts';
 
-/** `targets` は平日の的割り、`groups` は1立ちずつ（土曜・強化練習・選考） */
+/** `targets` は平日の的割り、`groups` は1立ちずつ（土曜・強練・選考） */
 export const LINEUP_FORMATS = ['targets', 'groups'] as const;
 export type LineupFormat = (typeof LINEUP_FORMATS)[number];
 
@@ -46,26 +63,56 @@ export function groupPositionName(index: number, size: number): string {
 }
 export const MAX_GROUPS = 20;
 
+/** 警告の強さ。`hard` は赤（直してほしい）、`soft` は黄色（できれば） */
+export type WarningStrength = 'hard' | 'soft';
+
+/** 同じ的や立ちに、2人以上入れないようにする役職の組と、重なったときの強さ */
+export const SEPARATION_RULES: readonly {
+  roles: readonly Role[];
+  strength: WarningStrength;
+  label: string;
+}[] = [
+  { roles: LEADER_ROLES, strength: 'soft', label: '四役' },
+  { roles: ['vice'], strength: 'hard', label: '副務' },
+];
+
 /** 同じ的や立ちに、2人以上入れないようにする役職の組 */
-export const SEPARATED_ROLES: readonly (readonly Role[])[] = [LEADER_ROLES, ['vice']];
+export const SEPARATED_ROLES: readonly (readonly Role[])[] = SEPARATION_RULES.map(
+  (rule) => rule.roles,
+);
 
 /** 列ごとの部員の id。列の中は引く順 */
 export type LineupGroups = string[][];
 
-export type Lineup = { format: LineupFormat; groups: LineupGroups; published: boolean };
+/** 強練の並べ方。`all` は部員全員、ほかは団体メンバーだけ（男子・女子・男女合同） */
+export const TRAINING_KINDS = ['all', 'male', 'female', 'both'] as const;
+export type TrainingKind = (typeof TRAINING_KINDS)[number];
+
+/** 強練の立ち順を作ったときの、登録メンバー（スタメンと控え。選考の順位の順）。記録の画面が、入れ替えに使う */
+export type LineupRoster = Record<'male' | 'female', { starters: string[]; reserves: string[] }>;
+
+export type Lineup = {
+  format: LineupFormat;
+  groups: LineupGroups;
+  published: boolean;
+  /** 強練の並べ方で作った立ち順。ふつうの立ち順は付かない（null か なし） */
+  training?: TrainingKind | null;
+  /** 強練の登録メンバー。ふつうの立ち順は付かない */
+  trainingRoster?: LineupRoster | null;
+};
 
 /** 列の名前。`index` は0始まり */
 export function lineupColumnName(format: LineupFormat, index: number): string {
   return format === 'targets' ? (TARGET_NAMES[index] ?? '') : `${index + 1}立ち目`;
 }
 
-const separationOf = (role: Role) => {
+export const separationOf = (role: Role) => {
   const index = SEPARATED_ROLES.findIndex((roles) => roles.includes(role));
   return index === -1 ? null : index;
 };
 
 /** 引く順。遅刻者は後ろ、そのあと学年の上の人から */
-function compareForOrder(a: Participant, b: Participant): number {
+export function compareForOrder(a: Participant, b: Participant): number {
   return (
     Number(a.status === 'late') - Number(b.status === 'late') ||
     GRADES.indexOf(b.person.grade) - GRADES.indexOf(a.person.grade) ||
@@ -145,21 +192,40 @@ export function arrangeLineup(
   return columns.map((column) => column.sort(compareForOrder).map((entry) => entry.person.id));
 }
 
-/** 分ける役職の人が同じ列にいる列と、その注意。手で並べたものは止めない。 */
+/** 分ける役職の人が重なった列の注意 */
+export type LineupWarning = {
+  column: number;
+  strength: WarningStrength;
+  message: string;
+};
+
+/** 「伊藤 拓海」→「伊藤」。注意の文には名字だけを書く */
+const familyName = (name: string) => name.split(/[\s\u3000]/)[0] ?? name;
+
+/**
+ * 分ける役職の人が同じ列にいる列と、その注意。手で並べたものは止めない。
+ * 副務は `hard`（赤）、四役は `soft`（黄色）。`nameOf` を渡すと、文に名字を入れる。
+ */
 export function lineupColumnWarnings(
   format: LineupFormat,
   groups: LineupGroups,
   roleOf: (memberId: string) => Role | undefined,
-): { column: number; message: string }[] {
+  nameOf?: (memberId: string) => string | undefined,
+): LineupWarning[] {
   return groups.flatMap((group, column) =>
-    SEPARATED_ROLES.flatMap((roles) => {
-      const found = group.flatMap((id) => {
+    SEPARATION_RULES.flatMap((rule): LineupWarning[] => {
+      const found = group.filter((id) => {
         const role = roleOf(id);
-        return role && roles.includes(role) ? [ROLE_LABELS[role]] : [];
+        return role !== undefined && rule.roles.includes(role);
       });
-      return found.length > 1
-        ? [{ column, message: `${lineupColumnName(format, column)}に${found.join('と')}がいます` }]
-        : [];
+      if (found.length < 2) return [];
+      const names = found.map((id) => familyName(nameOf?.(id) ?? ''));
+      const who = nameOf ? `（${names.join('・')}）` : '';
+      const message =
+        rule.strength === 'hard'
+          ? `${rule.label}が${found.length}人${who}。別の${format === 'groups' ? '立ち' : '的'}にしてください`
+          : `${rule.label}が${found.length}人${who}。できれば別の${format === 'groups' ? '立ち' : '的'}に`;
+      return [{ column, strength: rule.strength, message }];
     }),
   );
 }
@@ -266,6 +332,34 @@ export function dropInLineup(
   return swapInLineup(groups, memberId, other);
 }
 
+/**
+ * 2つの板（前半と後半など）の間で、札を動かす。`from` の板にいる札を、`to` の板の落とし先へ。
+ * 札の上に落としたら入れ替え（相手は、動かした札の元の場所へ）、札の間や列の最後なら入れる。
+ * 置き場（外す）なら、`from` の板から外すだけ。入れられなければ null（変えない）
+ */
+export function moveBetweenLineups(input: {
+  from: LineupGroups;
+  to: LineupGroups;
+  toFormat: LineupFormat;
+  memberId: string;
+  target: LineupTarget;
+  groupSize?: GroupSize;
+}): { from: LineupGroups; to: LineupGroups } | null {
+  const { from, to, toFormat, memberId, target, groupSize = GROUP_SIZE } = input;
+  const removed = from.map((group) => group.filter((id) => id !== memberId));
+  if (target.type === 'bench') return { from: removed, to };
+  const next = dropInLineup(toFormat, to, memberId, target, groupSize);
+  if (next === to) return null;
+  // 札の上に落として入れ替えたときは、押し出された相手を、動かした札の元の場所へ
+  if (target.type === 'tag' && !target.side) {
+    const other = target.memberId;
+    if (to.flat().includes(other) && !next.flat().includes(other)) {
+      return { from: swapInLineup(from, memberId, other), to: next };
+    }
+  }
+  return { from: removed, to: next };
+}
+
 /** 部員が見る、自分の場所。的割りは的の名前、立ちは何立ち目の何番目か。いなければ null。 */
 export function describePosition(
   format: LineupFormat,
@@ -282,14 +376,37 @@ const isUuid = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-export type LineupInput = Lineup & { part: Part };
+/** 強練の登録メンバーの形を確かめる。正しくなければ null */
+function parseRoster(value: unknown): LineupRoster | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const side = (gender: 'male' | 'female') => {
+    const entry = record[gender];
+    if (typeof entry !== 'object' || entry === null) return null;
+    const { starters, reserves } = entry as Record<string, unknown>;
+    const ids = (list: unknown) => (Array.isArray(list) && list.every(isUuid) ? list : null);
+    const s = ids(starters);
+    const r = ids(reserves);
+    return s && r ? { starters: s, reserves: r } : null;
+  };
+  const male = side('male');
+  const female = side('female');
+  return male && female ? { male, female } : null;
+}
+
+export type LineupInput = Lineup & { part: LineupPart };
 
 /** 保存する立ち順を確かめる。立ちの空の列は取り除く。 */
 export function validateLineup(input: Readonly<Record<string, unknown>>): Validated<LineupInput> {
-  const part = PARTS.find((candidate) => candidate === input['part']);
+  const part = LINEUP_PARTS.find((candidate) => candidate === input['part']);
   const format = LINEUP_FORMATS.find((candidate) => candidate === input['format']);
   const raw = input['groups'];
-  if (!part || !format || !Array.isArray(raw)) return invalid('立ち順の指定が正しくありません。');
+  const training = TRAINING_KINDS.find((candidate) => candidate === input['training']);
+  const trainingGiven = input['training'] !== undefined && input['training'] !== null;
+  const roster = trainingGiven ? parseRoster(input['trainingRoster']) : null;
+  if (!part || !format || !Array.isArray(raw) || (trainingGiven && (!training || !roster))) {
+    return invalid('立ち順の指定が正しくありません。');
+  }
 
   const columns: unknown[] = raw;
   const groups: LineupGroups = [];
@@ -312,7 +429,14 @@ export function validateLineup(input: Readonly<Record<string, unknown>>): Valida
   if (new Set(ids).size !== ids.length) return invalid('同じ人が2回入っています。');
   return {
     ok: true,
-    value: { part, format, groups: kept, published: input['published'] === true },
+    value: {
+      part,
+      format,
+      groups: kept,
+      published: input['published'] === true,
+      training: training ?? null,
+      trainingRoster: training ? roster : null,
+    },
   };
 }
 

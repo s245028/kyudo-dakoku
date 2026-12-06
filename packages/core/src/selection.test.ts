@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Part } from './practice.ts';
+import type { LineupPart } from './lineup.ts';
 import {
   ANONYMOUS_ARCHER_NAME,
   archersFromLineup,
@@ -31,6 +31,8 @@ const member = (id: string, reason: string | null = null) => ({
 
 const selection = (change: Partial<Selection> = {}): Selection => ({
   id: 's',
+  groupId: '11111111-1111-4111-8111-111111111111',
+  groupName: '大会',
   name: '選考',
   gender: 'male',
   from: '2026-12-01',
@@ -41,6 +43,10 @@ const selection = (change: Partial<Selection> = {}): Selection => ({
   includeCompleted: false,
   supplementUntil: '2026-12-15',
   memo: '',
+  tournaments: [],
+  trainingFrom: null,
+  starters: null,
+  announceOn: null,
   members: [member('a'), member('b')],
   ...change,
 });
@@ -49,7 +55,7 @@ const round = (
   date: string,
   roundNumber: number,
   people: Record<string, (0 | 1 | null)[]>,
-  part: Part = 'whole',
+  part: LineupPart = 'whole',
 ): ClubRound => ({
   date,
   part,
@@ -100,7 +106,17 @@ describe('部の立ちと選考', () => {
     expect(result?.breakdown).toEqual([0, 0, 0, 1, 0]);
   });
 
-  it('終了後は規定OK・不足・補充中を分け、期限後に不足へ戻す', () => {
+  it('強練（団体メンバーだけ）の記録は、選考の集計に入れない', () => {
+    const chosen = selection({ countShots: 8, requiredShots: 4, members: [member('a')] });
+    const rounds = [
+      round('2026-12-02', 1, { a: [1, 1, 1, 1] }),
+      round('2026-12-02', 1, { a: [0, 0, 0, 0] }, 'squad_male'),
+    ];
+    const [result] = selectionResults(chosen, rounds, '2026-12-03');
+    expect(result).toMatchObject({ shots: 4, hits: 4 });
+  });
+
+  it('終了後は下限OK・不足・補充中を分け、期限後に不足へ戻す', () => {
     const chosen = selection({ members: [member('a'), member('b', '公欠')] });
     const rounds = [round('2026-12-03', 1, { a: [1, 1, 1, 1], b: [1, null, null, null] })];
     expect(selectionResults(chosen, rounds, '2026-12-11').map((item) => item.status)).toEqual([
@@ -141,7 +157,7 @@ describe('部の立ちと選考', () => {
     ]);
   });
 
-  it('規定本数に届かない人には、期間中も順位を付けず、射数の多い順に下へ並べる', () => {
+  it('下限本数に届かない人には、期間中も順位を付けず、射数の多い順に下へ並べる', () => {
     const chosen = selection({
       requiredShots: 4,
       members: [member('a'), member('b'), member('c')],
@@ -260,10 +276,10 @@ describe('立ちの記録の入力', () => {
       expect(inSupplementPeriod(target, '2026-12-16')).toBe(false);
     });
 
-    it('補充できるのは、理由があり、数える射まで引いていない人だけ（規定本数に届いた人も残す）', () => {
+    it('補充できるのは、理由があり、規定本数まで引いていない人だけ（下限本数に届いた人も残す）', () => {
       const target = withReason({ requiredShots: 4 });
       const results = selectionResults(target, rounds, '2026-12-12');
-      // a: 4射（規定OK、数える8射には届かない）、b: 理由なし、c: 8射（終了）
+      // a: 4射（下限OK、数える8射には届かない）、b: 理由なし、c: 8射（終了）
       expect(
         supplementTargets(target, results, '2026-12-12').map((r) => r.member.memberId),
       ).toEqual(['a']);

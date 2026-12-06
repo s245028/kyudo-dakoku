@@ -31,7 +31,7 @@ function recordedSupplements(selection: Selection, rounds: readonly ClubRound[])
 }
 
 /**
- * 選考の画面の「補充」の箱。補充の期間中で、理由があって数える射まで引いていない人がいるときだけ出す。
+ * 選考の画面の「補充」の箱。補充の期間中で、理由があって規定本数まで引いていない人がいるときだけ出す。
  * 入れるボタンは、立ちの記録係にだけ出す
  */
 export function SupplementBox({
@@ -74,11 +74,11 @@ export function SupplementBox({
                     {result.shots}/{selection.countShots}射・
                     {reached ? (
                       <>
-                        <b className="supplement-ok">✓ 規定OK</b>・{selection.countShots}射まで あと
+                        <b className="supplement-ok">✓ 下限OK</b>・{selection.countShots}射まで あと
                         {selection.countShots - result.shots}射
                       </>
                     ) : (
-                      <b>規定まであと{selection.requiredShots - result.shots}射</b>
+                      <b>下限まであと{selection.requiredShots - result.shots}射</b>
                     )}
                   </p>
                 </div>
@@ -130,8 +130,8 @@ export function SupplementBox({
         </div>
       )}
       <p className="supplement-note">
-        理由がある人だけ、数える射（{selection.countShots}
-        射）まで補充できます。規定本数に届いたあとも入口は残ります。補充を入れられるのは、立ちの記録係（副務・4役）です。
+        理由がある人だけ、規定本数（{selection.countShots}
+        射）まで補充できます。下限本数に届いたあとも入口は残ります。補充を入れられるのは、立ちの記録係（副務・4役）です。
       </p>
     </section>
   );

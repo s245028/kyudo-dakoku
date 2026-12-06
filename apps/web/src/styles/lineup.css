@@ -1,8 +1,6 @@
-/* 参加者と、木札を並べる立ち順の板 */
-.part-menu {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
+:root {
+  /* 札の幅。広い画面でも、これ以上は伸ばさない */
+  --tag-width: 42px;
 }
 
 .participants {
@@ -53,13 +51,15 @@
 /* 立ちは8つの位置を同じ幅で並べる */
 .board-row {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* 札の幅は、広い画面でも伸びない（狭い画面では縮む） */
+  justify-content: start;
+  grid-template-columns: repeat(8, minmax(0, var(--tag-width)));
   gap: 3px;
   direction: rtl;
 }
 
 .board-row.board-row-wide {
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, var(--tag-width)));
 }
 
 .board-position {
@@ -72,7 +72,7 @@
 
 .board-column {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 var(--tag-width);
   flex-direction: column;
   gap: 3px;
   min-width: 0;
@@ -107,7 +107,7 @@
 }
 
 .bench .tag {
-  width: 34px;
+  width: var(--tag-width);
 }
 
 .board .tag,
@@ -307,81 +307,6 @@ button.lineup-icon-button {
   min-height: 44px;
 }
 
-/* 進み具合 */
-.lineup-steps {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-
-.lineup-steps li {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  color: var(--sub);
-  font-size: 13px;
-}
-
-.lineup-step-mark {
-  display: inline-grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--divider);
-  color: var(--sub);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.lineup-steps li[data-state='done'] .lineup-step-mark {
-  background: var(--green-soft);
-  color: var(--green);
-}
-
-.lineup-steps li[data-state='now'] {
-  color: var(--ink);
-  font-weight: 800;
-}
-
-.lineup-steps li[data-state='now'] .lineup-step-mark {
-  background: var(--green);
-  color: #fff;
-}
-
-/* 並べる前の手順 */
-.lineup-setup {
-  display: grid;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.lineup-card {
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-
-.lineup-card h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  font-size: 16px;
-}
-
-.lineup-card h3 .lineup-step-mark {
-  background: var(--green);
-  color: #fff;
-}
-
 .lineup-choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -442,12 +367,6 @@ button.lineup-icon-button {
   font-weight: 700;
 }
 
-.lineup-card .choice-row {
-  margin: 0;
-  background: var(--surface-sunken);
-  box-shadow: none;
-}
-
 .lineup-manual {
   display: grid;
   gap: 6px;
@@ -472,88 +391,10 @@ button.lineup-arrange.danger {
   box-shadow: var(--shadow-danger);
 }
 
-/* 並べたあとに畳んだ設定 */
-.lineup-folded {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 8px 8px 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-
-.lineup-folded p {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.lineup-folded + .lineup-setup {
-  margin-bottom: 12px;
-}
-
-/* 直し方の絵つきの1行 */
-.lineup-howto {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0 10px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.lineup-howto small {
-  display: block;
-  color: var(--sub);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.lineup-howto-pics {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-}
-
-.lineup-howto-pics i {
-  position: relative;
-  display: block;
-  width: 34px;
-  height: 26px;
-}
-
-.lineup-howto-pics i::before,
-.lineup-howto-pics i::after {
-  position: absolute;
-  top: 0;
-  width: 13px;
-  height: 26px;
-  border: 1px solid #c6a875;
-  border-radius: 3px;
-  background: var(--wood);
-  content: '';
-}
-
-.lineup-howto-pics i::before {
-  left: 2px;
-}
-
-.lineup-howto-pics i::after {
-  right: 2px;
-}
-
-.howto-swap::before {
-  outline: 2px solid var(--accent);
-}
-
-.howto-between {
-  background: linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat;
-}
-
 /* 札掛け：濃い木の面に、立ちごとに札を並べる */
 .rack {
+  width: fit-content;
+  max-width: 100%;
   padding: 10px 6px 12px;
   border-radius: 10px;
   background: var(--wood-rack);
@@ -617,88 +458,6 @@ button.lineup-arrange.danger {
   font-weight: 700;
 }
 
-/* 札箱と保存の欄は、画面の下に固定する */
-.lineup-dock {
-  position: sticky;
-  bottom: -24px;
-  z-index: 3;
-  margin: 14px -16px 0;
-}
-
-.lineup-bench {
-  position: relative;
-  min-height: 0;
-  padding: 8px 16px 10px;
-  background: var(--wood-box);
-  color: var(--wood);
-}
-
-.bench-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bench-head h3 {
-  margin: 0;
-  color: var(--wood);
-  font-size: 14px;
-}
-
-button.bench-away {
-  width: auto;
-  min-height: 32px;
-  margin: 0;
-  padding: 0 8px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--wood);
-  font-size: 12px;
-}
-
-.lineup-bench .bench {
-  flex-wrap: nowrap;
-  min-height: 0;
-  padding: 6px 0;
-  overflow-x: auto;
-}
-
-.lineup-bench .bench .tag {
-  flex-shrink: 0;
-  /* 「選考の対象外」などの印がついても、名前が切れない高さ */
-  height: 108px;
-}
-
-.lineup-bench.bench-over {
-  outline: 3px dashed var(--accent);
-  outline-offset: -3px;
-}
-
-.bench-remove-note {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--red);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.dock-away {
-  padding: 8px 16px 10px;
-  border-top: 1px solid rgb(255 255 255 / 20%);
-  background: var(--wood-box);
-  color: var(--wood);
-  font-size: 12px;
-}
-
-.dock-away .bench {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
 /* 保存の欄 */
 .lineup-bar {
   position: sticky;
@@ -709,11 +468,6 @@ button.bench-away {
   box-shadow:
     0 -1px 0 rgb(20 50 35 / 6%),
     0 -4px 14px rgb(20 50 35 / 6%);
-}
-
-.lineup-dock .lineup-bar {
-  position: static;
-  margin: 0;
 }
 
 .lineup-bar-row {
@@ -871,4 +625,549 @@ button.bench-away {
   color: var(--sub);
   font-size: 13px;
   font-weight: 400;
+}
+
+/* 設定の1行（⚙ とシャッフル） */
+.lineup-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.lineup-settings p {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lineup-settings .lineup-icon-button {
+  flex-shrink: 0;
+  background: var(--surface-sunken);
+  box-shadow: none;
+}
+
+button.lineup-shuffle {
+  flex-shrink: 0;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--gold-line);
+  color: var(--gold-ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+button.lineup-shuffle:disabled {
+  background: var(--surface-sunken);
+  box-shadow: none;
+  color: var(--sub);
+}
+
+.lineup-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 2px 0;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.legend-hard::before,
+.legend-soft::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  content: '';
+  vertical-align: -1px;
+}
+
+.legend-hard::before {
+  background: var(--red);
+}
+
+.legend-soft::before {
+  border: 2px solid #d9a400;
+}
+
+.lineup-people {
+  margin-top: 8px;
+}
+
+.lineup-people summary {
+  padding: 8px 2px;
+  color: var(--sub);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lineup-jump {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.lineup-jump a {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.lineup-jump a:first-child {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+/* 1ページに、前半・後半の札掛けと、その間の欄 */
+.lineup-day {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.lineup-day-two {
+  grid-template-areas:
+    'first'
+    'second';
+}
+
+.lineup-day-two .lineup-part-first {
+  grid-area: first;
+}
+
+.lineup-day-two .lineup-part-second {
+  grid-area: second;
+}
+
+.lineup-part {
+  min-width: 0;
+  scroll-margin-top: 12px;
+}
+
+.lineup-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.lineup-part-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 17px;
+}
+
+.lineup-part-head .sub {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineup-part-head button.small {
+  margin: 0;
+}
+
+.lineup-part-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.lineup-part-second .lineup-part-dot {
+  background: var(--blue);
+}
+
+.lineup-none {
+  padding: 18px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 札掛けの中の、立ちの名前（持ち上げられるボタン）と注意 */
+.rack button.board-group-name {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 3px;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+
+.rack button.board-group-name.board-group-dragging {
+  opacity: 0.4;
+}
+
+.rack .board-group-name.board-soft {
+  background: #d9a400;
+  color: #3a2c00;
+}
+
+.rack .board-groups li[data-warn='soft'] {
+  margin-inline: -2px;
+  padding: 2px;
+  border-radius: 6px;
+  outline: 2px solid #d9a400;
+  outline-offset: 0;
+}
+
+.board-note {
+  align-self: center;
+  color: var(--wood);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+}
+
+/* 立ちと立ちの間。立ちを持ち上げている間だけ広がる */
+.rack .board-groups li.board-gap {
+  display: block;
+  height: 10px;
+  margin: 0;
+  padding: 0;
+  border-radius: 3px;
+  transition: height var(--motion-base) var(--ease-out);
+}
+
+.rack .board-groups li.board-gap[data-over='true'] {
+  height: 14px;
+  background: #5fd18e;
+  box-shadow: 0 0 0 2px #5fd18e;
+}
+
+.group-ghost {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--wood-label);
+  color: var(--wood);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: var(--shadow-2);
+}
+
+.lineup-soft-note {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  font-size: 13px;
+}
+
+.lineup-day .form-error {
+  margin: 6px 0 0;
+}
+
+/* 各区分の板のすぐ下の、入れていない人の欄 */
+.middle-box {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 10px;
+  background: var(--wood-box);
+  color: var(--wood);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.lineup-part > .middle-box {
+  margin-top: 10px;
+}
+
+.middle-block h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--wood);
+  font-size: 14px;
+}
+
+.middle-block h3 small {
+  color: rgb(244 225 189 / 75%);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.middle-away {
+  padding-top: 8px;
+  border-top: 1px dashed rgb(244 225 189 / 40%);
+}
+
+.middle-away .tag {
+  border-style: dashed;
+  background: #d8d2c6;
+  color: #4a4438;
+}
+
+.middle-box .bench {
+  min-height: 0;
+}
+
+.middle-box .bench .tag {
+  flex-shrink: 0;
+  width: var(--tag-width);
+  height: 108px;
+}
+
+.middle-hint {
+  margin: 0;
+  color: rgb(244 225 189 / 75%);
+  font-size: 12px;
+}
+
+.middle-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.middle-remove-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--red);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 休み・不参加の棚（いちばん下） */
+.rest-shelf {
+  margin-top: 16px;
+  padding: 10px 12px 12px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+}
+
+.rest-shelf h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.rest-shelf h3 small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.rest-shelf .bench .tag {
+  width: var(--tag-width);
+  height: 96px;
+  border-color: var(--divider);
+  background: var(--surface);
+  color: var(--sub);
+  opacity: 0.8;
+}
+
+/* シャッフルのあとの知らせ */
+.lineup-toast {
+  position: sticky;
+  bottom: 64px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius-card);
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--shadow-2);
+}
+
+.lineup-toast > span {
+  flex: 1;
+}
+
+.lineup-toast button.small {
+  margin: 0;
+}
+
+.lineup-bar-note {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 600px) {
+  .lineup-bar-note {
+    display: block;
+  }
+}
+
+/* 自動で並べるシート */
+.arrange-sheet {
+  display: grid;
+  gap: 4px;
+  max-height: 78dvh;
+  overflow-y: auto;
+}
+
+.arrange-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arrange-head h3 {
+  margin: 0;
+}
+
+.arrange-head button.small {
+  margin: 0;
+}
+
+.arrange-sheet .choice-row {
+  margin: 0;
+}
+
+.lineup-orders {
+  grid-template-columns: 1fr;
+}
+
+.lineup-orders button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lineup-orders button small {
+  font-weight: 400;
+  white-space: normal;
+}
+
+.arrange-sheet button.lineup-arrange {
+  margin-top: 10px;
+}
+
+/* PC：前半｜入れていない人｜後半 の3列 */
+@media (width >= 1100px) {
+  .lineup-jump {
+    display: none;
+  }
+
+  .lineup-day-two {
+    grid-template-areas: 'first second';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* 画面を広げる（前半・後半の3列）のは、2区分の日だけ。ほかは今までの幅 */
+.lineup-page {
+  max-width: var(--content-width);
+  margin-inline: auto;
+}
+
+.lineup-page[data-wide='true'] {
+  max-width: none;
+}
+
+/* 強練：スタメンの立ち（緑の札と🔒）、控えの印 */
+.rack .board-group-name.board-starter {
+  background: var(--green);
+  color: #fff;
+}
+
+.tag-badge {
+  flex-shrink: 0;
+  padding: 1px 0;
+  border-radius: 3px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.2;
+  text-orientation: upright;
+}
+
+.board .tag.tag-highlighted .tag-badge {
+  background: #fff;
+  color: var(--ink);
+}
+
+/* ふだんの練習と、その日の強練の切り替え */
+.lineup-view {
+  margin-bottom: 10px;
+}
+
+.lineup-view button {
+  font-size: 14px;
+}
+
+.lineup-bar-lock {
+  display: block;
+  flex-basis: 100%;
+  order: 9;
+  color: var(--gold-ink);
+}
+
+/* 団練と強練の切り替え。3つになっても、横に並べる */
+.lineup-view {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.lineup-view button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 6px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 強練の画面の、ワンタップで並べるボタン */
+button.lineup-one-tap {
+  flex-shrink: 0;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.lineup-view-published {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
 }
