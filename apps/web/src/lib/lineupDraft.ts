@@ -1,5 +1,5 @@
 // 保存していない立ち順を端末に残し、ほかの画面を見たりアプリを閉じたりしても消えないようにする
-import type { GroupSize, Lineup, Part } from '@kyudo/core';
+import type { GroupSize, Lineup, LineupPart } from '@kyudo/core';
 
 export type LineupDraft = {
   lineup: Lineup;
@@ -12,9 +12,9 @@ export type LineupDraft = {
 };
 
 const PREFIX = 'kyudo.lineup.';
-const keyOf = (date: string, part: Part) => `${PREFIX}${date}.${part}`;
+const keyOf = (date: string, part: LineupPart) => `${PREFIX}${date}.${part}`;
 
-export function readLineupDraft(date: string, part: Part): LineupDraft | null {
+export function readLineupDraft(date: string, part: LineupPart): LineupDraft | null {
   try {
     const stored = localStorage.getItem(keyOf(date, part));
     const draft = stored ? (JSON.parse(stored) as LineupDraft) : null;
@@ -26,7 +26,7 @@ export function readLineupDraft(date: string, part: Part): LineupDraft | null {
 }
 
 /** `draft` が null なら消す。前の日の下書きは、書くときに片づける。 */
-export function writeLineupDraft(date: string, part: Part, draft: LineupDraft | null): void {
+export function writeLineupDraft(date: string, part: LineupPart, draft: LineupDraft | null): void {
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith(PREFIX) && !key.startsWith(`${PREFIX}${date}.`)) {
@@ -37,5 +37,29 @@ export function writeLineupDraft(date: string, part: Part, draft: LineupDraft | 
     else localStorage.removeItem(keyOf(date, part));
   } catch {
     // 残せなくても、画面の上では編集できる
+  }
+}
+
+/** 前半・後半をまとめた「戻す」の履歴。区分ごとの直前の内容（null は編集を始める前） */
+export type LineupHistoryEntry = Partial<Record<LineupPart, Lineup | null>>;
+
+const historyKey = (date: string) => `${PREFIX}${date}.history`;
+
+export function readLineupHistory(date: string): LineupHistoryEntry[] {
+  try {
+    const stored = localStorage.getItem(historyKey(date));
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed) ? (parsed as LineupHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeLineupHistory(date: string, history: LineupHistoryEntry[]): void {
+  try {
+    if (history.length > 0) localStorage.setItem(historyKey(date), JSON.stringify(history));
+    else localStorage.removeItem(historyKey(date));
+  } catch {
+    // 残せなくても、画面の上では戻せる
   }
 }

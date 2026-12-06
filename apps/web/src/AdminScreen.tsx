@@ -75,7 +75,9 @@ export function AdminScreen({
       <main
         className={
           view === 'officer' &&
-          (navigation.section === 'clubTachi' || navigation.section === 'selections')
+          (navigation.section === 'clubTachi' ||
+            navigation.section === 'selections' ||
+            navigation.section === 'lineup')
             ? 'app-main club-wide'
             : 'app-main'
         }

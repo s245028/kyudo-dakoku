@@ -221,7 +221,12 @@ export function RoundTable({
                         : 'club-complete-mark club-ongoing-mark'
                     }
                   >
-                    {marks.get(archer.memberId)!.label}
+                    {marks
+                      .get(archer.memberId)!
+                      .label.split(' ')
+                      .map((line) => (
+                        <span key={line}>{line}</span>
+                      ))}
                   </small>
                 )}
               </td>

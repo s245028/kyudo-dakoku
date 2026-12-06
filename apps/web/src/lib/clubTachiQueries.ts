@@ -1,9 +1,11 @@
 import {
   toPracticeDate,
   type ClubRound,
-  type Part,
+  type LineupPart,
+  type LineupRoster,
   type Selection,
   type SelectionMember,
+  type TrainingKind,
 } from '@kyudo/core';
 import { loadDirectory, read } from './queries.ts';
 import { supabase } from './supabase.ts';
@@ -52,7 +54,7 @@ export async function loadSelections(): Promise<StoredSelection[]> {
       supabase()
         .from('selections')
         .select(
-          'id, name, gender, from:date_from, to:date_to, countShots:count_shots, requiredShots:required_shots, places, includeCompleted:include_completed, supplementUntil:supplement_until, memo, revision, updatedAt:updated_at, updatedBy:updated_by',
+          'id, groupId:group_id, groupName:group_name, name, gender, from:date_from, to:date_to, countShots:count_shots, requiredShots:required_shots, places, includeCompleted:include_completed, supplementUntil:supplement_until, memo, tournaments, trainingFrom:training_from, starters, announceOn:announce_on, revision, updatedAt:updated_at, updatedBy:updated_by',
         )
         .order('date_from', { ascending: false }),
     ),
@@ -84,26 +86,47 @@ export async function loadSelections(): Promise<StoredSelection[]> {
   }));
 }
 
-export type PublishedClubLineup = { part: Part; groups: string[][] };
+/** 公開された立ち順。強練の立ち順には、並べ方・入れ替えの記録・登録メンバーが付く（記録をする人にだけ） */
+export type PublishedClubLineup = {
+  part: LineupPart;
+  groups: string[][];
+  training: TrainingKind | null;
+  roster: LineupRoster | null;
+};
+
+type PublishedRow = {
+  part: LineupPart;
+  format: string;
+  training: TrainingKind | null;
+  roster: LineupRoster | null;
+  groups: { id: string }[][];
+};
 
 export async function loadPublishedClubLineups(date: string): Promise<PublishedClubLineup[]> {
-  const rows = await read<PublishedClubLineup[]>(() =>
+  const rows = await read<
+    {
+      part: LineupPart;
+      groups: string[][];
+      training: TrainingKind | null;
+      roster: LineupRoster | null;
+    }[]
+  >(() =>
     supabase()
       .from('lineups')
-      .select('part, groups')
+      .select('part, groups, training, roster:training_roster')
       .eq('practice_date', date)
       .eq('format', 'groups')
       .eq('published', true),
   );
   if (rows.length || date !== toPracticeDate(new Date())) return rows;
   // 副務は立ち順の表を直接読めない。今日の公開分だけ、部員用の関数から写す。
-  const published = await read<{ part: Part; format: string; groups: { id: string }[][] }[]>(() =>
-    supabase().rpc('published_lineups'),
-  );
+  const published = await read<PublishedRow[]>(() => supabase().rpc('published_lineups'));
   return published
     .filter((lineup) => lineup.format === 'groups')
     .map((lineup) => ({
       part: lineup.part,
       groups: lineup.groups.map((group) => group.map((person) => person.id)),
+      training: lineup.training,
+      roster: lineup.roster,
     }));
 }

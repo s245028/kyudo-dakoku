@@ -354,3 +354,74 @@ button.rule-delete {
 button.rule-delete.danger {
   color: #fff;
 }
+
+/* 強練の参加（取りまとめ） */
+.squad-attendance {
+  margin-top: 24px;
+}
+
+.squad-attendance h3 small {
+  margin-left: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.squad-tabs {
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.squad-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.squad-counts p {
+  display: grid;
+  justify-items: center;
+  padding: 10px 4px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.squad-counts b {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.squad-counts span {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.squad-list li {
+  display: grid;
+  padding: 10px 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+}
+
+.squad-list li small {
+  grid-column: 1 / -1;
+}
+
+.squad-list .squad-join {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.squad-list .squad-absent {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* 苗字・名前と、それぞれのふりがな */
+.name-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}

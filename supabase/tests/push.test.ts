@@ -139,7 +139,10 @@ describe('送る通知', () => {
     const device = await signInDevice();
     await runAction({ sql, userId: device.userId, now: NOW, sendPush: capture }, 'register', {
       studentNo: 'N000001',
-      name: '新入 部員',
+      familyName: '新入',
+      givenName: '部員',
+      familyKana: 'しんにゅう',
+      givenKana: 'ぶいん',
       gender: 'female',
       grade: 'B1',
     });

@@ -3,8 +3,9 @@ import {
   formatHitRate,
   HIT_CATEGORY_LABELS,
   toClockTime,
+  isSquadPart,
+  LINEUP_PARTS,
   PART_LABELS,
-  PARTS,
   SUPPLEMENT_TACHI_BASE,
   type ClubRound,
   type HitCategory,
@@ -27,11 +28,29 @@ function ownRounds(rounds: readonly ClubRound[], memberId: string): OwnRound[] {
     .filter((round) => round.archers.some((archer) => archer.memberId === memberId))
     .sort(
       (a, b) =>
-        PARTS.indexOf(a.part) - PARTS.indexOf(b.part) || a.tachi - b.tachi || a.round - b.round,
+        LINEUP_PARTS.indexOf(a.part) - LINEUP_PARTS.indexOf(b.part) ||
+        a.tachi - b.tachi ||
+        a.round - b.round,
     );
-  const manyParts = new Set(mine.map((round) => round.part)).size > 1;
+  const manyParts =
+    new Set(mine.filter((round) => !isSquadPart(round.part)).map((round) => round.part)).size > 1;
   return mine.map((round) => {
     const archer = round.archers.find((candidate) => candidate.memberId === memberId)!;
+    if (isSquadPart(round.part)) {
+      // 強練（団体メンバーだけ）の記録は、「強練の記録」と分けて出す
+      return {
+        key: `${round.part}:${round.tachi}:${round.round}`,
+        label: `強練の記録 ${round.round}回目`,
+        lead: (
+          <>
+            強練の記録
+            <br />
+            {round.round}回目
+          </>
+        ),
+        shots: round.archers.find((candidate) => candidate.memberId === memberId)!.shots,
+      };
+    }
     const number =
       round.tachi >= SUPPLEMENT_TACHI_BASE
         ? `補充の立ち ${round.tachi - SUPPLEMENT_TACHI_BASE + 1}`

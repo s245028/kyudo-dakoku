@@ -509,3 +509,109 @@ button.sent-button-red-fill {
 .sent-edit .sent-buttons {
   margin-top: 0;
 }
+
+/* 強練（団体メンバーだけ）：ふだんの練習のマスの上に、金色のラベルと帯を重ねる */
+.cal-squad {
+  overflow: hidden;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--gold-strong);
+  color: var(--gold-ink);
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cal-squad-state {
+  display: block;
+  border: 1.5px solid var(--gold-ink);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--gold-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cal-squad-absent {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* 団体メンバーでない人には、薄い文字で「団体のみ」 */
+.cal-squad-only {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 12px;
+}
+
+/* 日付のシートの強練の欄 */
+.squad-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-card);
+  background: var(--gold-soft);
+}
+
+.squad-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.squad-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold-strong);
+  color: var(--gold-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.squad-join {
+  color: var(--green);
+}
+
+.squad-absent {
+  color: var(--red);
+}
+
+.squad-form {
+  display: grid;
+  gap: 8px;
+}
+
+.squad-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.squad-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.squad-actions button {
+  margin: 0;
+}
+
+/* 同じ日の強練が複数あるとき（男子・女子・男女合同）は、縦に並べる */
+.cal-squad-item {
+  display: grid;
+  gap: 1px;
+}

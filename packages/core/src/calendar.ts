@@ -5,6 +5,7 @@ import type { JoinDay } from './join.ts';
 import type { KomaRequestDay } from './koma-request.ts';
 import { isRetiredOn, type Member } from './member.ts';
 import { NOTICE_DAYS_AHEAD, NOTICE_KIND_LABELS, type NoticeDay } from './notice.ts';
+import { squadLabel, squadShortLabel, type SquadDay } from './squad.ts';
 import {
   eventOn,
   PART_LABELS,
@@ -133,7 +134,17 @@ export type CalendarTap =
   | 'result'
   /** まだ連絡できない練習日 */
   | 'later'
+  /** 強練（団体メンバーだけ）だけがある日 */
+  | 'squad'
   | null;
+
+/** その日の強練（団体メンバーだけ）。団体メンバーには「参加」か「欠席」、ほかの人には「団体のみ」 */
+export type CalendarSquad = {
+  label: string;
+  /** マスの中に出す短い名前（男子強練） */
+  short: string;
+  state: 'join' | 'absent' | 'only';
+};
 
 export type CalendarDay = {
   date: PracticeDate;
@@ -143,6 +154,8 @@ export type CalendarDay = {
   fill: CalendarFill | null;
   penalty: boolean;
   bands: CalendarBand[];
+  /** その日の強練（対象ごとに最大3つ）。ふだんの練習のマスの上に重ねて出す */
+  squads: CalendarSquad[];
   eventTitle: string | null;
   /** 日付を薄くする日（休み・対象外・まだ連絡できない日など） */
   faded: boolean;
@@ -164,6 +177,8 @@ export type CalendarInput = {
   noticeDays: readonly NoticeDay[];
   komaDays: readonly KomaRequestDay[];
   joinDays: readonly JoinDay[];
+  /** 表示する月の、団体メンバーだけの強練。なければ空 */
+  squadDays?: readonly SquadDay[];
 };
 
 const REJECTED_LABEL = '却下';
@@ -191,6 +206,14 @@ function komaBand(day: KomaRequestDay): CalendarBand | null {
     kind: 'koma',
     label: part ? `→${PART_LABELS[part]}` : 'コマ変更',
     state: request.state,
+  };
+}
+
+function squadOf(day: SquadDay): CalendarSquad {
+  return {
+    label: squadLabel(day.event),
+    short: squadShortLabel(day.event),
+    state: !day.mine ? 'only' : day.absent ? 'absent' : 'join',
   };
 }
 
@@ -236,6 +259,11 @@ export function buildCalendarDay(input: CalendarInput, date: PracticeDate): Cale
   if (editable) tap = 'edit';
   else if (upcoming && practiceDay && beyond) tap = 'later';
 
+  const squads = (input.squadDays ?? [])
+    .filter((candidate) => candidate.date === date)
+    .map(squadOf);
+  if (tap === null && squads.length > 0) tap = 'squad';
+
   // 判定が出た日は、対象外などの塗らない日だけ薄くする。そのほかは、操作できる日だけ濃く出す
   const faded = decided ? fill === null : !editable;
 
@@ -246,6 +274,7 @@ export function buildCalendarDay(input: CalendarInput, date: PracticeDate): Cale
     fill,
     penalty,
     bands,
+    squads,
     eventTitle,
     faded,
     restLabel: !eventTitle && everyoneOff,

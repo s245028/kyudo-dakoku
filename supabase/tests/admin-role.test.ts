@@ -141,7 +141,15 @@ describe('管理者の操作', () => {
   });
 
   it('部員の操作（登録・打刻）はできない', async () => {
-    const input = { studentNo: 'A00001', name: '管理 者', gender: 'male', grade: 'B1' };
+    const input = {
+      studentNo: 'A00001',
+      familyName: '管理',
+      givenName: '者',
+      familyKana: 'かんり',
+      givenKana: 'しゃ',
+      gender: 'male',
+      grade: 'B1',
+    };
 
     expect(await run('register', input)).toEqual({
       ok: false,

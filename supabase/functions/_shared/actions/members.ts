@@ -78,9 +78,14 @@ export const updateMember = (context: RequestContext, params: Params) =>
     ) {
       throw new AppError('役職の変更は、主将と管理者だけができます。');
     }
-    const { retiredOn, isAdmin, ...rest } = update.value;
+    const { retiredOn, isAdmin, familyName, givenName, familyKana, givenKana, ...rest } =
+      update.value;
     const columns = {
       ...rest,
+      ...(familyName !== undefined ? { family_name: familyName } : {}),
+      ...(givenName !== undefined ? { given_name: givenName } : {}),
+      ...(familyKana !== undefined ? { family_kana: familyKana } : {}),
+      ...(givenKana !== undefined ? { given_kana: givenKana } : {}),
       ...(retiredOn !== undefined ? { retired_on: retiredOn } : {}),
       ...(isAdmin !== undefined ? { is_admin: isAdmin } : {}),
     };

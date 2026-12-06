@@ -41,11 +41,13 @@ export type Participant = {
   inRoom: boolean;
   /** その人の練習が始まる時刻 */
   startsAt: Date;
+  /** その人の集合時間（遅刻の境目） */
+  gatherAt: Date;
 };
 
-/** 練習が始まっているのに、道場にいない。並べるときは外しておく */
+/** 集合時間を過ぎたのに、道場にいない。並べるときは外しておく（集合時間の前は、ふつうの候補） */
 export const isAway = (entry: Participant, now: Date) =>
-  entry.status !== 'absent' && !entry.inRoom && now >= entry.startsAt;
+  entry.status !== 'absent' && !entry.inRoom && now >= entry.gatherAt;
 
 /** その日に練習がある区分。参加者がいない区分も返す。練習がなければ空。 */
 export function practiceParts(
@@ -112,6 +114,7 @@ export function listParticipants(input: {
         pending: notice?.approval === 'pending' || plan.komaRequestPending,
         inRoom: mine.at(-1)?.kind === 'in',
         startsAt: toInstant(date, plan.startTime),
+        gatherAt: toInstant(date, plan.deadline),
       },
     ];
   });

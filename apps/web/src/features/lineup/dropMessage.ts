@@ -17,7 +17,7 @@ export function dropMessage(input: {
 }): string | null {
   const { format, groups, target, nameOf } = input;
   if (!target) return null;
-  if (target.type === 'bench') return '離すと札箱に戻ります';
+  if (target.type === 'bench') return '離すと外します（入れていない人へ）';
   if (target.type === 'column') {
     const name = lineupColumnName(format, target.index);
     return format === 'targets'

@@ -2,10 +2,15 @@ import {
   EVENT_MAX_SHOTS,
   EVENT_MEMO_MAX_LENGTH,
   EVENT_TITLE_MAX_LENGTH,
+  SQUAD_SCOPE_LABELS,
   type PracticeEvent,
+  type SquadScope,
 } from '@kyudo/core';
 import { useState, type FormEvent } from 'react';
+import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
+
+const AUDIENCE_LABELS = { all: '全員', squad: '団体メンバーだけ' } as const;
 
 /** 行事の日の名前・時刻・射数・内容。`saved` があれば、その行事を直す */
 export function EventForm({
@@ -25,6 +30,10 @@ export function EventForm({
 }) {
   const [message, setMessage] = useState('');
   const event = saved?.event;
+  const [audience, setAudience] = useState<keyof typeof AUDIENCE_LABELS>(
+    event?.squad ? 'squad' : 'all',
+  );
+  const [scope, setScope] = useState<SquadScope>(event?.squad ?? 'male');
 
   async function submit(submitted: FormEvent<HTMLFormElement>) {
     submitted.preventDefault();
@@ -41,13 +50,43 @@ export function EventForm({
       {!saved && (
         <>
           <p className="sub">
-            行事の日は、全員がこの時刻で出欠を判定します。曜日の練習や全員の休みより優先し、練習のない日に入れると練習日になります。
+            全員の行事の日は、全員がこの時刻で出欠を判定します。曜日の練習や全員の休みより優先し、練習のない日に入れると練習日になります。
           </p>
           <label>
             日付
             <input type="date" name="date" defaultValue={today} min={earliest} required />
           </label>
         </>
+      )}
+      <input type="hidden" name="participants" value={audience === 'all' ? 'all' : scope} />
+      {saved ? (
+        <p className="sub">
+          参加する人：
+          {event?.squad ? `団体メンバーだけ（${SQUAD_SCOPE_LABELS[event.squad]}）` : '全員'}
+        </p>
+      ) : (
+        <div className="field-group">
+          <span>参加する人</span>
+          <ChoiceRow
+            label="参加する人"
+            options={AUDIENCE_LABELS}
+            value={audience}
+            onChange={setAudience}
+          />
+          {audience === 'squad' && (
+            <>
+              <ChoiceRow
+                label="団体メンバーの対象"
+                options={SQUAD_SCOPE_LABELS}
+                value={scope}
+                onChange={setScope}
+              />
+              <p className="sub">
+                その時期の大会の登録メンバー（選考で決まった人）だけの練習です。ふだんの練習は消さず、同じ日に2つある形になります。団体メンバーは、はじめから参加で、来られないときだけ前日までに欠席を連絡します（承認なし）。出欠の罰はつきません。
+              </p>
+            </>
+          )}
+        </div>
       )}
       <label>
         行事の名前

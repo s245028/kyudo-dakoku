@@ -11,6 +11,7 @@ import {
   type NoticeDay,
   type NoticeKind,
   type PlanTime,
+  type SquadDay,
 } from '@kyudo/core';
 import { useState } from 'react';
 import { dateWithWeekday } from '../../lib/format.ts';
@@ -20,6 +21,7 @@ import { KomaChangeForm } from '../notice/KomaChange.tsx';
 import { NoticeForm } from '../notice/NoticeForm.tsx';
 import { DaySheet } from './DaySheet.tsx';
 import { KomaCard, NoticeCard } from './SentCard.tsx';
+import { SquadCard } from './SquadCard.tsx';
 
 const KINDS = Object.keys(NOTICE_KIND_LABELS) as NoticeKind[];
 
@@ -34,14 +36,31 @@ type DayDetailProps = {
   join: JoinDay | undefined;
   attendance: CalendarAttendance | undefined;
   penalties: CalendarPenalty[];
+  /** その日の強練（団体メンバーだけ。対象ごとに最大3つ） */
+  squads: SquadDay[];
+  today: string;
   onChanged: (home: Home) => void;
+  onSquadChanged: () => void;
   onClose: () => void;
 };
 
 /** 日付を押したときのシート。これからの日は連絡・申請、終わった日は結果と罰 */
 export function DayDetail(props: DayDetailProps) {
-  const { open, day, approved, notice, koma, join, attendance, penalties, onChanged, onClose } =
-    props;
+  const {
+    open,
+    day,
+    approved,
+    notice,
+    koma,
+    join,
+    attendance,
+    penalties,
+    squads,
+    today,
+    onChanged,
+    onSquadChanged,
+    onClose,
+  } = props;
   const action = useAction();
   const run: RunAction = (name, params) =>
     action.run<{ home: Home }>(name, params, ({ home }) => onChanged(home));
@@ -75,6 +94,9 @@ export function DayDetail(props: DayDetailProps) {
       {day.tap === 'later' && (
         <p className="sheet-note">{approved ? 'まだ連絡できません' : '承認されると連絡できます'}</p>
       )}
+      {squads.map((squad) => (
+        <SquadCard key={squad.id} day={squad} today={today} onChanged={onSquadChanged} />
+      ))}
     </DaySheet>
   );
 }

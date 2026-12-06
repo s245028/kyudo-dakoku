@@ -10,6 +10,7 @@ const entry = (id: string, extra: Partial<Participant> = {}) =>
     pending: false,
     inRoom: false,
     startsAt: new Date('2026-12-05T08:30:00+09:00'),
+    gatherAt: new Date('2026-12-05T08:20:00+09:00'),
     ...extra,
   }) as unknown as Participant;
 

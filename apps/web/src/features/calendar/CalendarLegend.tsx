@@ -16,6 +16,9 @@ export function CalendarLegend() {
         <span className="cal-band cal-band-notice cal-state-rejected">却下</span>却下
         <span className="cal-band cal-band-koma cal-state-approved">→前半</span>前後半の変更
       </p>
+      <p>
+        <span className="cal-squad">男子強練</span>団体メンバーだけの強練
+      </p>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
+import type { LineupPart } from '@kyudo/core';
+import type { ReactNode } from 'react';
 import { TagFace, type Tag } from './TagFace.tsx';
 import { dropIds } from './dropIds.ts';
 
@@ -51,15 +53,17 @@ export function DraggableTag({
 
 /** 列の最後の「＋」。押すか、札を落とすと移る */
 export function DropSlot({
+  part,
   column,
   label,
   onClick,
 }: {
+  part: LineupPart;
   column: number;
   label: string;
   onClick: () => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: dropIds.column(column) });
+  const { setNodeRef, isOver } = useDroppable({ id: dropIds.column(part, column) });
 
   return (
     <button
@@ -71,5 +75,59 @@ export function DropSlot({
     >
       ＋
     </button>
+  );
+}
+
+/** 立ちの名前の札。長押しで持ち上げると、立ちごと動かせる（立ちと立ちの間に置く） */
+export function GroupHandle({
+  part,
+  index,
+  className,
+  label,
+  onClick,
+  children,
+}: {
+  part: LineupPart;
+  index: number;
+  className: string;
+  label: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: dropIds.group(part, index) });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={isDragging ? `${className} board-group-dragging` : className}
+      aria-label={label}
+      onClick={onClick}
+      onContextMenu={(event) => event.preventDefault()}
+      {...listeners}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** 立ちと立ちの間。立ちを持ち上げている間だけ広がり、緑の線で置き場所を示す */
+export function DropGap({
+  part,
+  index,
+  active,
+}: {
+  part: LineupPart;
+  index: number;
+  active: boolean;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: dropIds.gap(part, index) });
+  return (
+    <li
+      ref={setNodeRef}
+      className="board-gap"
+      data-active={active}
+      data-over={isOver}
+      aria-hidden="true"
+    />
   );
 }

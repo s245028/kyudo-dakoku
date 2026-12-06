@@ -23,6 +23,11 @@ export type RosterEntry = {
   id: string;
   studentNo: string;
   name: string;
+  /** 苗字・名前と、それぞれのふりがな（ひらがな）。入れていなければ null */
+  familyName: string | null;
+  givenName: string | null;
+  familyKana: string | null;
+  givenKana: string | null;
   grade: Grade;
   gender: Gender;
   status: MemberStatus;
@@ -34,7 +39,10 @@ export type RosterEntry = {
 };
 
 /** 承認済みの部員なら読める、名前と区別の内容 */
-export type DirectoryEntry = Pick<RosterEntry, 'id' | 'name' | 'grade' | 'gender' | 'status'>;
+export type DirectoryEntry = Pick<RosterEntry, 'id' | 'name' | 'grade' | 'gender' | 'status'> & {
+  /** 「苗字のふりがな 名前のふりがな」（ひらがな）。どちらかが未入力なら null */
+  nameKana: string | null;
+};
 
 export type StoredException = Omit<PracticeException, 'contactedAt' | 'basePlan'> & {
   id: string;
@@ -86,7 +94,7 @@ export const loadRoster = () =>
     supabase()
       .from('members')
       .select(
-        'id, studentNo:student_no, name, grade, gender, status, role, isAdmin:is_admin, approved, retiredOn:retired_on, linked',
+        'id, studentNo:student_no, name, familyName:family_name, givenName:given_name, familyKana:family_kana, givenKana:given_kana, grade, gender, status, role, isAdmin:is_admin, approved, retiredOn:retired_on, linked',
       )
       .order('student_no'),
   );
@@ -139,7 +147,7 @@ export async function loadEvents(since: string): Promise<StoredEvent[]> {
     supabase()
       .from('exceptions')
       .select(
-        'id, date, memo, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots',
+        'id, date, memo, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad',
       )
       .eq('kind', 'event')
       .gte('date', since)
@@ -188,6 +196,8 @@ export async function loadNotices(since: string): Promise<StoredException[]> {
     supabase()
       .from('exceptions')
       .select(EXCEPTION_COLUMNS)
+      // 強練の期間に自動で入れた変更（登録メンバーを後半にする）は、人が入れた連絡ではない
+      .is('source', null)
       .or(
         `kind.in.(${NOTICE_KINDS.join(',')}),approval.not.is.null,and(kind.in.(no_koma,koma4,koma5,day_off),member_id.not.is.null)`,
       )

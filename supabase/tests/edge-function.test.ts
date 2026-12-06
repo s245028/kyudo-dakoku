@@ -26,7 +26,15 @@ async function call(body: object, token?: string) {
 describe('api', () => {
   it('ログインした端末は登録できる', async () => {
     const device = await signInDevice();
-    const input = { studentNo: 'E0001', name: '関数 太郎', gender: 'male', grade: 'B1' };
+    const input = {
+      studentNo: 'E0001',
+      familyName: '関数',
+      givenName: '太郎',
+      familyKana: 'かんすう',
+      givenKana: 'たろう',
+      gender: 'male',
+      grade: 'B1',
+    };
 
     const result = await call({ action: 'register', ...input }, device.accessToken);
 
@@ -38,7 +46,15 @@ describe('api', () => {
 
   it('通知の鍵を、Edge Function の中で作れる', async () => {
     const device = await signInDevice();
-    const input = { studentNo: 'E0002', name: '通知 花子', gender: 'female', grade: 'B2' };
+    const input = {
+      studentNo: 'E0002',
+      familyName: '通知',
+      givenName: '花子',
+      familyKana: 'つうち',
+      givenKana: 'はなこ',
+      gender: 'female',
+      grade: 'B2',
+    };
     await call({ action: 'register', ...input }, device.accessToken);
 
     const result = await call({ action: 'push-config' }, device.accessToken);

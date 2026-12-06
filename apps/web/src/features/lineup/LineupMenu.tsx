@@ -10,7 +10,7 @@ export function LineupMenu({
 }: {
   /** 押した札の、画面の上の位置 */
   anchor: { left: number; bottom: number; width: number };
-  /** 板の上の札か（札箱の札なら、入れる場所を押す） */
+  /** 板の上の札か（入れていない札なら、入れる場所を押す） */
   placed: boolean;
   /** 入れ替え先（移す先）を押す選び方にする */
   onSwap: () => void;
@@ -46,7 +46,7 @@ export function LineupMenu({
       </button>
       {placed && (
         <button type="button" role="menuitem" onClick={onBench}>
-          ✕ 札箱へ
+          ✕ 外す
         </button>
       )}
     </div>

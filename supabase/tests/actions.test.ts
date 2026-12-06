@@ -63,7 +63,15 @@ const judgeAll = (now = at('22:15')) =>
   inTransaction(sql, (tx) => judgeDate(tx, { date: DATE, now, memberIds: null }));
 
 describe('部員登録', () => {
-  const input = { studentNo: ' s1234567 ', name: '島根 太郎', gender: 'male', grade: 'B1' };
+  const input = {
+    studentNo: ' s1234567 ',
+    familyName: '島根',
+    givenName: '太郎',
+    familyKana: 'シマネ',
+    givenKana: 'たろう',
+    gender: 'male',
+    grade: 'B1',
+  };
 
   it('承認待ちとして登録し、ホームの内容を返す', async () => {
     const result = await run('register', input);
@@ -74,10 +82,35 @@ describe('部員登録', () => {
     });
   });
 
+  it('苗字・名前・ふりがなを分けて残し、名前は「苗字 名前」にそろえる', async () => {
+    await run('register', {
+      ...input,
+      familyName: '島根\u3000',
+      givenName: ' 太郎',
+      familyKana: 'シマネ',
+    });
+    const [member] = await sql<
+      {
+        name: string;
+        family_name: string;
+        given_name: string;
+        family_kana: string;
+        given_kana: string;
+      }[]
+    >`select name, family_name, given_name, family_kana, given_kana from public.members`;
+    expect(member).toEqual({
+      name: '島根 太郎',
+      family_name: '島根',
+      given_name: '太郎',
+      family_kana: 'しまね',
+      given_kana: 'たろう',
+    });
+  });
+
   it('入力が正しくなければ登録しない', async () => {
-    expect(await run('register', { ...input, name: '' })).toEqual({
+    expect(await run('register', { ...input, givenName: '　' })).toEqual({
       ok: false,
-      error: '名前を入力してください。',
+      error: '名前を14文字までで入力してください。',
     });
   });
 

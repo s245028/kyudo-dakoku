@@ -228,19 +228,49 @@ describe('権限', () => {
 });
 
 describe('部員登録の入力', () => {
-  const input = { studentNo: ' s 1234 ', name: ' 山田　 太郎 ', gender: 'male', grade: 'B1' };
+  const input = {
+    studentNo: ' s 1234 ',
+    familyName: ' 山　田 ',
+    givenName: '太 郎',
+    familyKana: 'ヤマダ',
+    givenKana: 'たろう',
+    gender: 'male',
+    grade: 'B1',
+  };
 
-  it('学生番号と名前を整える', () => {
+  it('学生番号を整え、苗字と名前は空白を取って「苗字 名前」にする。ふりがなはひらがなにする', () => {
     expect(validateRegistration(input)).toMatchObject({
       ok: true,
-      value: { studentNo: 'S1234', name: '山田 太郎' },
+      value: {
+        studentNo: 'S1234',
+        familyName: '山田',
+        givenName: '太郎',
+        name: '山田 太郎',
+        familyKana: 'やまだ',
+        givenKana: 'たろう',
+      },
     });
+  });
+
+  it('くっつけて入れても、全角の空白を入れても、同じ形にそろう', () => {
+    const joined = validateRegistration({ ...input, familyName: '山田太郎', givenName: '　' });
+    expect(joined.ok).toBe(false);
+    expect(
+      validateRegistration({ ...input, familyName: '山田\u3000', givenName: '\u3000太郎' }),
+    ).toMatchObject({ ok: true, value: { name: '山田 太郎' } });
   });
 
   it.each([
     { studentNo: 'ab' },
-    { name: ' ' },
-    { name: 'あ'.repeat(31) },
+    { familyName: ' ' },
+    { givenName: '　' },
+    { familyName: 'あ'.repeat(15) },
+    { givenName: 'あ'.repeat(15) },
+    { familyKana: '' },
+    { givenKana: '　' },
+    { familyKana: '山田' },
+    { givenKana: 'taro' },
+    { familyKana: 'あ'.repeat(21) },
     { gender: '' },
     { grade: 'B5' },
   ])('%o は拒否する', (change) => {

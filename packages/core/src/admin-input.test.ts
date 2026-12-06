@@ -36,12 +36,47 @@ describe('名簿の変更', () => {
     });
   });
 
-  it.each([{ name: ' ' }, { grade: 'x' }, { role: 'x' }, { status: 'x' }, { retiredOn: 'x' }])(
-    '%o は拒否する',
-    (input) => {
-      expect(validateMemberUpdate(input, active, MONDAY).ok).toBe(false);
-    },
-  );
+  it.each([
+    { familyName: ' ', givenName: '太郎' },
+    { familyName: '島根', givenName: '　' },
+    { familyKana: 'しまね太郎' },
+    { grade: 'x' },
+    { role: 'x' },
+    { status: 'x' },
+    { retiredOn: 'x' },
+  ])('%o は拒否する', (input) => {
+    expect(validateMemberUpdate(input, active, MONDAY).ok).toBe(false);
+  });
+});
+
+describe('苗字・名前・ふりがなの変更', () => {
+  const active = { status: 'active' as const, retiredOn: null };
+
+  it('くっつけたり全角の空白を入れたりしても、そろえて「苗字 名前」にする', () => {
+    expect(
+      validateMemberUpdate(
+        { familyName: ' 島　根 ', givenName: '太 郎', familyKana: 'シマネ', givenKana: 'たろう' },
+        active,
+        MONDAY,
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        familyName: '島根',
+        givenName: '太郎',
+        name: '島根 太郎',
+        familyKana: 'しまね',
+        givenKana: 'たろう',
+      },
+    });
+  });
+
+  it('ふりがなを空にすると、消す', () => {
+    expect(validateMemberUpdate({ familyKana: '' }, active, MONDAY)).toMatchObject({
+      ok: true,
+      value: { familyKana: null },
+    });
+  });
 });
 
 describe('臨時変更', () => {

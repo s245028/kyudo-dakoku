@@ -18,12 +18,16 @@ export async function register(context: RequestContext, params: Params) {
   const { sql, userId, now } = context;
   const input = validateRegistration({
     studentNo: stringParam(params, 'studentNo'),
-    name: stringParam(params, 'name'),
+    familyName: stringParam(params, 'familyName'),
+    givenName: stringParam(params, 'givenName'),
+    familyKana: stringParam(params, 'familyKana'),
+    givenKana: stringParam(params, 'givenKana'),
     gender: stringParam(params, 'gender'),
     grade: stringParam(params, 'grade'),
   });
   if (!input.ok) throw new AppError(input.message);
-  const { studentNo, name, gender, grade } = input.value;
+  const { studentNo, name, familyName, givenName, familyKana, givenKana, gender, grade } =
+    input.value;
 
   await inTransaction(sql, async (tx) => {
     if (await isAdmin(tx, userId)) {
@@ -37,6 +41,10 @@ export async function register(context: RequestContext, params: Params) {
       insert into public.members ${tx({
         student_no: studentNo,
         name,
+        family_name: familyName,
+        given_name: givenName,
+        family_kana: familyKana,
+        given_kana: givenKana,
         gender,
         grade,
         auth_user_id: userId,

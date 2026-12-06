@@ -46,7 +46,9 @@ describe('dropMessage', () => {
     );
   });
 
-  it('札箱は、戻ると言う', () => {
-    expect(dropMessage({ ...base, target: { type: 'bench' } })).toBe('離すと札箱に戻ります');
+  it('置き場に落とすと、外すと言う', () => {
+    expect(dropMessage({ ...base, target: { type: 'bench' } })).toBe(
+      '離すと外します（入れていない人へ）',
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { describeEvent } from '@kyudo/core';
+import { describeEvent, SQUAD_SCOPE_LABELS } from '@kyudo/core';
 import { useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { dateWithWeekday } from '../../lib/format.ts';
@@ -28,6 +28,9 @@ export function EventRow({
           <strong>
             {dateWithWeekday(date)} {event.title}
           </strong>
+          {event.squad && (
+            <small className="sub">団体メンバーだけ（{SQUAD_SCOPE_LABELS[event.squad]}）</small>
+          )}
           <small className="sub">{describeEvent(event)}</small>
           {event.memo && <small className="sub">{event.memo}</small>}
         </span>

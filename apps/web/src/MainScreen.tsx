@@ -134,7 +134,9 @@ export function MainScreen(props: MainScreenProps) {
         <main
           className={
             current === 'officer' &&
-            (navigation.section === 'clubTachi' || navigation.section === 'selections')
+            (navigation.section === 'clubTachi' ||
+              navigation.section === 'selections' ||
+              navigation.section === 'lineup')
               ? 'app-main club-wide'
               : 'app-main'
           }
