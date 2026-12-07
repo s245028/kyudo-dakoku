@@ -526,7 +526,7 @@ export function ClubTachiSection({ today }: { today: string }) {
       {error && <p className="form-error">{error}</p>}
       {!data && !error && <Skeleton shape="blocks" />}
       {data && squadParts.length > 0 && (
-        <div className="seg club-view" role="group" aria-label="記録する練習">
+        <div className="seg club-squad-switch" role="group" aria-label="記録する練習">
           <button
             type="button"
             className={view === 'regular' ? 'seg-current' : undefined}
