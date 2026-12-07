@@ -21,6 +21,9 @@ import {
   timeOf,
   type SaveState,
 } from './roundSupport.ts';
+import { Sheet } from '../../components/Sheet.tsx';
+import { PersonSearch } from './PersonSearch.tsx';
+import { candidateNote, isPickable, type PickContext } from './pickSupport.ts';
 import { RoundTable, type SelectionMark } from './RoundTable.tsx';
 
 const CLUB_SAVE_DELAY_MS = 1500;
@@ -37,6 +40,7 @@ export function RoundEditor({
   pickable,
   onStatus,
   title,
+  context,
 }: {
   record: ClubRound & { revision?: number; updatedAt?: string; updatedBy?: string | null };
   directory: DirectoryEntry[];
@@ -52,7 +56,10 @@ export function RoundEditor({
   removable: boolean;
   /** 見出し。なければ「N回目」 */
   title?: string;
+  /** その日の様子（欠席の連絡・ほかの立ち）。名前を直す候補に使う */
+  context?: PickContext;
 }) {
+  const [adding, setAdding] = useState(false);
   const key = draftKey(record.date, record.part, record.tachi, record.round);
   const clean: ClubRound = useMemo(
     () => ({
@@ -97,6 +104,7 @@ export function RoundEditor({
     previousClean.current = clean;
   }, [record.revision, base, draft, clean]);
   const update = (next: ClubRound) => {
+    setError('');
     setDraft(next);
     localStorage.setItem(key, JSON.stringify({ record: next, base }));
   };
@@ -114,7 +122,7 @@ export function RoundEditor({
       if (
         !focused ||
         !root.current?.contains(element) ||
-        element.matches('input, select, textarea, [contenteditable=true]')
+        element.matches('input, select, textarea, [contenteditable=true], [data-club-name]')
       )
         return;
       const key = event.key.toLowerCase();
@@ -136,6 +144,7 @@ export function RoundEditor({
           return { ...archer, shots };
         });
         const next = { ...draft, archers };
+        setError('');
         setDraft(next);
         localStorage.setItem(key, JSON.stringify({ record: next, base }));
         return;
@@ -197,12 +206,13 @@ export function RoundEditor({
   }, [save]);
   // 保存中に入力が続いたときも、保存が終わったあとに、残りをもう一度保存する
   useEffect(() => {
-    if (!dirty || conflict || sending) return;
+    // 保存に失敗したあとは、入力が変わるまで自動では送り直さない（同じ失敗をくり返さない）
+    if (!dirty || conflict || sending || error) return;
     const timer = window.setTimeout(() => {
       void saveRef.current?.();
     }, CLUB_SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [draft, dirty, conflict, sending]);
+  }, [draft, dirty, conflict, sending, error]);
   // 通信が切れて送れなかった入力の再送は、開いたときと、通信が戻ったときだけ行う。
   // 入力のたびに動かすと、保存中の自分の保存と重なって、自分と衝突してしまう
   useEffect(() => {
@@ -316,6 +326,7 @@ export function RoundEditor({
         editable
         onChange={updateArchers}
         onFocus={(archer, shot) => setFocused([archer, shot])}
+        {...(context ? { context } : {})}
       />
       {conflict && (
         <div className="club-conflict" role="alert">
@@ -356,28 +367,14 @@ export function RoundEditor({
               いま保存する
             </button>
           )}
-          <select
-            aria-label="部員を足す"
-            value=""
+          <button
+            type="button"
+            className="small secondary"
             disabled={draft.archers.length >= MAX_CLUB_GROUP_SIZE}
-            onChange={(event) => {
-              const person = directory.find((candidate) => candidate.id === event.target.value);
-              if (person) updateArchers([...draft.archers, blankArcher(person, '')]);
-            }}
+            onClick={() => setAdding(true)}
           >
-            <option value="">＋人を足す</option>
-            {people
-              .filter(
-                (person) =>
-                  (person.status === 'active' || person.status === 'retired') &&
-                  !draft.archers.some((archer) => archer.memberId === person.id),
-              )
-              .map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-          </select>
+            ＋人を足す
+          </button>
           {canRemove && (
             <ConfirmButton
               label={base === null ? '空の回を消す' : 'この回を消す'}
@@ -388,6 +385,30 @@ export function RoundEditor({
           )}
         </div>
       </footer>
+      <Sheet open={adding} label="人を足す" onClose={() => setAdding(false)}>
+        <div className="member-menu">
+          <h2>人を足す</h2>
+          <PersonSearch
+            autoFocus
+            people={people.filter(
+              (person) =>
+                isPickable(person) &&
+                !draft.archers.some((archer) => archer.memberId === person.id),
+            )}
+            noteOf={(memberId) =>
+              candidateNote(memberId, {
+                marks,
+                elsewhere: context?.elsewhere ?? new Map(),
+                absent: context?.absent ?? new Set(),
+              })
+            }
+            onChoose={(person) => {
+              updateArchers([...draft.archers, blankArcher(person, '')]);
+              setAdding(false);
+            }}
+          />
+        </div>
+      </Sheet>
     </section>
   );
 }

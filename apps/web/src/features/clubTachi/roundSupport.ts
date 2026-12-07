@@ -63,3 +63,9 @@ export function recordingState(
     ).some((finished) => !finished);
   return { startedRound, midRound };
 }
+
+/** 同じ人・同じ立ち順で、射だけ空にした欄（2回目以降の表の初め） */
+export const blankArcherLike = (archer: ClubArcher): ClubArcher => ({
+  ...archer,
+  shots: [null, null, null, null],
+});
