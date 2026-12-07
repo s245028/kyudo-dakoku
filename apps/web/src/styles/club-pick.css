@@ -1,0 +1,669 @@
+/* 立ちの記録：人を入れる画面（名札を押す・札をつかんで運ぶ） */
+.club-recorder-titlebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pick-screen {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+@media (width >= 900px) {
+  .slide-inner.pick-screen {
+    max-width: 1200px;
+  }
+}
+
+/* 上：その日の立ち */
+.pick-frame {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+
+.pick-frame-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pick-frame-head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.pick-frame-head h2 small {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.pick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.pick-tools select {
+  width: auto;
+  min-height: 36px;
+}
+
+.pick-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick-row {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 18%);
+}
+
+.pick-row[data-current] {
+  border-color: #fff;
+}
+
+.pick-row-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pick-row-title small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* 配列の先頭（大前）が右端になるよう、右から並べる */
+.pick-row-slots {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+}
+
+.pick-row-slots[data-over] {
+  outline: 2px dashed #fff;
+  outline-offset: 3px;
+}
+
+.pick-tag,
+.pick-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 2px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.pick-tag {
+  border: 1px solid #c9b27c;
+  background: #f1dfb6;
+  color: #3b2a00;
+  font-weight: 700;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pick-tag-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.pick-tag-dragging {
+  opacity: 0.35;
+}
+
+.pick-tag-flag {
+  position: absolute;
+  top: -6px;
+  left: 2px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #d9822b;
+  color: #fff;
+  font-size: 10px;
+}
+
+.pick-slot {
+  border: 1px dashed rgb(255 255 255 / 45%);
+  color: rgb(255 255 255 / 70%);
+}
+
+.pick-slot small {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pick-slot i {
+  font-size: 10px;
+  font-style: normal;
+}
+
+.pick-slot[data-next],
+.pick-slot[data-over] {
+  border: 2px dashed #fff;
+  color: #fff;
+}
+
+.pick-hint {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.pick-undo {
+  margin: 0;
+}
+
+@media (width < 900px) {
+  .pick-hint[data-idle] {
+    display: none;
+  }
+
+  .pick-frame {
+    padding: 8px;
+  }
+}
+
+/* スマホ：いま入れている立ちだけを、木札のように縦書きで大きく出す */
+@media (width < 900px) {
+  .pick-row:not([data-current]) .pick-tag {
+    min-height: 30px;
+    font-size: 10px;
+  }
+
+  .pick-row:not([data-current]) .pick-slot {
+    min-height: 30px;
+  }
+
+  .pick-row:not([data-current]) .pick-slot small,
+  .pick-row:not([data-current]) .pick-slot i {
+    display: none;
+  }
+
+  .pick-row[data-current] .pick-tag-name {
+    max-height: 7.5em;
+    writing-mode: vertical-rl;
+    font-size: 15px;
+  }
+
+  .pick-row[data-current] .pick-tag,
+  .pick-row[data-current] .pick-slot {
+    min-height: 104px;
+  }
+}
+
+/* PC：札を横幅いっぱいに、苗字と名前を1行で大きく */
+@media (width >= 900px) {
+  .pick-tag,
+  .pick-slot {
+    min-height: 56px;
+    font-size: 17px;
+  }
+
+  .pick-row {
+    grid-template-columns: 96px 1fr;
+    align-items: center;
+  }
+
+  .pick-row-title {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+/* 下：全部員の名札 */
+.pick-names {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+
+.pick-names-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick-names-bar .seg {
+  flex: 1 1 100%;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.pick-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+
+.pick-bench {
+  display: grid;
+  gap: 16px;
+  border-radius: 10px;
+}
+
+.pick-bench[data-over] {
+  outline: 2px dashed var(--green);
+  outline-offset: 4px;
+}
+
+@media (width >= 900px) {
+  .pick-bench {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.pick-gender {
+  display: grid;
+  gap: 10px;
+}
+
+.pick-grade h3 {
+  margin: 0 0 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.pick-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pick-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-name[data-dim] {
+  border-style: dashed;
+  background: var(--bg);
+  color: var(--sub);
+}
+
+.pick-name[data-picked] {
+  opacity: 0.6;
+}
+
+.pick-name-mark,
+.pick-name-flag {
+  position: absolute;
+  top: -6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pick-name-mark {
+  right: 4px;
+  background: var(--green);
+}
+
+.pick-name-flag {
+  left: 4px;
+  background: #d9822b;
+}
+
+.pick-ghost {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f1dfb6;
+  box-shadow: var(--shadow-2, var(--shadow-1));
+  color: #3b2a00;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.pick-missing {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.pick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pick-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.pick-count > span:not(.club-stepper) {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.pick-foot > button {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+/* 表の名前（押すとシートが開く） */
+button.club-member-choice {
+  width: 100%;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+button.club-member-choice[data-swap-from] {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+  background: var(--blue-soft);
+}
+
+.club-absent-flag {
+  display: block;
+  margin-top: 2px;
+  border-radius: 6px;
+  background: #d9822b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* 名前を直すシート・人を足すシート */
+.member-menu {
+  display: grid;
+  gap: 10px;
+  padding: 4px 16px 16px;
+}
+
+.member-menu h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.member-menu-list {
+  display: grid;
+  gap: 8px;
+}
+
+.member-menu h2,
+.member-menu button {
+  text-shadow: none;
+}
+
+.member-menu-list button,
+.member-menu-tags button,
+.person-options button {
+  box-shadow: none;
+}
+
+.member-menu-list button,
+.member-menu-tags button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+}
+
+.member-menu-list button small {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.member-menu-list .member-menu-remove {
+  color: var(--red);
+}
+
+.member-menu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.member-menu-tags button {
+  width: auto;
+  min-height: 44px;
+  flex-direction: row;
+  align-items: center;
+}
+
+.person-search {
+  display: grid;
+  gap: 8px;
+}
+
+.person-search input {
+  margin: 0;
+}
+
+.person-options {
+  display: grid;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.person-options li.empty {
+  padding: 10px;
+  color: var(--sub);
+}
+
+.person-options button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.person-options button[data-dim] {
+  color: var(--sub);
+}
+
+.person-options small {
+  color: var(--sub);
+}
+
+/* 人がいない立ちの入れ方 */
+.empty-tachi {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+
+.empty-tachi h3,
+.empty-tachi h4,
+.empty-tachi p {
+  margin: 0;
+}
+
+.empty-tachi h3 {
+  font-size: 16px;
+}
+
+.empty-tachi h4 {
+  font-size: 14px;
+}
+
+.empty-tachi-options {
+  display: grid;
+  gap: 10px;
+}
+
+@media (width >= 900px) {
+  .empty-tachi-options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.empty-tachi-option {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+}
+
+.empty-tachi-option p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.empty-tachi-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty-tachi-pick label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.empty-tachi-pick select {
+  width: auto;
+  margin: 0;
+}
+
+.empty-tachi-option button,
+.empty-tachi > button {
+  justify-self: start;
+  margin: 0;
+}
+
+.club-copied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  font-size: 13px;
+}
+
+.club-day-reset {
+  display: grid;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.club-day-reset small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.club-day-reset button {
+  justify-self: start;
+  margin: 0;
+}

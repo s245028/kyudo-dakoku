@@ -21,6 +21,7 @@ import './styles/officer.css';
 import './styles/stats.css';
 import './styles/hits.css';
 import './styles/club-tachi.css';
+import './styles/club-pick.css';
 import './styles/squad-stats.css';
 import './styles/switch.css';
 import './styles/time-field.css';

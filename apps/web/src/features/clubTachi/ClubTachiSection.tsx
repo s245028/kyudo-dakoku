@@ -1,6 +1,9 @@
 import {
   addDays,
   archersFromLineup,
+  copySources,
+  hasShots,
+  replaceArcher,
   isSquadPart,
   PART_LABELS,
   selectionResults,
@@ -10,12 +13,16 @@ import {
   squadPartOf,
   squadScopeOfPart,
   SUPPLEMENT_TACHI_BASE,
+  withPositions,
+  type ClubArcher,
   type ClubRound,
   type Part,
   type SquadDay,
   type SquadPart,
 } from '@kyudo/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { callAction, messageOf } from '../../lib/api.ts';
+import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { loadSquadDays } from '../../lib/calendarQueries.ts';
 import {
@@ -26,16 +33,26 @@ import {
   type StoredClubRound,
 } from '../../lib/clubTachiQueries.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
-import { loadDirectory, type DirectoryEntry } from '../../lib/queries.ts';
+import { loadDirectory, loadExceptionsOn, type DirectoryEntry } from '../../lib/queries.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { EmptyTachiPanel, type CopyTarget } from './EmptyTachiPanel.tsx';
+import { PickScreen } from './PickScreen.tsx';
 import { RoundEditor } from './RoundEditor.tsx';
 import { SquadRecorder } from './SquadRecorder.tsx';
 import { SwapBoard } from './SwapBoard.tsx';
-import { draftKey, recordingState, roundProgress, type SaveState } from './roundSupport.ts';
+import {
+  blankArcherLike,
+  draftKey,
+  recordingState,
+  roundProgress,
+  type SaveState,
+} from './roundSupport.ts';
 import type { SelectionMark } from './RoundTable.tsx';
 
 type DayData = {
+  /** どの日の記録か。日付を切り替えている間、前の日のものを出さないために使う */
+  date: string;
   rounds: StoredClubRound[];
   directory: DirectoryEntry[];
   /** 公開された立ち順。区分ごと */
@@ -43,11 +60,17 @@ type DayData = {
   /** その日の強練（団体メンバーだけ。対象ごと） */
   squadDays: SquadDay[];
   selectionNames: string[];
+  /** その日、欠席の連絡（承認待ちを含む）がある人 */
+  absent: ReadonlySet<string>;
+  /** 写す元にする、前の日々の記録 */
+  recent: StoredClubRound[];
   /** 名前の下に出す、選考での状態 */
   marks: ReadonlyMap<string, SelectionMark>;
 };
 /** 区分を選べるようにしておく順 */
 const PART_CHOICES: readonly Part[] = ['whole', 'first', 'second'];
+/** 前の記録を写す元を探す日数 */
+const COPY_LOOKBACK_DAYS = 60;
 const SAVE_BAR_LABELS: Record<SaveState, string> = {
   saved: '✓ 入力はすべて保存されています',
   saving: '保存しています…',
@@ -75,6 +98,18 @@ export function ClubTachiSection({ today }: { today: string }) {
   const [resets, setResets] = useState<Readonly<Record<string, number>>>({});
   /** 画面に出ている回ごとの保存の状態（空の回は含めない） */
   const [saveStates, setSaveStates] = useState<Readonly<Record<string, SaveState>>>({});
+  /** 「人を入れる」の全面の画面を開いているか */
+  const [picking, setPicking] = useState(false);
+  /** 開くたびに、その時点の記録から並べ直すための番号 */
+  const [pickSerial, setPickSerial] = useState(0);
+  /** 空の表から始める立ち（キーは日付・区分・立ち）。人を入れる欄を出さない */
+  const [blanks, setBlanks] = useState<Readonly<Record<string, true>>>({});
+  /** 写したあとの知らせと、元に戻すための保存した回 */
+  const [copied, setCopied] = useState<{
+    label: string;
+    saved: { tachi: number; round: number; revision: number | null }[];
+    error: string;
+  } | null>(null);
   const changes = useChanges('club-tachi');
   const onStatus = useCallback((key: string, state: SaveState | null) => {
     setSaveStates((before) => {
@@ -86,13 +121,16 @@ export function ClubTachiSection({ today }: { today: string }) {
     });
   }, []);
   const load = useCallback(async (): Promise<DayData> => {
-    const [rounds, directory, lineups, selections, squadDays] = await Promise.all([
-      loadClubRounds(date),
-      loadDirectory(),
-      loadPublishedClubLineups(date),
-      loadSelections(),
-      loadSquadDays(date, date),
-    ]);
+    const [rounds, directory, lineups, selections, squadDays, exceptions, recent] =
+      await Promise.all([
+        loadClubRounds(date),
+        loadDirectory(),
+        loadPublishedClubLineups(date),
+        loadSelections(),
+        loadSquadDays(date, date),
+        loadExceptionsOn(date).catch(() => []),
+        loadClubRounds(addDays(date, -COPY_LOOKBACK_DAYS), addDays(date, -1)),
+      ]);
     // 選考の期間中の人の進み具合を調べる
     const relevant = selections.filter(
       (selection) => selection.from <= date && date <= selection.to,
@@ -114,7 +152,17 @@ export function ClubTachiSection({ today }: { today: string }) {
       }
     }
     return {
+      date,
       rounds,
+      recent,
+      absent: new Set(
+        exceptions
+          .filter(
+            (entry) =>
+              entry.kind === 'absent_notice' && entry.memberId && entry.approval !== 'rejected',
+          )
+          .map((entry) => entry.memberId!),
+      ),
       directory,
       lineups,
       squadDays,
@@ -124,7 +172,9 @@ export function ClubTachiSection({ today }: { today: string }) {
       marks,
     };
   }, [date]);
-  const { data, error, reload } = useRemote(load);
+  const { data: loaded, error, reload } = useRemote(load);
+  // 日付を切り替えた直後は、前の日の記録が残っている。別の日の記録を表に入れないよう、読み直すまで出さない
+  const data = loaded?.date === date ? loaded : null;
   useEffect(() => {
     if (changes > 0) void reload();
   }, [changes, reload]);
@@ -196,14 +246,25 @@ export function ClubTachiSection({ today }: { today: string }) {
   const names = new Map(data?.directory.map((person) => [person.id, person.name]) ?? []);
   const tachiLabel = (target: Part, number: number) =>
     dayParts.length > 1 ? `${PART_LABELS[target]} ${number}立ち目` : `${number}立ち目`;
-  const template = (round: number): ClubRound => ({
-    date,
-    part,
-    tachi,
-    round,
-    supplemental: false,
-    archers: archersFromLineup(groupsOf(part)[tachi - 1] ?? [], names),
-  });
+  // 立ち順がない日は、保存してある1回目の人と並びを、2回目以降の表の初めにする（○×は空）
+  const carriedArchers = (round: number): ClubArcher[] => {
+    if (round <= 1) return [];
+    const first = roundsOf(part)
+      .filter((entry) => entry.tachi === tachi && entry.round < round && entry.archers.length > 0)
+      .sort((a, b) => a.round - b.round)[0];
+    return first ? withPositions(first.archers.map((archer) => blankArcherLike(archer))) : [];
+  };
+  const template = (round: number): ClubRound => {
+    const lineup = groupsOf(part)[tachi - 1] ?? [];
+    return {
+      date,
+      part,
+      tachi,
+      round,
+      supplemental: false,
+      archers: lineup.length ? archersFromLineup(lineup, names) : carriedArchers(round),
+    };
+  };
   // 強練の並べ方で作った立ち順（部員全員の日）には、スタメンと控えの入れ替えを出す
   const swapLineup = data?.lineups.find((lineup) => lineup.part === part);
   const swapState = recordingState(roundsOf(part), swapLineup?.groups.length ?? 0);
@@ -235,6 +296,166 @@ export function ClubTachiSection({ today }: { today: string }) {
           : `${progress.findIndex((entry) => entry !== 'done') + 1}回目を記録中`;
     return people ? `${people}人・${state}` : state;
   };
+  /** 保存した立ちの記録に、人と並びだけを入れる（○×は空）。すでに人がいる立ち・回は、そのまま */
+  const writePeople = async (targets: CopyTarget[], label: string) => {
+    const saved: { tachi: number; round: number; revision: number | null }[] = [];
+    const slots: string[] = [];
+    try {
+      for (const target of targets) {
+        if (roundsOf(part).some((entry) => entry.tachi === target.tachi && entry.archers.length)) {
+          continue;
+        }
+        const archers: ClubArcher[] = withPositions(
+          target.memberIds.flatMap((id) => {
+            const name = names.get(id);
+            return name
+              ? [
+                  {
+                    memberId: id,
+                    name,
+                    position: '',
+                    shots: [null, null, null, null] as ClubArcher['shots'],
+                  },
+                ]
+              : [];
+          }),
+        );
+        if (archers.length === 0) continue;
+        for (let round = 1; round <= Math.max(1, dayRoundCount); round += 1) {
+          if (
+            roundsOf(part).some((entry) => entry.tachi === target.tachi && entry.round === round)
+          ) {
+            continue;
+          }
+          const record: ClubRound = {
+            date,
+            part,
+            tachi: target.tachi,
+            round,
+            supplemental: false,
+            archers,
+          };
+          const reply = await callAction<{ conflict: boolean; revision?: number }>(
+            'club-tachi-save',
+            { record, baseRevision: null },
+          );
+          if (reply.conflict) throw new Error('ほかの人が先に保存しました。開き直してください。');
+          const key = draftKey(date, part, target.tachi, round);
+          localStorage.removeItem(key);
+          localStorage.removeItem(`${key}:pending`);
+          slots.push(key);
+          saved.push({ tachi: target.tachi, round, revision: reply.revision ?? null });
+        }
+      }
+      setResets((before) => {
+        const next = { ...before };
+        for (const slot of slots) next[slot] = (next[slot] ?? 0) + 1;
+        return next;
+      });
+      setCopied({ label, saved, error: '' });
+    } catch (cause) {
+      setCopied({ label: '', saved: [], error: messageOf(cause) });
+    }
+    await reload();
+  };
+  const undoCopy = async () => {
+    if (!copied) return;
+    try {
+      for (const entry of copied.saved) {
+        const reply = await callAction<{ conflict: boolean }>('club-tachi-delete', {
+          date,
+          part,
+          tachi: entry.tachi,
+          round: entry.round,
+          baseRevision: entry.revision,
+        });
+        if (reply.conflict) throw new Error('そのあと直されているので、元には戻せません。');
+        const key = draftKey(date, part, entry.tachi, entry.round);
+        localStorage.removeItem(key);
+        setResets((before) => ({ ...before, [key]: (before[key] ?? 0) + 1 }));
+      }
+      setCopied(null);
+    } catch (cause) {
+      setCopied({ ...copied, error: messageOf(cause) });
+    }
+    await reload();
+  };
+  /** ほかの立ちの同じ回の表で、その人を `giveBackId` に替える（人の入れ替えの、相手側） */
+  const takeFrom = (round: number) => async (memberId: string, giveBackId: string) => {
+    const source = regularRounds.find(
+      (entry) =>
+        entry.part === part &&
+        entry.tachi !== tachi &&
+        entry.round === round &&
+        entry.archers.some((archer) => archer.memberId === memberId),
+    );
+    if (!source) return 'その人は、この回のほかの立ちの表にいません。';
+    const at = source.archers.findIndex((archer) => archer.memberId === memberId);
+    if (hasShots(source.archers[at]!)) return 'その人の○×が入っています。先に外してください。';
+    const giveName = names.get(giveBackId);
+    if (!giveName) return '部員が見つかりません。';
+    try {
+      const reply = await callAction<{ conflict: boolean }>('club-tachi-save', {
+        record: {
+          date: source.date,
+          part: source.part,
+          tachi: source.tachi,
+          round: source.round,
+          supplemental: source.supplemental,
+          archers: replaceArcher(
+            source.archers,
+            at,
+            { memberId: giveBackId, name: giveName },
+            false,
+          ),
+        },
+        baseRevision: source.revision,
+      });
+      if (reply.conflict) return 'ほかの人が先に保存しました。開き直してください。';
+      await reload();
+      return null;
+    } catch (cause) {
+      return messageOf(cause);
+    }
+  };
+  /** この区分の、その日に保存した立ちの記録を全部消して、空に戻す（○×も消える） */
+  const resetDay = async () => {
+    try {
+      for (const entry of roundsOf(part)) {
+        const reply = await callAction<{ conflict: boolean }>('club-tachi-delete', {
+          date,
+          part,
+          tachi: entry.tachi,
+          round: entry.round,
+          baseRevision: entry.revision,
+        });
+        if (reply.conflict) throw new Error('ほかの人が先に直しました。開き直してください。');
+        const key = draftKey(date, part, entry.tachi, entry.round);
+        localStorage.removeItem(key);
+        localStorage.removeItem(`${key}:pending`);
+        setResets((before) => ({ ...before, [key]: (before[key] ?? 0) + 1 }));
+      }
+      setCopied(null);
+      setBlanks({});
+      setChosen({ part, tachi: 1 });
+    } catch (cause) {
+      setCopied({ label: '', saved: [], error: messageOf(cause) });
+    }
+    await reload();
+  };
+  const elsewhere = new Map<string, string>();
+  for (const entry of roundsOf(part)) {
+    if (entry.tachi === tachi) continue;
+    for (const archer of entry.archers) {
+      if (archer.memberId && !elsewhere.has(archer.memberId)) {
+        elsewhere.set(archer.memberId, `${entry.tachi}立ち目`);
+      }
+    }
+  }
+  const emptyHere =
+    !roundsOf(part).some((entry) => entry.tachi === tachi && entry.archers.length > 0) &&
+    template(1).archers.length === 0 &&
+    !blanks[ownKey];
   return (
     <div className="club-recorder">
       <div className="date-pager club-recorder-pager">
@@ -252,7 +473,10 @@ export function ClubTachiSection({ today }: { today: string }) {
             type="date"
             value={date}
             max={today}
-            onChange={(event) => setDate(event.target.value)}
+            // 今日より先の日は、サーバーが受け取らない
+            onChange={(event) => {
+              if (event.target.value && event.target.value <= today) setDate(event.target.value);
+            }}
             aria-label="記録の日付"
           />
         </span>
@@ -307,6 +531,30 @@ export function ClubTachiSection({ today }: { today: string }) {
           marks={data.marks}
           reload={reload}
           onStatus={onStatus}
+        />
+      )}
+      {data && (view === 'regular' || !squadParts.includes(view)) && (
+        <PickScreen
+          key={`${date}:${part}:${pickSerial}`}
+          open={picking}
+          date={date}
+          part={part}
+          directory={data.directory}
+          marks={data.marks}
+          absent={data.absent}
+          existing={roundsOf(part)}
+          roundCount={dayRoundCount}
+          selectionNames={data.selectionNames}
+          onClose={() => setPicking(false)}
+          onSaved={async (count, slots) => {
+            setRoundCount(count);
+            setResets((before) => {
+              const next = { ...before };
+              for (const slot of slots) next[slot] = (next[slot] ?? 0) + 1;
+              return next;
+            });
+            await reload();
+          }}
         />
       )}
       {data && (view === 'regular' || !squadParts.includes(view)) && (
@@ -373,15 +621,72 @@ export function ClubTachiSection({ today }: { today: string }) {
               </div>
               <small>全部の立ちに、この回数の表を出します</small>
             </div>
+            {roundsOf(part).length > 0 && (
+              <div className="club-day-reset">
+                <ConfirmButton
+                  label="この日を空に戻す"
+                  className="small secondary"
+                  onConfirm={() => void resetDay()}
+                />
+                <small>
+                  {dayParts.length > 1 ? PART_LABELS[part] : 'この日'}の全部の立ちと回を消します
+                  {roundsOf(part).some((entry) =>
+                    entry.archers.some((archer) => hasShots(archer)),
+                  ) && '（入力した○×も消えます）'}
+                </small>
+              </div>
+            )}
           </nav>
           <div className="club-recorder-main">
-            <h3 className="club-recorder-title">{tachiLabel(part, tachi)}</h3>
-            <div className="club-round-grid">
+            <div className="club-recorder-titlebar">
+              <h3 className="club-recorder-title">{tachiLabel(part, tachi)}</h3>
+              <button
+                type="button"
+                className="small"
+                onClick={() => {
+                  setPickSerial((serial) => serial + 1);
+                  setPicking(true);
+                }}
+              >
+                人を入れる
+              </button>
+            </div>
+            {copied && (copied.label || copied.error) && (
+              <p className="club-copied" role="status">
+                {copied.error ? (
+                  <span className="form-error">{copied.error}</span>
+                ) : (
+                  <span>{copied.label}を写しました</span>
+                )}
+                {copied.label && (
+                  <button type="button" className="small secondary" onClick={() => void undoCopy()}>
+                    元に戻す
+                  </button>
+                )}
+              </p>
+            )}
+            {emptyHere && (
+              <EmptyTachiPanel
+                tachi={tachi}
+                tachiTotal={tachiCount(part)}
+                sources={copySources(data.recent, date, part, isSquadPart)}
+                lineupGroups={groupsOf(part)}
+                nameOf={(id) => names.get(id) ?? '不明'}
+                onCopy={writePeople}
+                onPick={() => {
+                  setPickSerial((serial) => serial + 1);
+                  setPicking(true);
+                }}
+                onBlank={() => setBlanks((before) => ({ ...before, [ownKey]: true }))}
+              />
+            )}
+            <div className="club-round-grid" hidden={emptyHere}>
               {Array.from({ length: visibleCount }, (_, index) => index + 1).map((number) => {
                 const saved = regularRounds.find(
                   (entry) => entry.part === part && entry.tachi === tachi && entry.round === number,
                 );
                 const slot = draftKey(date, part, tachi, number);
+                const seeded = !saved && template(number).archers.length > 0;
                 // ほかの立ちに保存した回が残っている番号までは、回数を減らせない
                 const keptElsewhere = Math.max(
                   1,
@@ -395,10 +700,15 @@ export function ClubTachiSection({ today }: { today: string }) {
                 const last = number === visibleCount && number > keptElsewhere;
                 return (
                   <RoundEditor
-                    key={`${slot}:${resets[slot] ?? 0}`}
+                    key={`${slot}:${resets[slot] ?? 0}:${seeded ? 's' : 'e'}`}
                     record={saved ?? template(number)}
                     directory={data.directory}
                     marks={data.marks}
+                    context={{
+                      absent: data.absent,
+                      elsewhere,
+                      onTakeFrom: takeFrom(number),
+                    }}
                     onStatus={onStatus}
                     reload={reload}
                     removable={last}

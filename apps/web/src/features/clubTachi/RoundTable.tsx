@@ -1,5 +1,4 @@
 import {
-  ANONYMOUS_ARCHER_NAME,
   hasShots,
   replaceArcher,
   swapArchers,
@@ -9,6 +8,8 @@ import {
   type Shot,
 } from '@kyudo/core';
 import { useState } from 'react';
+import { MemberMenu } from './MemberMenu.tsx';
+import { ABSENT_LABEL, candidateNote, isPickable, type PickContext } from './pickSupport.ts';
 import type { DirectoryEntry } from '../../lib/queries.ts';
 
 /** 名前の下に出す、選考での状態。表示がない人は、いま続いている選考の対象ではない */
@@ -55,6 +56,7 @@ export function RoundTable({
   selfId,
   onChange,
   onFocus,
+  context,
 }: {
   record: ClubRound;
   directory?: readonly DirectoryEntry[];
@@ -63,7 +65,13 @@ export function RoundTable({
   selfId?: string | null;
   onChange?: (archers: ClubArcher[]) => void;
   onFocus?: (archer: number, shot: number) => void;
+  /** その日の様子（欠席の連絡・ほかの立ち）。名前を直すシートの候補に使う */
+  context?: PickContext;
 }) {
+  /** 名前を押して開いたシート */
+  const [menu, setMenu] = useState<number | null>(null);
+  /** 入れ替えの1人目（青い枠）。次に押した名前と入れ替える */
+  const [swapFrom, setSwapFrom] = useState<number | null>(null);
   /** 射が入っている人を、ほかの人に差し替えようとしている。どう差し替えるか確かめる */
   const [replacing, setReplacing] = useState<{ index: number; memberId: string } | null>(null);
   const isSelf = (archer: ClubArcher) => archer.memberId !== null && selfId === archer.memberId;
@@ -92,6 +100,32 @@ export function RoundTable({
     }
     onChange?.(replaceArcher(record.archers, index, { memberId, name: person.name }, false));
   };
+  const nameCell = (index: number) => {
+    if (swapFrom === null) return setMenu(index);
+    if (swapFrom !== index) {
+      const other = record.archers[index]?.memberId;
+      if (other) choose(swapFrom, other);
+    }
+    setSwapFrom(null);
+  };
+  const noteOf = (memberId: string) =>
+    candidateNote(memberId, {
+      marks: marks ?? new Map(),
+      elsewhere: context?.elsewhere ?? new Map(),
+      absent: context?.absent ?? new Set(),
+    });
+  const inTable = (id: string) => record.archers.some((archer) => archer.memberId === id);
+  const unplaced = (directory ?? []).filter(
+    (person) => isPickable(person) && !inTable(person.id) && !context?.elsewhere.has(person.id),
+  );
+  const ongoingFirst = [...unplaced].sort(
+    (a, b) =>
+      Number(marks?.get(b.id)?.finished === false) - Number(marks?.get(a.id)?.finished === false),
+  );
+  const others = (directory ?? []).filter(
+    (person) => context?.elsewhere.has(person.id) && !inTable(person.id),
+  );
+  const menuArcher = menu === null ? undefined : record.archers[menu];
   const confirmReplace = (keepShots: boolean) => {
     const target = replacing && personOf(replacing.memberId);
     if (replacing && target) {
@@ -181,35 +215,39 @@ export function RoundTable({
             {columns.map(({ archer, index }) => (
               <td key={columnKey(archer, index)} className={isSelf(archer) ? 'club-self' : ''}>
                 {editable && directory ? (
-                  <div className="club-member-choice">
-                    <span aria-hidden="true">{nameLines(archer.name)}</span>
-                    <select
-                      aria-label={`${archer.position}の部員`}
-                      value={archer.memberId ?? ANONYMOUS_VALUE}
-                      onChange={(event) => choose(index, event.target.value)}
-                    >
-                      <option value="">外す</option>
-                      {archer.memberId === null && (
-                        <option value={ANONYMOUS_VALUE}>{ANONYMOUS_ARCHER_NAME}</option>
-                      )}
-                      {directory
-                        .filter(
-                          (person) =>
-                            person.id === archer.memberId ||
-                            person.status === 'active' ||
-                            person.status === 'retired' ||
-                            record.archers.some((placed) => placed.memberId === person.id),
-                        )
-                        .map((person) => (
-                          <option key={person.id} value={person.id}>
-                            {person.name}
-                            {person.id !== archer.memberId &&
-                              record.archers.some((placed) => placed.memberId === person.id) &&
-                              '（入れ替え）'}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
+                  <button
+                    type="button"
+                    className="club-member-choice"
+                    data-club-name={index}
+                    data-swap-from={swapFrom === index || undefined}
+                    aria-label={`${archer.position}の部員（${archer.name}）を直す`}
+                    onClick={() => nameCell(index)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        // 画面の左から右へ。内部の並びは右端が先頭
+                        const step = event.key === 'ArrowRight' ? -1 : 1;
+                        const target = event.currentTarget
+                          .closest('tr')
+                          ?.querySelector<HTMLElement>(`[data-club-name="${index + step}"]`);
+                        if (target) {
+                          event.preventDefault();
+                          target.focus();
+                        }
+                      } else if (event.key === ' ') {
+                        event.preventDefault();
+                        if (swapFrom === null) setSwapFrom(index);
+                        else nameCell(index);
+                      } else if (event.key === 'Delete') {
+                        event.preventDefault();
+                        choose(index, '');
+                      }
+                    }}
+                  >
+                    <span>{nameLines(archer.name)}</span>
+                    {archer.memberId !== null && context?.absent.has(archer.memberId) && (
+                      <small className="club-absent-flag">{ABSENT_LABEL}</small>
+                    )}
+                  </button>
                 ) : (
                   <span className="club-name">{nameLines(archer.name)}</span>
                 )}
@@ -240,6 +278,31 @@ export function RoundTable({
           </tr>
         </tbody>
       </table>
+      {menuArcher && menu !== null && directory && (
+        <MemberMenu
+          open
+          position={menuArcher.position}
+          name={menuArcher.name}
+          unplaced={ongoingFirst}
+          others={others}
+          noteOf={noteOf}
+          onSwapStart={() => setSwapFrom(menu)}
+          onReplace={(memberId) => choose(menu, memberId)}
+          onTakeFrom={
+            context?.onTakeFrom
+              ? async (memberId) => {
+                  const give = menuArcher.memberId;
+                  if (!give) return '匿名の欄は、替えられません。';
+                  const problem = await context.onTakeFrom!(memberId, give);
+                  if (!problem) choose(menu, memberId);
+                  return problem;
+                }
+              : undefined
+          }
+          onRemove={() => choose(menu, '')}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
