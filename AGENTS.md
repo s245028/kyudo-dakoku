@@ -5,7 +5,7 @@
 ## まず読むもの
 1. `docs/supabase-migration.md` — 改修計画（業務ルール、データモデル、フェーズ、受け入れテスト）
 2. `legacy/Code.gs` — 現行の実装。**業務ルールの正解**。挙動を変える場合は、計画書かプルリクエストにその判断を明記する
-3. `README.md` — セットアップと運用手順
+3. `README.md`（概要と設計の判断）と `docs/operations.md`（セットアップと運用手順）
 
 ## 技術構成
 - アプリ：Vite + React + TypeScript（PWA）、Vercel で公開
@@ -76,5 +76,5 @@ pnpm exec supabase db reset  # マイグレーションと seed を適用し直�
 ## 完了の条件
 - テストと lint が通る。
 - Vercel の確認用URLで、変更した画面をスマホ幅で確認した。
-- 業務ルールに関わる変更なら、計画書と README を更新した。
+- 業務ルールに関わる変更なら、計画書と `docs/operations.md` を更新した。
 - プルリクエストに「何を・なぜ変えたか」「確認した手順」を書いた。
