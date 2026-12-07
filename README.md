@@ -2,6 +2,8 @@
 
 道場の入口のQRをスマホで読むだけで、入室・退室を記録するアプリです。遅刻・欠席の判定、罰（「×」）の割り当てと消化、的中の記録、立ち順の作成までを扱います。
 
+機能・画面・技術選定・AI の使い方をまとめた簡易仕様書は [`docs/spec.md`](docs/spec.md)、テーブルの関係は [`docs/er-diagram.md`](docs/er-diagram.md) にあります。
+
 [![CI](https://github.com/s245028/kyudo-dakoku/actions/workflows/ci.yml/badge.svg)](https://github.com/s245028/kyudo-dakoku/actions/workflows/ci.yml)
 
 ## 作った理由
