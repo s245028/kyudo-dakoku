@@ -28,6 +28,7 @@ import {
 import { pushConfig, pushSubscribe, pushUnsubscribe } from './actions/push.ts';
 import { register } from './actions/register.ts';
 import { scan, undoScan } from './actions/scan.ts';
+import { setDojoSpot } from './actions/dojo.ts';
 import {
   addSchedule,
   announceSchedule,
@@ -61,6 +62,7 @@ export const ACTIONS = {
   'push-config': pushConfig,
   'push-subscribe': pushSubscribe,
   'push-unsubscribe': pushUnsubscribe,
+  'dojo-spot': setDojoSpot,
   // 本人と、副務・管理者
   'save-hits': saveHits,
   'club-tachi-save': saveClubTachi,

@@ -38,6 +38,7 @@ export * from './roster.ts';
 export * from './scan.ts';
 export * from './selection.ts';
 export * from './club-pick.ts';
+export * from './dojo-spots.ts';
 export * from './schedule.ts';
 export * from './settings.ts';
 export * from './stats.ts';

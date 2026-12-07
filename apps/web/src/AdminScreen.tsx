@@ -104,7 +104,7 @@ export function AdminScreen({
             />
           </>
         )}
-        {view === 'presence' && <PresenceTab />}
+        {view === 'presence' && <PresenceTab selfId={null} rules={[]} />}
         {view === 'hits' && (
           <HitsTab
             viewer={HIT_VIEWER}

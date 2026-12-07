@@ -600,3 +600,8 @@ kyudo-dakoku/
 ## 出欠の判定を始める日（運用開始日）
 
 `settings` の `judgeStartDate`（日付または null）。null の間と、その日より前の日は、出欠の判定（`public.attendance` の行）も自動の罰も作らない（`judgeDate` の最初で止める）。打刻・自動退室は今まで通り動く。遅刻前の通知は送らず、夜の処理は `nightly_runs.penalty_free` を null のままにする（罰ゼロの日数は、判定を始めた日から数える）。始める日より前を役職の「出欠」で判定しようとしたときは「出欠の判定は○月○日から始まります。」と返す。すでにある出欠と罰は、日付を変えても消さず、さかのぼっての判定もしない。値の入れ方：夜の処理の記録がある環境（開発用）は、いちばん古い日（今の動きのまま）、記録がない環境（本番）は null。
+
+## 在室の配置図（的に名前を置く）
+
+`dojo_spots(practice_date, member_id, spot 1〜9, placed_at, placed_by)`。置き場所は今日の在室の人だけが持ち、部室は行なし。書き込みは Edge Function の `dojo-spot`（承認済みの部員か管理者なら、だれの名前でも動かせる。在室中の人だけ。1つの的に `DOJO_SPOT_CAPACITY`＝4人まで）。`presence()` は性別・的の番号・置いた時刻を返す。退室・入室し直し・打刻の取り消しで、トリガー `punches_clear_spot` がその人の札を外す。団練の開始で外す処理は、ジョブではなく読むときに判定する：今日の曜日の練習ルールの `start_time` のうち、いま以前でいちばん遅いもの（`private.dojo_spot_boundary()`、core の `latestStartBefore`）より前に置いた札は、部室に戻したものとして返す。置く・外すときは、`realtime.send` で `presence` の画面を更新する。
+

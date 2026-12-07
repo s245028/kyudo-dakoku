@@ -1,0 +1,310 @@
+/* 在室：的に名前を置く配置図 */
+.presence-layout {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+.presence-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.presence-summary p {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  font-size: 14px;
+}
+
+.presence-summary strong {
+  margin: 0 2px;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.presence-main {
+  display: grid;
+  gap: var(--stack-gap);
+  min-width: 0;
+}
+
+/* 的：右端が1番、左端が9番。画面では 9 8 … 1 の順に左から並べる */
+.dojo-map {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dojo-spot {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  justify-items: center;
+  gap: 6px;
+  min-height: 230px;
+  padding: 8px 2px;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: #ecefed;
+  color: var(--sub);
+  cursor: pointer;
+  transition:
+    background var(--motion-base) linear,
+    border-color var(--motion-base) linear;
+}
+
+.dojo-spot[data-used] {
+  border: 1.5px solid var(--green);
+  background: var(--surface);
+  color: var(--green);
+}
+
+.dojo-spot[data-full] {
+  cursor: default;
+}
+
+.dojo-spot:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.dojo-number {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dojo-target {
+  width: min(100%, 30px);
+  height: auto;
+}
+
+.dojo-target circle:first-child {
+  fill: #fff;
+  stroke: #b9c0bc;
+  stroke-width: 1.5;
+}
+
+.dojo-target circle:last-child {
+  fill: #b9c0bc;
+}
+
+.dojo-spot[data-used] .dojo-target circle:first-child {
+  stroke: #1d2420;
+}
+
+.dojo-spot[data-used] .dojo-target circle:last-child {
+  fill: #1d2420;
+}
+
+.dojo-tags {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+/* 名札：縦書き */
+button.dojo-tag {
+  width: min(100%, 34px);
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  border: 1px solid #c6a875;
+  border-radius: 4px;
+  background: #f4e1bd;
+  box-shadow: none;
+  color: #2b2115;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  writing-mode: vertical-rl;
+}
+
+button.dojo-tag > span {
+  max-height: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.dojo-tag[data-kind='self'] {
+  border-color: #c9a227;
+  background: #f2c94c;
+  color: var(--gold-ink);
+}
+
+button.dojo-tag[data-kind='second'] {
+  border-color: #9db6e6;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+button.dojo-tag[data-moving],
+.dojo-chip[data-moving] {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* 部室：色の面はなし。見出しと丸い名前だけ */
+.dojo-rooms {
+  display: grid;
+  gap: 12px;
+}
+
+.dojo-room h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.dojo-room h3 button {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font: inherit;
+}
+
+.dojo-room h3 button:not(:disabled) {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.dojo-room ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button.dojo-chip {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+button.dojo-chip[data-self] {
+  border-color: #c9a227;
+  background: #f2c94c;
+  color: var(--gold-ink);
+}
+
+.dojo-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  font-size: 13px;
+}
+
+.dojo-undo button {
+  margin: 0;
+}
+
+.presence-side {
+  display: none;
+}
+
+/* PC：図を大きく左に、右に「空き的」 */
+@media (width >= 900px) {
+  /* 配置図は、画面の幅いっぱいに広げる */
+  .app-main:has(.presence-layout) {
+    max-width: var(--club-content-width);
+  }
+
+  .presence-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+  }
+
+  .presence-summary,
+  .presence-layout > .form-error {
+    grid-column: 1 / -1;
+  }
+
+  .dojo-spot {
+    min-height: 320px;
+  }
+
+  .dojo-number {
+    font-size: 20px;
+  }
+
+  .dojo-target {
+    width: min(100%, 44px);
+  }
+
+  button.dojo-tag {
+    width: min(100%, 44px);
+    font-size: 17px;
+  }
+
+  .presence-side {
+    display: grid;
+    gap: var(--stack-gap);
+  }
+
+  .presence-side section {
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+  }
+
+  .presence-side h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+  }
+
+  .presence-side p {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .presence-side small {
+    color: var(--sub);
+  }
+
+  .presence-side ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .presence-side li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dojo-spot {
+    transition: none;
+  }
+}
