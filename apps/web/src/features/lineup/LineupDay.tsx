@@ -17,7 +17,6 @@ import {
   groupRateRange,
   groupSizeOf,
   isAway,
-  isLineupStale,
   lineupColumnCount,
   lineupColumnName,
   lineupColumnWarnings,
@@ -54,14 +53,6 @@ import {
 import { useEffect, useState } from 'react';
 import { Switch } from '../../components/Switch.tsx';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
-import {
-  readLineupDraft,
-  readLineupHistory,
-  writeLineupDraft,
-  writeLineupHistory,
-  type LineupDraft,
-  type LineupHistoryEntry,
-} from '../../lib/lineupDraft.ts';
 import { loadRates } from '../../lib/lineupRates.ts';
 import type { SavedLineup } from '../../lib/lineupQueries.ts';
 import { messageOf } from '../../lib/api.ts';
@@ -85,9 +76,8 @@ import { MiddleBox } from './MiddleBox.tsx';
 import { ParticipantSummary } from './ParticipantSummary.tsx';
 import { RestShelf } from './RestShelf.tsx';
 import { TagFace, type Tag } from './TagFace.tsx';
+import { useLineupDrafts } from './useLineupDrafts.ts';
 
-/** 戻せる操作の数 */
-const HISTORY_LIMIT = 30;
 /** 指で触れてからこの時間（ミリ秒）押し続けるとドラッグになる。すぐ動かすと画面が送られる */
 const TOUCH_HOLD_MS = 100;
 /** この距離（px）までのぶれは、押しただけとして扱う */
@@ -160,20 +150,20 @@ export function LineupDay(props: LineupDayProps) {
     return found ? squadLabel(found.event) : null;
   };
 
-  const savedOf = (part: LineupPart) => lineups.find((lineup) => lineup.part === part) ?? null;
-  /** 保存していない編集。端末に残すので、ほかの画面を見ても消えない */
-  const [edited, setEdited] = useState<Partial<Record<LineupPart, LineupDraft | null>>>(() =>
-    Object.fromEntries(parts.map((part) => [part, readLineupDraft(date, part)])),
-  );
-  const [history, setHistory] = useState<LineupHistoryEntry[]>(() => readLineupHistory(date));
-  const draftOf = (part: LineupPart): Lineup | null => edited[part]?.lineup ?? savedOf(part);
-  const isDirty = (part: LineupPart) => Boolean(edited[part]);
-  const dirtyParts = parts.filter(isDirty);
-  const draftParts = parts.filter((part) => draftOf(part));
-  const staleOf = (part: LineupPart) => {
-    const draft = edited[part];
-    return Boolean(draft) && isLineupStale(draft!.base, savedOf(part)?.updatedAt ?? null);
-  };
+  const drafts = useLineupDrafts({ date, parts, lineups });
+  const {
+    edited,
+    history,
+    savedOf,
+    draftOf,
+    isDirty,
+    dirtyParts,
+    draftParts,
+    staleOf,
+    keep,
+    keepHistory,
+    discardAll,
+  } = drafts;
 
   /** 強練の登録メンバーが読めて、強練の期間中のとき、強練の並べ方を選べる */
   const canTrain = props.trainingActive && registeredIds(props.rosters).size > 0;
@@ -225,43 +215,11 @@ export function LineupDay(props: LineupDayProps) {
   }, [shuffleNote]);
 
   // ── 編集 ──────────────────────────────────────────
-  const keep = (part: LineupPart, next: LineupDraft | null) => {
-    setEdited((before) => ({ ...before, [part]: next }));
-    writeLineupDraft(date, part, next);
-  };
-  const keepHistory = (next: LineupHistoryEntry[]) => {
-    setHistory(next);
-    writeLineupHistory(date, next);
-  };
-  /** 区分ごとの新しい内容をまとめて反映し、戻せるように直前の内容を残す */
-  function apply(changes: Partial<Record<LineupPart, Lineup>>) {
-    const entry: LineupHistoryEntry = {};
-    for (const part of Object.keys(changes) as LineupPart[]) {
-      entry[part] = edited[part]?.lineup ?? null;
-      keep(part, {
-        lineup: changes[part]!,
-        base: edited[part] ? edited[part].base : (savedOf(part)?.updatedAt ?? null),
-        groupSize: settings.groupSize,
-      });
-    }
-    keepHistory([...history, entry].slice(-HISTORY_LIMIT));
-  }
-  /** 直前の操作の前に戻す。最初の操作より前は、保存した内容になる */
+  const apply = (changes: Partial<Record<LineupPart, Lineup>>) =>
+    drafts.apply(changes, settings.groupSize);
   function undo() {
-    const previous = history.at(-1);
-    if (!previous) return;
-    for (const part of Object.keys(previous) as LineupPart[]) {
-      const lineup = previous[part];
-      const current = edited[part];
-      keep(part, lineup && current ? { ...current, lineup } : null);
-    }
-    keepHistory(history.slice(0, -1));
-    setShuffleNote(null);
+    if (drafts.undo()) setShuffleNote(null);
   }
-  const discardAll = () => {
-    for (const part of dirtyParts) keep(part, null);
-    keepHistory([]);
-  };
 
   // ── 参加者と札 ─────────────────────────────────────
   const poolOf = (part: LineupPart) =>
