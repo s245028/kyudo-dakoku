@@ -105,7 +105,13 @@ function SectionContent({
         />
       );
     case 'attendance':
-      return <AttendanceSection today={today} onOpenNotices={() => onOpenSection('notices')} />;
+      return (
+        <AttendanceSection
+          today={today}
+          judgeStartDate={settings.judgeStartDate ?? null}
+          onOpenNotices={() => onOpenSection('notices')}
+        />
+      );
     case 'penalties':
       return (
         <PenaltyManage

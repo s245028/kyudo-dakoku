@@ -27,7 +27,7 @@ export function PenaltyTab({ viewer, mine, today, doublingDays, onManage }: Pena
       {mine && <MyPenalties penalties={mine} />}
       {onManage && (
         <button type="button" className="secondary" onClick={onManage}>
-          罰の管理を開く（つける・割り当てる・消化する）
+          罰の管理を開く
         </button>
       )}
       <p className="form-error" role="alert">

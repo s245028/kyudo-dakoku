@@ -72,6 +72,11 @@
   margin-top: 16px;
 }
 
+/* 罰がないときのカード。ボタンとくっつかないよう、一覧と同じ上の余白 */
+.penalty-dates-empty {
+  margin-top: 16px;
+}
+
 .penalty-dates li {
   display: grid;
   grid-template-columns: 3.4em minmax(0, 1fr) auto auto;

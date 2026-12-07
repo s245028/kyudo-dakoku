@@ -1,6 +1,7 @@
 import {
   addDays,
   hasDoubledToday,
+  isJudgedDate,
   isNightlyDue,
   isPenaltyFree,
   planAutoCheckout,
@@ -65,9 +66,13 @@ export async function runNightly(
     await syncTrainingDays(tx, addDays(date, 1));
     const [open] = await tx<{ penalties: OpenPenalty[] }[]>`
       select private.open_penalties(null) as penalties`;
-    const doubled = hasDoubledToday(open!.penalties, date, settings.penaltyDoublingDays);
-    // 立ち順は当日分だけを残す
-    const penaltyFree = isPenaltyFree(open!.penalties, date, settings.penaltyDoublingDays);
+    // 判定を始める日より前は、罰ゼロの日数を数えず（null のまま）、倍の通知も出さない
+    const judgedToday = isJudgedDate(date, settings.judgeStartDate);
+    const doubled =
+      judgedToday && hasDoubledToday(open!.penalties, date, settings.penaltyDoublingDays);
+    const penaltyFree = judgedToday
+      ? isPenaltyFree(open!.penalties, date, settings.penaltyDoublingDays)
+      : null;
     await tx`update public.nightly_runs
       set checked_out = ${checkouts.length}, judged = ${judged}, penalty_free = ${penaltyFree}
       where practice_date = ${date}`;

@@ -107,6 +107,8 @@ select id from auth.users where email = 'メールアドレス';
 
 一時停止対策は、GitHub の **Settings → Secrets and variables → Actions → Variables** に `SUPABASE_URL` と `SUPABASE_PUBLISHABLE_KEY` を追加すると動きます。**Actions** の「Keep Supabase awake」を **Run workflow** で実行して確認できます。
 
+出欠の判定と自動の罰は、アプリの設定の「出欠の判定と自動の罰を始める日」（`judgeStartDate`）になるまで動かない。新しい環境では空のままにして、運用を始める日に主将が入れる（打刻は、空の間もできる）。
+
 ## CI と公開
 
 - GitHub Actions（`.github/workflows/ci.yml`）が、プルリクエストと main への反映で `pnpm check` と同じ確認をします。

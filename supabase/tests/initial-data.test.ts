@@ -11,10 +11,14 @@ describe('初期値', () => {
   it('設定は core の既定値と同じ（入口QRはローカル用の仮の値）', async () => {
     const rows = await sql<{ key: string; value: unknown }[]>`select * from public.settings`;
 
-    expect(Object.fromEntries(rows.map((row) => [row.key, row.value]))).toEqual({
-      ...DEFAULT_SETTINGS,
+    // 運用開始日は、ほかのテストが判定を動かすために入れるので、ここでは比べない
+    const without = (values: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(values).filter(([key]) => key !== 'judgeStartDate'));
+    expect(without(Object.fromEntries(rows.map((row) => [row.key, row.value])))).toEqual({
+      ...without(DEFAULT_SETTINGS),
       entranceQr: 'LOCAL-TEST-QR',
     });
+    expect(rows.some((row) => row.key === 'judgeStartDate')).toBe(true);
   });
 
   it('練習ルール', async () => {

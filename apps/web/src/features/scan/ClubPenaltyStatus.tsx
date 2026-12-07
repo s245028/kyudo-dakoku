@@ -1,9 +1,10 @@
-import { penaltyFreeStreak, type PenaltyFreeDay } from '@kyudo/core';
+import { isJudgedDate, penaltyFreeStreak, type PenaltyFreeDay } from '@kyudo/core';
 import { useEffect } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { countPenalties, penaltyHolders, type Penalty } from '../../lib/home.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
+import { JudgeStartNotice } from '../admin/JudgeStartNotice.tsx';
 import { CountUp } from '../../components/CountUp.tsx';
 
 const loadClubPenalties = async () => {
@@ -22,11 +23,14 @@ export function ClubPenaltyStatus({
   viewerId,
   today,
   doublingDays,
+  judgeStartDate,
   onShowPenalties,
 }: {
   viewerId: string;
   today: string;
   doublingDays: number;
+  /** 出欠の判定を始める日。空か先なら、罰ゼロの日数の代わりに知らせる */
+  judgeStartDate: string | null;
   onShowPenalties: () => void;
 }) {
   const { data, reload } = useRemote(loadClubPenalties);
@@ -39,6 +43,10 @@ export function ClubPenaltyStatus({
 
   if (!data) return null;
   const holders = penaltyHolders(countPenalties(data.board, today, doublingDays));
+
+  if (holders.length === 0 && !isJudgedDate(today, judgeStartDate)) {
+    return <JudgeStartNotice judgeStartDate={judgeStartDate} />;
+  }
 
   if (holders.length === 0) {
     const streak = penaltyFreeStreak({ days: data.freeDays, today, freeNow: true });

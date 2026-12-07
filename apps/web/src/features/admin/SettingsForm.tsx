@@ -52,6 +52,7 @@ export function SettingsForm({
         ),
         autoCheckoutTime: read('autoCheckoutTime'),
         hitStartDate: read('hitStartDate') || null,
+        judgeStartDate: read('judgeStartDate') || null,
         komaLocked: input.get('komaLocked') === 'on',
       },
     });
@@ -80,6 +81,13 @@ export function SettingsForm({
       <label>
         的中の記録を始める日（空なら記録できない）
         <input type="date" name="hitStartDate" defaultValue={settings.hitStartDate ?? ''} />
+      </label>
+      <label>
+        出欠の判定と自動の罰を始める日
+        <input type="date" name="judgeStartDate" defaultValue={settings.judgeStartDate ?? ''} />
+        <small className="hint">
+          この日より前は、打刻はできますが、遅刻・無断欠席の判定と自動の罰はつきません。空の間は判定しません。
+        </small>
       </label>
       <details className="disclosure">
         <summary>詳しい設定（打刻と位置の確認）</summary>

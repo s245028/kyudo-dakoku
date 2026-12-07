@@ -2,6 +2,7 @@
 import {
   addDays,
   ARRIVAL_REMINDER_MESSAGE,
+  isJudgedDate,
   membersToRemind,
   toPracticeDate,
 } from '../../../packages/core/src/index.ts';
@@ -32,6 +33,8 @@ export async function runArrivalReminders(
   const date = toPracticeDate(now);
   const userIds = await inTransaction(sql, async (tx) => {
     await tx`delete from public.arrival_reminders where practice_date < ${addDays(date, -KEEP_DAYS)}`;
+    // 判定を始める日より前は、遅刻の判定をしないので、通知も送らない
+    if (!isJudgedDate(date, (await loadSettings(tx)).judgeStartDate)) return [];
     const members = await lockJudgeableMembers(tx, null);
     if (members.length === 0) return [];
     const ids = members.map((member) => member.id);

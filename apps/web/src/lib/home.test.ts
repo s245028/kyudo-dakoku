@@ -33,6 +33,7 @@ const home: HomeData = {
     undoSeconds: 60,
     requiresLocation: false,
     hitStartDate: null,
+    judgeStartDate: null,
     leaderPenaltyMultiplier: 2,
   },
   rules: [

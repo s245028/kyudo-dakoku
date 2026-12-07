@@ -141,7 +141,13 @@ button.pending-item {
     --drawer-width: 300px;
   }
 
-  /* PC は1段目を残したまま、右に2段目を並べる */
+  /* PC は1段目を残したまま、右に2段目を並べる（幅を伸ばして、スライドして開く） */
+  .drawer {
+    transition:
+      transform var(--motion-slow) var(--ease-out),
+      width var(--motion-slow) var(--ease-out);
+  }
+
   .drawer[data-level='tournament'] {
     width: calc(var(--drawer-width) * 2);
   }
@@ -164,6 +170,12 @@ button.pending-item {
 
   .drawer-pages {
     transition: none;
+  }
+}
+
+@media (min-width: 900px) and (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: opacity var(--motion-base) linear;
   }
 }
 

@@ -12,6 +12,7 @@ import {
   weekHeaders,
   type ClubDay,
   type ClubItem,
+  type ScheduleEntry,
   type Month,
   type StoredClubEvent,
 } from '@kyudo/core';
@@ -26,6 +27,7 @@ import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
 import { ADD_KIND_LABELS, type AddKind } from './addKinds.ts';
+import { ClubEditSheet, type Editing } from './ClubEditSheet.tsx';
 import { ClubAddSheet } from './ClubAddSheet.tsx';
 import { SquadTimesSheet } from './SquadTimesSheet.tsx';
 
@@ -95,6 +97,8 @@ export function ClubSchedulePanel({
   } | null>(null);
   /** 時間をまとめて変える強練 */
   const [retime, setRetime] = useState<readonly StoredClubEvent[] | null>(null);
+  /** 足した予定を直している */
+  const [editing, setEditing] = useState<Editing | null>(null);
 
   const days: ClubDay[] = data
     ? buildClubMonth({
@@ -319,6 +323,18 @@ export function ClubSchedulePanel({
                           disabled={action.sending}
                           onConfirm={() => void run('schedule-delete', { ids: item.ids })}
                         />
+                        <button
+                          type="button"
+                          className="small secondary"
+                          onClick={() => {
+                            const edit = editingOf(item, data?.entries ?? [], data?.events ?? []);
+                            if (!edit) return;
+                            setDetail(null);
+                            setEditing(edit);
+                          }}
+                        >
+                          編集
+                        </button>
                         {item.kind === 'squad' && (
                           <SeriesActions
                             stored={data?.events.find((entry) => entry.id === item.ids[0])}
@@ -354,6 +370,16 @@ export function ClubSchedulePanel({
           </div>
         )}
       </Sheet>
+      {editing && (
+        <ClubEditSheet
+          editing={editing}
+          earliest={earliest}
+          sending={action.sending}
+          error={action.error}
+          run={run}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {retime && (
         <SquadTimesSheet
           open
@@ -392,6 +418,20 @@ export function ClubSchedulePanel({
       )}
     </div>
   );
+}
+
+/** 詳細の1件を、直す画面に渡す形にする。見つからなければ null */
+function editingOf(
+  item: ClubItem,
+  entries: readonly ScheduleEntry[],
+  events: readonly StoredClubEvent[],
+): Editing | null {
+  if (item.kind === 'event' || item.kind === 'squad') {
+    const stored = events.find((entry) => entry.id === item.ids[0]);
+    return stored ? { type: 'event', stored } : null;
+  }
+  const found = entries.filter((entry) => item.ids.includes(entry.id));
+  return found.length ? { type: 'range', label: item.label, entries: found } : null;
 }
 
 /** 「これ以降すべて」の変更・取り消し（毎週まとめて足した強練の続きを、まとめて扱う） */
