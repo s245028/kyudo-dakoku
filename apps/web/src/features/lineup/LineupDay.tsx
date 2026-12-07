@@ -8,8 +8,6 @@ import {
   type DragMoveEvent,
 } from '@dnd-kit/core';
 import {
-  arrangeLineupWith,
-  arrangeTraining,
   canInsertBeside,
   dropInLineup,
   moveBetweenLineups,
@@ -17,7 +15,6 @@ import {
   groupRateRange,
   groupSizeOf,
   isAway,
-  lineupColumnCount,
   lineupColumnName,
   lineupColumnWarnings,
   LINEUP_FORMAT_LABELS,
@@ -51,7 +48,6 @@ import {
   type Person,
 } from '@kyudo/core';
 import { useEffect, useState } from 'react';
-import { Switch } from '../../components/Switch.tsx';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { loadRates } from '../../lib/lineupRates.ts';
 import type { SavedLineup } from '../../lib/lineupQueries.ts';
@@ -59,6 +55,7 @@ import { messageOf } from '../../lib/api.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useNow } from '../../lib/useNow.ts';
 import { ArrangeSheet } from './ArrangeSheet.tsx';
+import { arrangeResultText, planArrangement } from './arrangePlan.ts';
 import {
   CANDIDATE_LABELS,
   CANDIDATE_MODES,
@@ -71,6 +68,10 @@ import { parseDrop, parseGroup, type DropRef } from './dropIds.ts';
 import { dropMessage } from './dropMessage.ts';
 import { LineupBoard } from './LineupBoard.tsx';
 import { LineupMenu } from './LineupMenu.tsx';
+import { LineupSaveBar } from './LineupSaveBar.tsx';
+import { LineupShuffleToast } from './LineupShuffleToast.tsx';
+import { LineupToolbar } from './LineupToolbar.tsx';
+import { LineupViewTabs, type LineupViewChoice } from './LineupViewTabs.tsx';
 import { ORDER_LABELS, type ArrangeSettings } from './lineupSettings.ts';
 import { MiddleBox } from './MiddleBox.tsx';
 import { ParticipantSummary } from './ParticipantSummary.tsx';
@@ -299,35 +300,16 @@ export function LineupDay(props: LineupDayProps) {
       targetParts.reduce((sum, part) => sum + candidatesFor(part, mode, now).length, 0),
     ]),
   ) as Record<CandidateMode, number>;
-  const resultText = targetParts
-    .map((part) => {
-      const people = candidatesFor(part, settings.mode, now);
-      if (settings.order === 'training') {
-        const count = hasRoster(part)
-          ? arrangeTraining(people, trainingKind, props.rosters, { groupSize: settings.groupSize })
-              .length
-          : settings.trainingScope === 'all'
-            ? lineupColumnCount('groups', people, settings.groupSize)
-            : 0;
-        return `${twoParts ? `${partLabel(part)} ` : ''}${people.length}人で${count}立ち`;
-      }
-      const columns = settings.genderSplit
-        ? (['male', 'female'] as const).reduce(
-            (sum, gender) =>
-              sum +
-              (people.some((entry) => entry.person.gender === gender)
-                ? lineupColumnCount(
-                    'groups',
-                    people.filter((entry) => entry.person.gender === gender),
-                    settings.groupSize,
-                  )
-                : 0),
-            0,
-          )
-        : lineupColumnCount('groups', people, settings.groupSize);
-      return `${twoParts ? `${partLabel(part)} ` : ''}${people.length}人で${columns}立ち`;
-    })
-    .join('、');
+  const resultText = arrangeResultText({
+    parts: targetParts,
+    settings,
+    trainingKind,
+    rosters: props.rosters,
+    candidatesFor: (part) => candidatesFor(part, settings.mode, now),
+    hasRoster,
+    twoParts,
+    partLabel,
+  });
 
   async function arrange() {
     setArranging(true);
@@ -345,48 +327,17 @@ export function LineupDay(props: LineupDayProps) {
           : null;
       const loaded = rateOrder ? await loadRates(rateOrder, date) : null;
       const at = new Date();
-      const changes: Partial<Record<LineupPart, Lineup>> = {};
-      for (const part of targetParts) {
-        if (training) {
-          const pool = candidatesFor(part, settings.mode, at);
-          const order = loaded
-            ? ({ kind: 'rate', rates: loaded } as const)
-            : ({ kind: 'usual' } as const);
-          if (hasRoster(part)) {
-            changes[part] = {
-              format: 'groups',
-              groups: arrangeTraining(pool, trainingKind, props.rosters, {
-                groupSize: settings.groupSize,
-                order,
-              }),
-              published: draftOf(part)?.published ?? false,
-              training: trainingKind,
-              trainingRoster: props.rosters,
-            };
-          } else if (settings.trainingScope === 'all') {
-            // 登録メンバーのいない区分は、その他の部員だけを、いつもの順（または的中率）で並べる
-            changes[part] = {
-              format: 'groups',
-              groups: arrangeLineupWith('groups', pool, { groupSize: settings.groupSize, order }),
-              published: draftOf(part)?.published ?? false,
-              training: null,
-              trainingRoster: null,
-            };
-          }
-          continue;
-        }
-        changes[part] = {
-          format: settings.format,
-          groups: arrangeLineupWith(settings.format, candidatesFor(part, settings.mode, at), {
-            groupSize: settings.groupSize,
-            order: loaded ? { kind: 'rate', rates: loaded } : { kind: 'usual' },
-            genderSplit: settings.genderSplit,
-          }),
-          published: draftOf(part)?.published ?? false,
-          training: null,
-          trainingRoster: null,
-        };
-      }
+      const changes = planArrangement({
+        parts: targetParts,
+        settings,
+        trainingKind,
+        rosters: props.rosters,
+        candidatesFor: (part) => candidatesFor(part, settings.mode, at),
+        hasRoster,
+        training,
+        rates: loaded,
+        isPublished: (part) => draftOf(part)?.published ?? false,
+      });
       if (Object.keys(changes).length === 0) {
         setArrangeError('強練の登録メンバーがいる区分がありません。');
         return;
@@ -872,7 +823,7 @@ export function LineupDay(props: LineupDayProps) {
           .filter((entry) => entry.status === 'absent' && !placedAnywhere.has(entry.person.id))
           .map((entry) => tagOf(entry.person.id));
 
-  const viewChoices: ('regular' | SquadPart)[] = [
+  const viewChoices: LineupViewChoice[] = [
     ...(regularParts.length > 0 ? (['regular'] as const) : []),
     ...squads.map((entry) => entry.part),
   ];
@@ -933,22 +884,17 @@ export function LineupDay(props: LineupDayProps) {
       onDragEnd={onDragEnd}
     >
       {viewChoices.length > 1 && (
-        <div className="seg lineup-view" role="group" aria-label="団練と強練">
-          {viewChoices.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              className={view === choice ? 'seg-current' : undefined}
-              aria-pressed={view === choice}
-              onClick={() => chooseView(choice)}
-            >
-              {choice === 'regular'
-                ? `団練 ${participants.filter((entry) => entry.status !== 'absent').length}人`
-                : `${squadLabelOf(choice) ?? '強練'} ${joining(choice).length}人`}
-              {isViewPublished(choice) && <small className="lineup-view-published">✓ 公開中</small>}
-            </button>
-          ))}
-        </div>
+        <LineupViewTabs
+          choices={viewChoices}
+          current={view}
+          labelOf={(choice) =>
+            choice === 'regular'
+              ? `団練 ${participants.filter((entry) => entry.status !== 'absent').length}人`
+              : `${squadLabelOf(choice) ?? '強練'} ${joining(choice).length}人`
+          }
+          isPublished={isViewPublished}
+          onChoose={chooseView}
+        />
       )}
       {twoParts && (
         <nav className="lineup-jump" aria-label="前半・後半へ移る">
@@ -959,46 +905,17 @@ export function LineupDay(props: LineupDayProps) {
           ))}
         </nav>
       )}
-      <div className="lineup-settings">
-        <p>
-          <span aria-hidden="true">{arranged ? '✓ ' : ''}</span>
-          {settingsLine}
-        </p>
-        {view !== 'regular' &&
-          (draftOf(view) ? (
-            <ConfirmButton
-              label="強練メンバーで並べ直す"
-              className="lineup-one-tap"
-              disabled={arranging}
-              onConfirm={() => void arrange()}
-            />
-          ) : (
-            <button
-              type="button"
-              className="lineup-one-tap"
-              disabled={arranging}
-              onClick={() => void arrange()}
-            >
-              強練メンバーで並べる
-            </button>
-          ))}
-        <button
-          type="button"
-          className="lineup-icon-button"
-          aria-label="自動で並べる"
-          onClick={() => setSheetOpen(true)}
-        >
-          <span aria-hidden="true">⚙</span>
-        </button>
-        <button
-          type="button"
-          className="lineup-shuffle"
-          disabled={draftParts.length === 0}
-          onClick={shuffle}
-        >
-          <span aria-hidden="true">🔀 </span>シャッフル
-        </button>
-      </div>
+      <LineupToolbar
+        settingsLine={settingsLine}
+        arranged={arranged}
+        squadView={view !== 'regular'}
+        hasLineup={view !== 'regular' && draftOf(view) !== null}
+        arranging={arranging}
+        onArrange={() => void arrange()}
+        onOpenSettings={() => setSheetOpen(true)}
+        canShuffle={draftParts.length > 0}
+        onShuffle={shuffle}
+      />
       <p className="lineup-legend">
         <span className="legend-hard">赤＝副務が重なったとき</span>
         <span className="legend-soft">黄色の枠＝四役が重なったとき（控えめ）</span>
@@ -1028,18 +945,7 @@ export function LineupDay(props: LineupDayProps) {
       <RestShelf off={offTags} highlighted={selected ?? menu?.id ?? null} onTag={pick} />
 
       {shuffleNote && (
-        <div className="lineup-toast" role="status">
-          <span>
-            <span aria-hidden="true">🔀 </span>
-            {shuffleNote}
-          </span>
-          <button type="button" className="small secondary" onClick={undo}>
-            ↶ 戻す
-          </button>
-          <button type="button" className="small secondary" onClick={shuffle}>
-            もう一度
-          </button>
-        </div>
+        <LineupShuffleToast note={shuffleNote} onUndo={undo} onShuffleAgain={shuffle} />
       )}
 
       {dirty && (
@@ -1050,70 +956,29 @@ export function LineupDay(props: LineupDayProps) {
         />
       )}
 
-      <div className="lineup-bar" hidden={!barVisible}>
-        {stale.map((part) => (
-          <div key={part} className="notice lineup-conflict" role="alert">
-            <p>
-              ほかの人が{partLabel(part)}を{savedOf(part) ? '保存' : '削除'}
-              しました。このまま保存すると上書きになります。
-            </p>
-            <div className="notice-actions">
-              <button type="button" className="small" onClick={() => keep(part, null)}>
-                相手の内容を表示する
-              </button>
-              <button
-                type="button"
-                className="small secondary"
-                onClick={() =>
-                  keep(part, { ...edited[part]!, base: savedOf(part)?.updatedAt ?? null })
-                }
-              >
-                自分の内容を残す
-              </button>
-            </div>
-          </div>
-        ))}
-        <p className="form-error" role="alert">
-          {stale.length === 0 && action.error}
-        </p>
-        {draftParts.length > 0 && (
-          <div className="lineup-bar-row">
-            <span className={dirty ? 'lineup-status lineup-status-dirty' : 'lineup-status'}>
-              {dirty ? '未保存' : '保存済み'}
-            </span>
-            <Switch
-              className="lineup-publish"
-              checked={published}
-              disabled={publishable.length === 0}
-              onChange={setPublished}
-            >
-              {view === 'regular' ? '団練を公開' : `${squadLabelOf(view) ?? '強練'}を公開`}
-            </Switch>
-            {hasLocked && (
-              <span className="lineup-bar-note lineup-bar-lock">
-                メンバー発表の前は、強練の立ち順は公開できません
-              </span>
-            )}
-            {twoParts && <span className="lineup-bar-note">前半・後半をまとめて保存</span>}
-            <button
-              type="button"
-              className="small secondary"
-              disabled={action.sending || history.length === 0}
-              onClick={undo}
-            >
-              ↶ 戻す
-            </button>
-            <button
-              type="button"
-              className="small"
-              disabled={action.sending || !dirty || stale.length > 0}
-              onClick={() => void save()}
-            >
-              保存する
-            </button>
-          </div>
-        )}
-      </div>
+      <LineupSaveBar
+        visible={barVisible}
+        stale={stale}
+        partLabel={partLabel}
+        isSaved={(part) => savedOf(part) !== null}
+        onTakeTheirs={(part) => keep(part, null)}
+        onKeepMine={(part) =>
+          keep(part, { ...edited[part]!, base: savedOf(part)?.updatedAt ?? null })
+        }
+        error={action.error}
+        hasLineups={draftParts.length > 0}
+        dirty={dirty}
+        published={published}
+        publishDisabled={publishable.length === 0}
+        onPublishChange={setPublished}
+        publishLabel={view === 'regular' ? '団練を公開' : `${squadLabelOf(view) ?? '強練'}を公開`}
+        hasLocked={hasLocked}
+        twoParts={twoParts}
+        sending={action.sending}
+        canUndo={history.length > 0}
+        onUndo={undo}
+        onSave={() => void save()}
+      />
 
       <ArrangeSheet
         open={sheetOpen}
