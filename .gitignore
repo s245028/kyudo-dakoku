@@ -12,7 +12,6 @@ coverage/
 .vercel/
 
 # 手元だけの作業ファイル
-Claude outputs/
 output/
 .playwright-cli/
 

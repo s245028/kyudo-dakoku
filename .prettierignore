@@ -1,7 +1,6 @@
 # 参照専用・公開中の現行アプリは整形しない
 legacy/
 /index.html
-Claude outputs/
 
 # 日本語の表を崩さないよう、文書は整形しない
 *.md
