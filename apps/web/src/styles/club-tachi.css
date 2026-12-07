@@ -1250,13 +1250,14 @@ button.selection-basic-toggle {
 }
 
 /* 強練（団体メンバーだけ）の記録と、スタメン・控えの入れ替え */
-.club-view {
+/* 記録する練習を切り替える帯。画面全体の .club-view とは別のクラスにする（同名だと、画面全体が横並びになる） */
+.club-squad-switch {
   display: flex;
   flex-wrap: nowrap;
   margin: 8px 0;
 }
 
-.club-view button {
+.club-squad-switch button {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
