@@ -3,7 +3,7 @@
 // 使い方：pnpm audit:layout            （幅 360・390・768・1280）
 //         WIDTHS=390 SHOTS=1 pnpm audit:layout    （幅を絞る・スクリーンショットも残す）
 // 環境変数：BASE_URL（既定 http://localhost:4190）、OUT（既定 output/layout-audit）、
-//           REISSUE（引き継ぎ番号を出し直すコマンド。既定は「Claude outputs/お試し/codes.mjs」があれば、それ）、
+//           REISSUE（引き継ぎ番号を出し直すコマンド。既定は何もしない）、
 //           PEOPLE は「名前=学籍番号:番号,…」（既定は主将・主務・副務・部員の4人。見本データの S001・S004・S005・S006）
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -30,8 +30,7 @@ const PEOPLE = (
     const [studentNo, code] = login.split(':');
     return { who, studentNo, code, officer: who !== 'member' };
   });
-const demoCodes = path.resolve('Claude outputs/お試し/codes.mjs');
-const reissue = process.env.REISSUE ?? (fs.existsSync(demoCodes) ? `node "${demoCodes}"` : '');
+const reissue = process.env.REISSUE ?? '';
 
 if (SHOTS) fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL ?? 'chrome' });
