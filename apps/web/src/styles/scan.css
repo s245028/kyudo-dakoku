@@ -303,3 +303,14 @@ button.club-penalty-link {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* 出欠の判定がまだ始まっていないときの知らせ（罰ゼロの帯の場所） */
+.judge-start-notice {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--sub);
+  font-size: 13px;
+}

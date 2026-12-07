@@ -141,6 +141,7 @@ describe('設定', () => {
     { autoCheckoutTime: '25:00' },
     { autoCheckoutTime: '23:45' },
     { hitStartDate: '2026-13-01' },
+    { judgeStartDate: '2026-13-01' },
   ])('%o は拒否する', (change) => {
     expect(validateSettings({ ...settings, ...change }).ok).toBe(false);
   });
@@ -162,5 +163,15 @@ describe('練習ルールと罰の種類', () => {
     expect(validatePenaltyType({ reason: '遅刻', baseCount: 2 }).ok).toBe(true);
     expect(validatePenaltyType({ reason: '遅刻', baseCount: 0 }).ok).toBe(false);
     expect(validatePenaltyType({ reason: ' ', baseCount: 1 }).ok).toBe(false);
+  });
+});
+
+describe('判定を始める日', () => {
+  it('空でも日付でも受け取り、空は null にする', () => {
+    const base = { ...DEFAULT_SETTINGS };
+    const set = validateSettings({ ...base, judgeStartDate: '2026-12-20' });
+    expect(set.ok && set.value.judgeStartDate).toBe('2026-12-20');
+    const empty = validateSettings({ ...base, judgeStartDate: '' });
+    expect(empty.ok && empty.value.judgeStartDate).toBeNull();
   });
 });

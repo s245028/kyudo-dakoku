@@ -18,6 +18,8 @@ export type Settings = {
   leaderPenaltyMultiplier: number;
   /** 的中の記録を始める日。決まるまでは記録できない */
   hitStartDate: PracticeDate | null;
+  /** 出欠の判定と自動の罰を始める日（運用開始日）。決まるまで（空の間）は判定しない */
+  judgeStartDate: PracticeDate | null;
 };
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -33,4 +35,22 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   penaltyDoublingDays: 7,
   leaderPenaltyMultiplier: 2,
   hitStartDate: null,
+  judgeStartDate: null,
 };
+
+/** その日が、出欠の判定と自動の罰の対象か。始める日が空の間は、どの日も対象にしない */
+export const isJudgedDate = (date: PracticeDate, judgeStartDate: PracticeDate | null): boolean =>
+  judgeStartDate !== null && date >= judgeStartDate;
+
+/** 判定を始める日の、画面に出す言い方。空なら「まだ始まっていません」 */
+export function judgeStartLabel(judgeStartDate: PracticeDate | null): string {
+  if (judgeStartDate === null) return 'まだ始まっていません';
+  const [, month, day] = judgeStartDate.split('-');
+  return `${Number(month)}月${Number(day)}日から`;
+}
+
+/** 判定を始める日より前の日を判定しようとしたときの案内 */
+export const judgeNotStartedMessage = (judgeStartDate: PracticeDate | null): string =>
+  judgeStartDate === null
+    ? '出欠の判定は、まだ始まっていません。'
+    : `出欠の判定は${judgeStartLabel(judgeStartDate).replace('から', 'から始まります')}。`;

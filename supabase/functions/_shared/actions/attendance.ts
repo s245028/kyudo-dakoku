@@ -1,6 +1,8 @@
 // 臨時変更と出欠一覧の操作（主将と副将。連絡とコマを入れるのは主務も）
 import {
+  isJudgedDate,
   isPracticeDate,
+  judgeNotStartedMessage,
   toPracticeDate,
   isEnteredKind,
   validateEntered,
@@ -14,6 +16,7 @@ import { AppError } from '../errors.ts';
 import { judgeDate, syncAutoPenalties } from '../judge.ts';
 import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
 import { notifyPenaltyWaiting } from '../push.ts';
+import { loadSettings } from '../store.ts';
 
 /**
  * 役職が入れる連絡と授業のコマ（承認なし）を、期間の日数ぶん入れる。同じ日・人・内容を入れ直したときは置き換える。
@@ -120,6 +123,10 @@ export async function rejudge(context: RequestContext, params: Params) {
 
   const { judged, addedPenalties } = await inTransaction(sql, async (tx) => {
     await requireDailyDuty(tx, userId);
+    // 判定を始める日より前は、何も起きないのではなく、いつから始まるかを知らせる
+    const { judgeStartDate } = await loadSettings(tx);
+    if (!isJudgedDate(date, judgeStartDate))
+      throw new AppError(judgeNotStartedMessage(judgeStartDate));
     return judgeDate(tx, { date, now, memberIds: null });
   });
   if (addedPenalties > 0) await notifyPenaltyWaiting(context);
@@ -155,6 +162,9 @@ export async function setManualJudgement(context: RequestContext, params: Params
 
   const added = await inTransaction(sql, async (tx) => {
     await requireDailyDuty(tx, userId);
+    const { judgeStartDate } = await loadSettings(tx);
+    if (!isJudgedDate(date, judgeStartDate))
+      throw new AppError(judgeNotStartedMessage(judgeStartDate));
     await tx`select 1 from public.members where id = ${memberId} for update`;
     const [row] = await tx<{ result: Judgement }[]>`
       update public.attendance

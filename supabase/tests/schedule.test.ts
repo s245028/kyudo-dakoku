@@ -267,3 +267,86 @@ describe('予定を読む', () => {
     expect(data).toEqual([]);
   });
 });
+
+describe('予定の編集', () => {
+  it('休みの期間とメモを直す（まとめて入れたものは、まとめて入れ直す）', async () => {
+    await run('captain', 'schedule-add', { from: '2026-12-02', to: '2026-12-03', kind: 'day_off' });
+    const before = (await stored()).map((row) => row.id);
+
+    await run('captain', 'schedule-edit', {
+      ids: before,
+      from: '2026-12-04',
+      to: '2026-12-06',
+      memo: '合宿',
+    });
+
+    expect((await stored()).map((row) => [row.date, row.kind, row.memo])).toEqual([
+      ['2026-12-04', 'day_off', '合宿'],
+      ['2026-12-05', 'day_off', '合宿'],
+      ['2026-12-06', 'day_off', '合宿'],
+    ]);
+  });
+
+  it('行事の名前・時刻・日付を直す。強練の対象は変わらない', async () => {
+    await run('captain', 'event-save', {
+      date: '2026-12-02',
+      participants: 'male',
+      title: '男子強練',
+      deadline: '13:15',
+      startTime: '13:30',
+      endTime: '16:00',
+    });
+    const [row] = await stored();
+
+    const result = await run('captain', 'event-edit', {
+      id: row!.id,
+      date: '2026-12-09',
+      title: 'べつの名前',
+      deadline: '14:00',
+      startTime: '14:15',
+      endTime: '16:30',
+    });
+
+    expect(result.ok).toBe(true);
+    const [after] =
+      await sql`select date::text as date, event_squad, event_title, event_deadline::text as deadline
+      from public.exceptions`;
+    expect(after).toMatchObject({
+      date: '2026-12-09',
+      event_squad: 'male',
+      event_title: '男子強練',
+    });
+    expect(after?.['deadline']).toContain('14:00');
+  });
+
+  it('同じ対象の予定がある日へは動かせない。部員は直せない', async () => {
+    const event = (date: string) =>
+      run('captain', 'event-save', {
+        date,
+        participants: 'male',
+        title: '男子強練',
+        deadline: '13:15',
+        startTime: '13:30',
+      });
+    await event('2026-12-02');
+    await event('2026-12-03');
+    const [first] = await stored();
+
+    expect(
+      await run('captain', 'event-edit', {
+        id: first!.id,
+        date: '2026-12-03',
+        deadline: '13:15',
+        startTime: '13:30',
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await run('member', 'event-edit', {
+        id: first!.id,
+        date: '2026-12-05',
+        deadline: '13:15',
+        startTime: '13:30',
+      }),
+    ).toMatchObject({ ok: false });
+  });
+});

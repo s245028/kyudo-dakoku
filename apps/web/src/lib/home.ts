@@ -56,6 +56,8 @@ export type HomeData = {
     undoSeconds: number;
     requiresLocation: boolean;
     hitStartDate: string | null;
+    /** 出欠の判定と自動の罰を始める日。空の間は判定しない */
+    judgeStartDate: string | null;
     leaderPenaltyMultiplier: number;
   };
   rules: PracticeRule[];

@@ -120,6 +120,7 @@ export function ScanTab(props: ScanTabProps) {
           viewerId={home.member.id}
           today={view.today}
           doublingDays={home.settings.penaltyDoublingDays}
+          judgeStartDate={home.settings.judgeStartDate ?? null}
           onShowPenalties={onShowPenalties}
         />
       )}

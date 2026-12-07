@@ -90,6 +90,92 @@ export async function saveEvent({ sql, userId, now }: RequestContext, params: Pa
   return {};
 }
 
+/**
+ * 足した休み・休講・補講を、期間とメモを直して入れ直す。期間でまとめて入れたものは、まとめて直す。
+ * 直した先の日に同じ予定があれば、置き換える
+ */
+export async function editSchedule({ sql, userId, now }: RequestContext, params: Params) {
+  const ids = uuidListParam(params, 'ids');
+  const today = toPracticeDate(now);
+  await inTransaction(sql, async (tx) => {
+    const actor = await requireScheduleEditor(tx, userId);
+    const old = await tx<{ id: string; date: string; kind: string }[]>`
+      select id, date::text as date, kind from public.exceptions
+      where id in ${tx(ids)} and kind in ${tx([...SCHEDULE_KINDS])} and approval is null
+        and member_id is null
+      for update`;
+    const kind = old[0]?.kind;
+    if (!kind || old.length !== ids.length || old.some((row) => row.kind !== kind)) {
+      throw new AppError('予定が見つかりません。');
+    }
+    if (!actor.administers && old.some((row) => row.date < today)) {
+      throw new AppError('今日より前の予定は、主将か管理者が変えます。');
+    }
+    const input = validateSchedule(
+      { from: params['from'], to: params['to'], kind, memo: params['memo'] },
+      { today, allowPast: actor.administers },
+    );
+    if (!input.ok) throw new AppError(input.message);
+    const { memo, dates } = input.value;
+    await tx`delete from public.exceptions where id in ${tx(ids)}`;
+    await tx`delete from public.exceptions
+      where date in ${tx(dates)} and kind = ${kind} and approval is null and member_id is null`;
+    await tx`insert into public.exceptions ${tx(
+      dates.map((date) => ({
+        date,
+        member_id: null,
+        kind,
+        memo,
+        created_by: actor.id,
+        created_at: now,
+      })),
+    )}`;
+  });
+  return {};
+}
+
+/** 足した行事・強練を直す（日付も変えられる）。強練の対象は変えない */
+export async function editEvent({ sql, userId, now }: RequestContext, params: Params) {
+  const id = uuidParam(params, 'id');
+  const today = toPracticeDate(now);
+  await inTransaction(sql, async (tx) => {
+    const actor = await requireScheduleEditor(tx, userId);
+    const [old] = await tx<{ date: string; squad: string | null; title: string }[]>`
+      select date::text as date, event_squad as squad, event_title as title
+      from public.exceptions where id = ${id} and kind = 'event' for update`;
+    if (!old) throw new AppError('予定が見つかりません。');
+    if (!actor.administers && old.date < today) {
+      throw new AppError('今日より前の予定は、主将か管理者が変えます。');
+    }
+    const input = validateEvent(
+      {
+        ...params,
+        participants: old.squad ?? 'all',
+        // 強練の名前は、対象で決まる
+        title: old.squad ? old.title : params['title'],
+      },
+      { today, allowPast: actor.administers },
+    );
+    if (!input.ok) throw new AppError(input.message);
+    const { date, event } = input.value;
+    const [other] = await tx`
+      select 1 from public.exceptions
+      where id <> ${id} and date = ${date} and kind = 'event'
+        and event_squad is not distinct from ${old.squad}`;
+    if (other) throw new AppError('その日には、同じ対象の予定がすでにあります。');
+    await tx`update public.exceptions set ${tx({
+      date,
+      memo: event.memo,
+      event_title: event.title,
+      event_deadline: event.deadline,
+      event_start_time: event.startTime,
+      event_end_time: event.endTime,
+      event_shots: event.shots,
+    })} where id = ${id}`;
+  });
+  return {};
+}
+
 /** まとめて消す。部員が申請したコマ変更と、連絡・参加はここでは消せない。 */
 export async function deleteSchedule({ sql, userId, now }: RequestContext, params: Params) {
   const ids = uuidListParam(params, 'ids');

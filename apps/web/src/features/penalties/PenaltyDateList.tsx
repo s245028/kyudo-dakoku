@@ -12,7 +12,8 @@ export function PenaltyDateList({
   viewerId: string | null;
 }) {
   if (!penalties) return <Skeleton shape="rows" />;
-  if (penalties.length === 0) return <p className="list empty">いま罰がある人はいません</p>;
+  if (penalties.length === 0)
+    return <p className="list empty penalty-dates-empty">いま罰がある人はいません</p>;
   return (
     <ul className="penalty-dates">
       {penalties.map((penalty) => (

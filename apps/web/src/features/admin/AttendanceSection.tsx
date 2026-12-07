@@ -2,6 +2,7 @@ import {
   ATTENDANCE_GROUP_LABELS,
   ATTENDANCE_GROUPS,
   groupAttendance,
+  isJudgedDate,
   type AttendanceGroup,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,14 +13,18 @@ import { loadAttendance, loadExceptionsOn, loadRoster } from '../../lib/queries.
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { AttendanceRow } from './AttendanceRow.tsx';
+import { JudgeStartNotice } from './JudgeStartNotice.tsx';
 import { NightlyStatus } from './NightlyStatus.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 
 export function AttendanceSection({
   today,
+  judgeStartDate,
   onOpenNotices,
 }: {
   today: string;
+  /** 出欠の判定を始める日。空か先なら、画面の上に知らせる */
+  judgeStartDate: string | null;
   /** 連絡の承認を開く */
   onOpenNotices?: () => void;
 }) {
@@ -33,6 +38,7 @@ export function AttendanceSection({
         <strong>練習の当日</strong>に、打刻からだれが出席・遅刻・欠席かを見て、
         <strong>違っていれば直します</strong>。
       </p>
+      {!isJudgedDate(today, judgeStartDate) && <JudgeStartNotice judgeStartDate={judgeStartDate} />}
       {pendingNotices > 0 &&
         (onOpenNotices ? (
           <button type="button" className="pending-notice-band" onClick={onOpenNotices}>

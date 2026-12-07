@@ -218,11 +218,17 @@ export function validateSettings(input: Raw): Validated<EditableSettings> {
     return invalid('的中の記録を始める日が正しくありません。');
   }
 
+  const judgeStartDate = text(input['judgeStartDate']) || null;
+  if (judgeStartDate !== null && !isPracticeDate(judgeStartDate)) {
+    return invalid('出欠の判定を始める日が正しくありません。');
+  }
+
   return {
     ok: true,
     value: {
       ...numbers,
       hitStartDate,
+      judgeStartDate,
       dojoLatitude: noLocation ? null : latitude,
       dojoLongitude: noLocation ? null : longitude,
       autoCheckoutTime,

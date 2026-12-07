@@ -1,5 +1,6 @@
 import {
   finalJudgement,
+  isJudgedDate,
   judgeAttendance,
   penaltyMultiplier,
   planAutoPenaltySync,
@@ -39,7 +40,7 @@ async function loadRecordedPlans(
 /**
  * その日の出欠を判定して、出欠一覧と自動の罰を合わせる。判定はここだけで行う。
  * 必ずトランザクションの中で呼ぶ。`memberIds` が null なら対象者全員。
- * 判定の対象でない部員の記録には触れない。戻り値は、判定した行数と、新しくついた罰の数。
+ * 判定の対象でない部員の記録と、判定を始める日より前の日には触れない。戻り値は、判定した行数と、新しくついた罰の数。
  * `keepRecordedPlan` なら、出欠一覧にある人は記録した区分と集合時刻のまま判定する。
  * `keepPenalties` なら、出欠一覧だけを直して、罰は変えない。
  */
@@ -54,11 +55,13 @@ export async function judgeDate(
   },
 ): Promise<{ judged: number; addedPenalties: number }> {
   const { date, now, memberIds } = input;
+  // 判定を始める日より前（空の間はすべての日）は、出欠の行も自動の罰も作らない。判定はすべてここを通る
+  const settings = await loadSettings(tx);
+  if (!isJudgedDate(date, settings.judgeStartDate)) return { judged: 0, addedPenalties: 0 };
   const members = await lockJudgeableMembers(tx, memberIds);
   if (members.length === 0) return { judged: 0, addedPenalties: 0 };
 
   const ids = members.map((member) => member.id);
-  const settings = await loadSettings(tx);
   const rules = await loadRules(tx);
   const koma = await loadKoma(tx, ids);
   const exceptions = await loadExceptions(tx, date);

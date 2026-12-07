@@ -28,7 +28,14 @@ import {
 import { pushConfig, pushSubscribe, pushUnsubscribe } from './actions/push.ts';
 import { register } from './actions/register.ts';
 import { scan, undoScan } from './actions/scan.ts';
-import { addSchedule, announceSchedule, deleteSchedule, saveEvent } from './actions/schedule.ts';
+import {
+  addSchedule,
+  announceSchedule,
+  deleteSchedule,
+  editEvent,
+  editSchedule,
+  saveEvent,
+} from './actions/schedule.ts';
 import { setSquadAbsence } from './actions/squad.ts';
 import { claimTransfer, createTransferCode } from './actions/transfer.ts';
 import { changeGeneration, promoteGrades } from './actions/yearly.ts';
@@ -65,6 +72,8 @@ export const ACTIONS = {
   // 4役と管理者
   'schedule-add': addSchedule,
   'schedule-delete': deleteSchedule,
+  'schedule-edit': editSchedule,
+  'event-edit': editEvent,
   'schedule-announce': announceSchedule,
   'event-save': saveEvent,
   // 副務と管理者

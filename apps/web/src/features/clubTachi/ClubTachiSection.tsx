@@ -443,6 +443,35 @@ export function ClubTachiSection({ today }: { today: string }) {
     }
     await reload();
   };
+  /** いちばん後ろの立ちを消す（保存した回があれば、それも消す）。立ち順で決まっている立ちは消せない */
+  const removeTachi = async () => {
+    try {
+      for (const entry of roundsOf(part).filter((round) => round.tachi === tachi)) {
+        const reply = await callAction<{ conflict: boolean }>('club-tachi-delete', {
+          date,
+          part,
+          tachi,
+          round: entry.round,
+          baseRevision: entry.revision,
+        });
+        if (reply.conflict) throw new Error('ほかの人が先に直しました。開き直してください。');
+        const key = draftKey(date, part, tachi, entry.round);
+        localStorage.removeItem(key);
+        localStorage.removeItem(`${key}:pending`);
+        setResets((before) => ({ ...before, [key]: (before[key] ?? 0) + 1 }));
+      }
+      setOwnRounds((before) => {
+        const next = { ...before };
+        delete next[ownKey];
+        return next;
+      });
+      setChosen({ part, tachi: tachi - 1 });
+    } catch (cause) {
+      setCopied({ label: '', saved: [], error: messageOf(cause) });
+    }
+    await reload();
+  };
+  const canRemoveTachi = tachi > 1 && tachi === tachiCount(part) && tachi > groupsOf(part).length;
   const elsewhere = new Map<string, string>();
   for (const entry of roundsOf(part)) {
     if (entry.tachi === tachi) continue;
@@ -640,6 +669,13 @@ export function ClubTachiSection({ today }: { today: string }) {
           <div className="club-recorder-main">
             <div className="club-recorder-titlebar">
               <h3 className="club-recorder-title">{tachiLabel(part, tachi)}</h3>
+              {canRemoveTachi && (
+                <ConfirmButton
+                  label="この立ちを消す"
+                  className="small secondary"
+                  onConfirm={() => void removeTachi()}
+                />
+              )}
               <button
                 type="button"
                 className="small"

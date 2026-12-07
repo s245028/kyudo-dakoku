@@ -349,3 +349,12 @@ button.club-cell[data-training='true'] {
 .club-detail-actions button {
   white-space: normal;
 }
+
+/* 日を選んでいる間も、月を送る行は、いつでも押せるように上に残す */
+.club-schedule > .cal-nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 6px 0;
+  background: var(--bg);
+}

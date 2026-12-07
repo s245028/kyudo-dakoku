@@ -117,8 +117,12 @@ export function ClubAddSheet({
   /** 全部の日と違う時間にする日 */
   const [custom, setCustom] = useState<readonly string[]>([]);
   const [announce, setAnnounce] = useState(false);
+  /** 「1日だけ」の日を、ここで変えたとき（別の月の日にも変えられる）。開いたときの日が変わったら無効 */
+  const [changed, setChanged] = useState<{ base: string | undefined; date: string } | null>(null);
+  const firstDate = changed && changed.base === dates[0] ? changed.date : dates[0];
   // 行事は1日ずつ。「1日だけ」のときは、はじめの日だけ
-  const chosenDates = kind === 'event' || dayMode === 'one' ? dates.slice(0, 1) : dates;
+  const single = kind === 'event' || dayMode === 'one';
+  const chosenDates = single ? (firstDate ? [firstDate] : []) : dates;
   const allowed = chosenDates.filter((date) => !earliest || date >= earliest);
   const check = checkSquadAdditions({ dates: allowed, scope, events, entries });
   const targets =
@@ -183,7 +187,25 @@ export function ClubAddSheet({
     <Sheet open={open} label="予定を足す" onClose={onClose}>
       <form className="club-add" onSubmit={(event) => void submit(event)} key={`${kind}-${scope}`}>
         <h2 className="sheet-title">予定を足す</h2>
-        <p className="sub">{datesText(allowed)}</p>
+        {single ? (
+          <label>
+            日付
+            <input
+              type="date"
+              value={firstDate ?? ''}
+              min={earliest}
+              required
+              onChange={(event) => {
+                if (event.target.value) {
+                  setChanged({ base: dates[0], date: event.target.value });
+                  setConfirming(false);
+                }
+              }}
+            />
+          </label>
+        ) : (
+          <p className="sub">{datesText(allowed)}</p>
+        )}
         <ChoiceRow
           label="予定の種類"
           options={ADD_KIND_LABELS}
