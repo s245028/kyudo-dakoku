@@ -1,16 +1,5 @@
+import { DndContext, DragOverlay } from '@dnd-kit/core';
 import {
-  DndContext,
-  DragOverlay,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type DragMoveEvent,
-} from '@dnd-kit/core';
-import {
-  canInsertBeside,
-  dropInLineup,
-  moveBetweenLineups,
   groupGenderLabels,
   groupRateRange,
   groupSizeOf,
@@ -18,9 +7,7 @@ import {
   lineupColumnName,
   lineupColumnWarnings,
   LINEUP_FORMAT_LABELS,
-  MAX_GROUP_SIZE,
   MAX_GROUPS,
-  moveGroup,
   PART_LABELS,
   TRAINING_KIND_LABELS,
   isMarkedReserve,
@@ -37,7 +24,6 @@ import {
   type GroupSize,
   type Lineup,
   type LineupFormat,
-  type LineupTarget,
   type LineupPart,
   squadLabel,
   isSquadPart,
@@ -52,7 +38,6 @@ import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { loadRates } from '../../lib/lineupRates.ts';
 import type { SavedLineup } from '../../lib/lineupQueries.ts';
 import { messageOf } from '../../lib/api.ts';
-import { useAction } from '../../lib/useAction.ts';
 import { useNow } from '../../lib/useNow.ts';
 import { ArrangeSheet } from './ArrangeSheet.tsx';
 import { arrangeResultText, planArrangement } from './arrangePlan.ts';
@@ -63,11 +48,9 @@ import {
   type CandidateMode,
 } from './candidates.ts';
 import { detectDrop } from './collision.ts';
-import type { DropHint } from './DragTags.tsx';
-import { parseDrop, parseGroup, type DropRef } from './dropIds.ts';
-import { dropMessage } from './dropMessage.ts';
 import { LineupBoard } from './LineupBoard.tsx';
 import { LineupMenu } from './LineupMenu.tsx';
+import { LineupPartHeading } from './LineupPartHeading.tsx';
 import { LineupSaveBar } from './LineupSaveBar.tsx';
 import { LineupShuffleToast } from './LineupShuffleToast.tsx';
 import { LineupToolbar } from './LineupToolbar.tsx';
@@ -78,11 +61,9 @@ import { ParticipantSummary } from './ParticipantSummary.tsx';
 import { RestShelf } from './RestShelf.tsx';
 import { TagFace, type Tag } from './TagFace.tsx';
 import { useLineupDrafts } from './useLineupDrafts.ts';
+import { useLineupDrag } from './useLineupDrag.ts';
+import { useLineupSave } from './useLineupSave.ts';
 
-/** 指で触れてからこの時間（ミリ秒）押し続けるとドラッグになる。すぐ動かすと画面が送られる */
-const TOUCH_HOLD_MS = 100;
-/** この距離（px）までのぶれは、押しただけとして扱う */
-const MOVE_TOLERANCE_PX = 8;
 /** 画面の上下の端からこの割合まで札を運ぶと、画面を送る */
 const AUTO_SCROLL = { threshold: { x: 0, y: 0.12 } };
 /** シャッフルのあとの知らせを出しておく時間（ミリ秒） */
@@ -130,7 +111,6 @@ export function LineupDay(props: LineupDayProps) {
   const { squads } = props;
   const squadOf = (part: LineupPart) => squads.find((entry) => entry.part === part);
   const now = useNow();
-  const action = useAction();
   /** ふだんの練習の区分と、その日の強練。見ているほうだけを画面に出す（編集の内容は両方残る） */
   const regularParts = parts.filter((part) => !isSquadPart(part));
   /** 見ている画面。ふだんの練習か、強練の1つ */
@@ -162,7 +142,6 @@ export function LineupDay(props: LineupDayProps) {
     draftParts,
     staleOf,
     keep,
-    keepHistory,
     discardAll,
   } = drafts;
 
@@ -412,240 +391,39 @@ export function LineupDay(props: LineupDayProps) {
   }
 
   // ── 札を動かす ─────────────────────────────────────
-  const [selected, setSelected] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{
-    id: string;
-    anchor: { left: number; bottom: number; width: number };
-  } | null>(null);
-  const [hint, setHint] = useState<{ id: string; place: DropHint } | null>(null);
-  const [over, setOver] = useState<{ part: LineupPart; target: LineupTarget } | null>(null);
-  const [overGap, setOverGap] = useState<{ part: LineupPart; index: number } | null>(null);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: MOVE_TOLERANCE_PX } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: MOVE_TOLERANCE_PX },
-    }),
-  );
-
-  /** その札がいま入っている板。どこにも入っていなければ null */
-  const placedPart = (id: string): LineupPart | null =>
-    parts.find((part) => draftOf(part)?.groups.some((group) => group.includes(id))) ?? null;
-  const memberPart = (id: string): LineupPart | null => placedPart(id) ?? entryOf(id)?.part ?? null;
-  const sizeOf = (part: LineupPart): GroupSize => {
-    const draft = draftOf(part);
-    return draft && groupSizeOf(draft.groups) === MAX_GROUP_SIZE
-      ? MAX_GROUP_SIZE
-      : settings.groupSize;
-  };
-  const formatOfMember = (id: string): LineupFormat => {
-    const part = memberPart(id);
-    return (part && draftOf(part)?.format) ?? settings.format;
-  };
-  /** 落とし先の板。入れていない札・休みの札の上に落とすときは、動かす札がいる板（入れ替え） */
-  const partOfRef = (ref: DropRef, activeId: string): LineupPart | null =>
-    ref.kind === 'tag' ? (placedPart(ref.memberId) ?? placedPart(activeId)) : ref.part;
-
-  /** 札を落とす。同じ板の中なら入れ替え・間に入れる、別の板（前半と後半）からなら、動かして入れる */
-  function drop(memberId: string, target: LineupTarget, part: LineupPart) {
-    setSelected(null);
-    const draft = draftOf(part);
-    const source = placedPart(memberId);
-    if (target.type === 'bench') {
-      // 置き場に落とすと、いまの板から外す
-      const from = source && draftOf(source);
-      if (source && from) {
-        apply({
-          [source]: { ...from, groups: dropInLineup(from.format, from.groups, memberId, target) },
-        });
-      }
-      return;
-    }
-    if (!draft) return;
-    if (source === null || source === part) {
-      const groups = dropInLineup(draft.format, draft.groups, memberId, target, sizeOf(part));
-      if (groups !== draft.groups) apply({ [part]: { ...draft, groups } });
-      return;
-    }
-    const from = draftOf(source);
-    if (!from) return;
-    const moved = moveBetweenLineups({
-      from: from.groups,
-      to: draft.groups,
-      toFormat: draft.format,
-      memberId,
-      target,
-      groupSize: sizeOf(part),
-    });
-    if (moved) {
-      apply({
-        [source]: { ...from, groups: moved.from },
-        [part]: { ...draft, groups: moved.to },
-      });
-    }
-  }
-
-  /** いまの指の位置が指す、落とし先 */
-  function targetOf(event: DragMoveEvent): { part: LineupPart; target: LineupTarget } | null {
-    const hit = event.collisions?.[0];
-    const ref = hit && parseDrop(String(hit.id));
-    if (!ref || ref.kind === 'gap') return null;
-    const part = partOfRef(ref, String(event.active.id));
-    if (!part) return null;
-    if (ref.kind === 'bench') {
-      return placedPart(String(event.active.id)) ? { part, target: { type: 'bench' } } : null;
-    }
-    if (ref.kind === 'column') return { part, target: { type: 'column', index: ref.index } };
-    const place = (hit.data as { place?: DropHint } | undefined)?.place;
-    const draft = draftOf(part);
-    const beside =
-      place !== undefined &&
-      place !== 'on' &&
-      draft !== null &&
-      canInsertBeside(
-        draft.format,
-        draft.groups,
-        String(event.active.id),
-        ref.memberId,
-        sizeOf(part),
-      );
-    return {
-      part,
-      target: { type: 'tag', memberId: ref.memberId, side: beside ? place : undefined },
-    };
-  }
-
-  function showHint(event: DragMoveEvent) {
-    const moving = parseGroup(String(event.active.id));
-    if (moving) {
-      const ref = event.collisions?.[0] && parseDrop(String(event.collisions[0].id));
-      const next = ref && ref.kind === 'gap' ? { part: ref.part, index: ref.index } : null;
-      setOverGap((current) =>
-        current?.part === next?.part && current?.index === next?.index ? current : next,
-      );
-      return;
-    }
-    const found = targetOf(event);
-    const target = found?.target;
-    const next: { id: string; place: DropHint } | null =
-      target?.type === 'tag' ? { id: target.memberId, place: target.side ?? 'on' } : null;
-    setHint((current) =>
-      current?.id === next?.id && current?.place === next?.place ? current : next,
-    );
-    setOver((current) => (JSON.stringify(current) === JSON.stringify(found) ? current : found));
-  }
-
-  const finish = () => {
-    setDragging(null);
-    setHint(null);
-    setOver(null);
-    setOverGap(null);
-  };
-
-  function pick(memberId: string, element: HTMLElement) {
-    if (selected === null) {
-      // 短く押したら、まずメニューを出す。同じ札をもう一度押すと閉じる
-      if (menu?.id === memberId) return setMenu(null);
-      const rect = element.getBoundingClientRect();
-      return setMenu({
-        id: memberId,
-        anchor: { left: rect.left, bottom: rect.bottom, width: rect.width },
-      });
-    }
-    if (selected === memberId) return setSelected(null);
-    const part = placedPart(memberId) ?? placedPart(selected);
-    // どちらも板にない場合は、選び直すだけ
-    if (!part) return setSelected(memberId);
-    drop(selected, { type: 'tag', memberId }, part);
-  }
-
-  const movingGroup = dragging !== null && parseGroup(dragging) !== null;
-  const draggingGroup = dragging ? parseGroup(dragging) : null;
-  const draggingTag = dragging && !draggingGroup ? dragging : null;
-  /** 板の札を持ち上げている間は、入れていない人の欄を、赤い「置くと外す」にする */
-  const removing = draggingTag !== null && placedPart(draggingTag) !== null;
-  const active = draggingTag ?? selected;
-
-  /** 持ち上げた札・立ちの置き先を、先に言う吹き出し */
-  function bubbleText(): string | null {
-    if (draggingGroup) {
-      if (!overGap || overGap.part !== draggingGroup.part) return null;
-      const draft = draftOf(draggingGroup.part);
-      if (!draft) return null;
-      const moved = moveGroup(draft.groups, draggingGroup.index, overGap.index);
-      if (moved === draft.groups) return '今のままです';
-      const to = moved.findIndex((group) => group === draft.groups[draggingGroup.index]);
-      return `${lineupColumnName('groups', draggingGroup.index)}を${to + 1}立ち目にする`;
-    }
-    if (!draggingTag || !over) return null;
-    const draft = draftOf(over.part);
-    if (!draft) return null;
-    return dropMessage({
-      format: draft.format,
-      groups: draft.groups,
-      target: over.target,
-      nameOf: (id) => tagOf(id).name,
-    });
-  }
-
-  function onDragEnd(event: DragMoveEvent) {
-    const moving = parseGroup(String(event.active.id));
-    if (moving) {
-      const ref = event.collisions?.[0] && parseDrop(String(event.collisions[0].id));
-      finish();
-      const draft = draftOf(moving.part);
-      if (ref && ref.kind === 'gap' && ref.part === moving.part && draft) {
-        const groups = moveGroup(draft.groups, moving.index, ref.index);
-        if (groups !== draft.groups) apply({ [moving.part]: { ...draft, groups } });
-      }
-      return;
-    }
-    const found = targetOf(event);
-    finish();
-    if (found) drop(String(event.active.id), found.target, found.part);
-  }
+  const {
+    selected,
+    setSelected,
+    dragging,
+    setDragging,
+    menu,
+    setMenu,
+    hint,
+    sensors,
+    placedPart,
+    sizeOf,
+    formatOfMember,
+    drop,
+    showHint,
+    finish,
+    pick,
+    onDragEnd,
+    movingGroup,
+    draggingGroup,
+    removing,
+    active,
+    bubbleText,
+  } = useLineupDrag({
+    parts,
+    draftOf,
+    entryOf,
+    nameOf: (id) => tagOf(id).name,
+    settings,
+    apply,
+  });
 
   // ── 保存 ──────────────────────────────────────────
-  async function save() {
-    for (const part of dirtyParts) {
-      const draft = edited[part]!;
-      const { format, groups, published } = draft.lineup;
-      const ok = await action.run(
-        'admin-save-lineup',
-        {
-          date,
-          part,
-          format,
-          groups: format === 'groups' ? groups.filter((group) => group.length > 0) : groups,
-          published,
-          training: draft.lineup.training ?? null,
-          trainingRoster: draft.lineup.trainingRoster ?? null,
-          baseUpdatedAt: draft.base,
-        },
-        async () => {
-          await onSaved();
-          keep(part, null);
-        },
-      );
-      if (!ok) {
-        // ほかの人が先に保存した場合に、その内容を出せるように読み直す
-        await onSaved();
-        return;
-      }
-    }
-    keepHistory([]);
-  }
-  async function remove(part: LineupPart) {
-    const ok = await action.run(
-      'admin-delete-lineup',
-      { date, part, baseUpdatedAt: savedOf(part)?.updatedAt ?? null },
-      async () => {
-        await onSaved();
-        keep(part, null);
-      },
-    );
-    if (!ok) await onSaved();
-  }
+  const { save, remove, ...action } = useLineupSave({ date, drafts, onSaved });
   // メンバーを発表する前は、強練の立ち順（登録メンバーが分かる並び）は公開できない
   const lockedBeforeAnnounce = (part: LineupPart) =>
     !props.trainingAnnounced && (isSquadPart(part) || Boolean(draftOf(part)?.training));
@@ -789,29 +567,24 @@ export function LineupDay(props: LineupDayProps) {
     const gather = gatherOf(part);
     const draft = draftOf(part);
     return (
-      <header className="lineup-part-head">
-        <h3>
-          <span className="lineup-part-dot" aria-hidden="true" />
-          {partLabel(part)}
-        </h3>
-        <span className="sub">
-          {start && `${toClockTime(start)}〜`}
-          {gather && `（集合 ${toClockTime(gather)}）`}
-          {isSquadPart(part) && `（集合 ${squadOf(part)?.event.deadline ?? ''}）`} /{' '}
-          {joining(part).length}人
-          {draft && draft.format === 'groups' ? `・${draft.groups.length}立ち` : ''}
-        </span>
-        {part === 'second' && twoParts && (
-          <button
-            type="button"
-            className="small secondary"
-            disabled={!draftOf('first')}
-            onClick={copyFirst}
-          >
-            前半を写す
-          </button>
-        )}
-      </header>
+      <LineupPartHeading
+        title={partLabel(part)}
+        startsAt={start && toClockTime(start)}
+        gatherAt={
+          gather
+            ? toClockTime(gather)
+            : isSquadPart(part)
+              ? (squadOf(part)?.event.deadline ?? '')
+              : null
+        }
+        joining={joining(part).length}
+        columns={draft && draft.format === 'groups' ? draft.groups.length : null}
+        copy={
+          part === 'second' && twoParts
+            ? { enabled: Boolean(draftOf('first')), onCopy: copyFirst }
+            : undefined
+        }
+      />
     );
   };
 
