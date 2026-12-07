@@ -1,115 +1,114 @@
 # 道場打刻（島根大学弓道部）
 
-道場の入口のQRをスマホで読むだけで入室・退室を記録し、遅刻・欠席の判定と罰の管理をするアプリです。
+道場の入口のQRをスマホで読むだけで、入室・退室を記録するアプリです。遅刻・欠席の判定、罰（「×」）の割り当てと消化、的中の記録、立ち順の作成までを扱います。
 
-- **現在動いている版**：Google スプレッドシート + Apps Script + GitHub Pages（このリポジトリ直下の `index.html`）。仕組みと運用は `legacy/README.md`。
-- **これからの版**：Supabase + Vercel に移行中。計画は `docs/supabase-migration.md`、開発ルールは `AGENTS.md`。
+[![CI](https://github.com/s245028/kyudo-dakoku/actions/workflows/ci.yml/badge.svg)](https://github.com/s245028/kyudo-dakoku/actions/workflows/ci.yml)
+
+## 作った理由
+
+部の出欠は LINE で連絡を受け、遅刻や私物の出しっぱなしなどの「×」は、ホワイトボードで管理していました。代が変わって1回生の遅刻や出しっぱなしが増え、×の数え方と割り当ての管理が主将・幹部の大きな負担になったため、部から依頼を受けて作りました。部員は現役の1・2回生が50人弱、4回生まで含めて約80人です。
+
+## 経緯：スプレッドシート版から Supabase 版へ
+
+1. **スプレッドシート版**：まず Google スプレッドシート + Apps Script + GitHub Pages で作りました（費用ゼロで、すぐに作れるため）。仕組みは [`legacy/README.md`](legacy/README.md) にあります。
+2. **Supabase 版へ移行**：次の理由で作り直しています。
+   - QR を読んでから反映されるまでが遅い（Apps Script は1回の呼び出しに1〜2秒かかり、画面を開くたびにほぼ全シートを読み直していた）。
+   - 記録や立ち順などの機能を足していくとき、スプレッドシートの上では変更とテストが難しい。
+3. **現在**：新しい版の開発は一通り進んでおり、開発用の環境で動かしています。部員への切り替えの手順は [`docs/production-cutover.md`](docs/production-cutover.md) に準備してあります（本番の環境は、利用が確定してから作る方針です）。ルート直下の `index.html` は、切り替えまでスプレッドシート版を公開している GitHub Pages のために残してあり、`legacy/index.html` と同じ内容です。
+
+## できること
+
+| 機能 | 内容 |
+|---|---|
+| 打刻 | 道場の入口のQRを読んで入室・退室。位置のチェック、練習終了後の自動退室 |
+| 出欠の判定 | 練習ルール（曜日・コマ）と事前連絡から、遅刻・欠席を自動で判定 |
+| 罰の管理 | 判定から自動で罰をつけ、副務が割り当て・消化・取り消し。履歴と統計 |
+| 在室 | 道場の的の配置図に、今いる人の名前を表示（Realtime で更新） |
+| 的中の記録 | 立ち・射込み・自練の記録、順位、張り出し用の出力（印刷・Excel） |
+| 立ち順・選考 | 4役がドラッグで立ち順を作る。選考の集計・補充・比較 |
+| 通知 | 出欠の連絡や承認の通知、集合時刻を過ぎても来ていない人への通知（Web Push） |
+
+画面の設計メモ（[`docs/mockups/club-tachi/`](docs/mockups/club-tachi/README.md)）に、立ちの記録まわりの画面案があります。
+
+## 設計の判断
+
+構成は次の通りです。
+
+```
+部員のスマホ（PWA）
+   │  読み取りは直接、書き込みは Edge Functions 経由
+   ▼
+Vercel（静的配信）  ─ アプリ本体（Vite + React + TypeScript）
+Supabase
+   ├─ Postgres（RLS で権限を守る）
+   ├─ Auth（匿名ログイン。端末ごとのセッション）
+   ├─ Edge Functions（書き込みと業務ロジック）
+   ├─ Realtime（在室の更新）
+   └─ pg_cron（毎晩の自動退室・判定）
+```
+
+| 判断 | 理由 |
+|---|---|
+| Supabase + Vercel（無料プラン）を使う | 部の予算は0円。無料枠で動き、Postgres の権限（RLS）とリアルタイム更新が使える。相談しながら、自分で決めた |
+| 業務ロジックを `packages/core` に分ける | 遅刻の判定や罰の数え方は、間違えると部員の不利益になる。DB や画面に触れない純粋な関数にして、Vitest で守る |
+| 業務ルールの正解を旧版のコードにする | 移行で挙動が変わらないよう、迷ったら `legacy/Code.gs` に合わせる（`legacy/` は編集しない） |
+| 書き込みはすべて Edge Functions を通す | 権限（承認・役職）をサーバーで毎回確認する。表への直接の書き込みは、RLS で許可しない |
+| 匿名ログイン + 学生番号の承認 | 部員にパスワードを覚えさせない。端末の変更は、6桁の引き継ぎ番号で移す |
+| 入口QRの中身を公開リポジトリに置かない | 値が分かると道場の外から打刻できてしまう。差分に混ざらないよう、公開前のチェックも入れている |
+| 日付は日本時間で扱う | 練習日は Asia/Tokyo の日付。時刻の比較は core のヘルパーに集める |
+
+業務ルールと全体の計画は [`docs/supabase-migration.md`](docs/supabase-migration.md)、開発ルールは [`AGENTS.md`](AGENTS.md) にあります。
+
+## 品質の保ち方
+
+- **テスト**：`packages/core` の業務ロジックと画面の一部を Vitest（約700件）、データベースの権限（RLS など）を実際の Postgres で検証します。
+- **CI**：プルリクエストごとに、整形（Prettier）・lint（ESLint、`--max-warnings 0`）・型（TypeScript strict）・テスト・ビルドと、ローカルの Supabase を使ったデータベースのテストを流します。
+- **構造の制約**：`packages/core` から React と Supabase を import できないように、ESLint で禁止しています。
+- **公開前の確認**：プルリクエストの確認用URL（Vercel）で、スマホ幅の画面を確認します。
+
+## AI の使い方
+
+実装には AI のコーディングエージェント（Claude Code、Codex）を使い、コミットにはその共著表記が残っています。AI が速く書くほど、間違いや部の事情とのずれを見逃しやすくなるため、次のように役割を分けています。
+
+- **自分で決めたこと**：何を作るか（部の困りごとと、使う場面）、Supabase と Vercel を使う構成、機能の優先順位、画面や文言の確認。
+- **AI に守らせる仕組み**：[`AGENTS.md`](AGENTS.md) に設計の原則とやってはいけないこと（秘密情報、`legacy/` の編集など）を書き、lint・型・テスト・CI で機械的に確かめます。
+- **AI に任せたこと**：仕様が決まっている実装、テストの追加、画面の細かい調整、ドキュメントの整理。
+
+## 開発を始める
+
+必要なもの：Node.js 24、Docker（ローカルの Supabase を動かすとき）。
+
+```sh
+corepack enable
+pnpm install
+pnpm exec supabase start   # ローカルの Supabase
+pnpm --filter web dev      # http://localhost:5173
+pnpm check                 # CI と同じ確認（整形・lint・型・テスト・ビルド）
+```
+
+アプリの接続先の設定、初期設定の SQL、コマンド一覧、公開の手順は [`docs/operations.md`](docs/operations.md) にあります。
+
+## ディレクトリ
 
 | 場所 | 中身 |
 |---|---|
-| `index.html` | 現在 GitHub Pages で公開中のアプリ（切り替えが終わるまで残す） |
-| `legacy/` | 現行の Apps Script（`Code.gs`）、アプリ、手順書。参照専用 |
-| `docs/` | 改修計画、実機での確認手順（`manual-checks.md`） |
-| `apps/web/` | 新しいアプリ（Vite + React + TypeScript） |
+| `apps/web/` | アプリ（Vite + React + TypeScript、PWA） |
 | `packages/core/` | 業務ロジック（純粋な TypeScript）とテスト |
-| `supabase/` | データベースの定義、テスト、Supabase CLI の設定 |
+| `supabase/` | データベースの定義（マイグレーション）、Edge Functions、権限のテスト |
+| `docs/` | 計画書、運用手順、実機での確認手順 |
+| `legacy/` | 旧版（Apps Script）。参照専用 |
+| `index.html` | 旧版を公開する GitHub Pages 用。切り替えまで残す |
 
-入口QRの中身と印刷用の画像は、このリポジトリに置きません。公開リポジトリなので、値が分かると道場の外から打刻できるおそれがあるためです。現行の値はスプレッドシートの設定シートにあります。
+## 用語
 
-## 開発のセットアップ
-
-必要なもの：Node.js 24、Docker（ローカルの Supabase を動かすとき）。pnpm は Node.js 同梱の Corepack で入ります。
-
-```sh
-corepack enable          # 初回だけ。package.json に書いた版の pnpm が使えるようになる
-pnpm install
-pnpm exec supabase start # ローカルの Supabase（データベースと Edge Function）
-pnpm --filter web dev    # http://localhost:5173
-```
-
-アプリの接続先は `apps/web/.env.local` に書きます。`apps/web/.env.example` をコピーし、キーには `pnpm exec supabase status` に出る Publishable key を入れます。ローカルの入口QRの中身は `LOCAL-TEST-QR` です。
-
-Edge Function のファイルを作り直したり、ブランチを切り替えたあとに「Worker failed to boot」が出る場合は、`supabase stop` のあと `supabase start` し直します。
-
-| コマンド | 内容 |
+| 用語 | 意味 |
 |---|---|
-| `pnpm test` | 業務ロジックと画面のテスト |
-| `pnpm test:db` | データベースのテスト（先に `pnpm exec supabase start`。ローカルのデータは消える） |
-| `pnpm lint` | ESLint |
-| `pnpm typecheck` | 型チェック |
-| `pnpm format` | Prettier で整形 |
-| `pnpm check` | CI と同じ確認（整形・lint・型・テスト・ビルド） |
-
-Supabase CLI はリポジトリに含まれるので、別のインストールは不要です。
-
-```sh
-pnpm exec supabase start      # ローカルの Supabase を起動
-pnpm exec supabase db reset   # マイグレーションと seed を適用し直す
-pnpm exec supabase stop
-```
-
-設定ファイルは `supabase/config.jsonc` です。
-
-接続済みの開発用プロジェクトには、次のコマンドでマイグレーションを反映します。
-
-```sh
-pnpm exec supabase db push --remote              # マイグレーション
-pnpm exec supabase functions deploy --use-api --remote       # Edge Functions
-```
-
-Vercel の環境変数（Production と Preview）には `VITE_SUPABASE_URL` と `VITE_SUPABASE_PUBLISHABLE_KEY` を設定します。切り替えまでは、どちらも開発用プロジェクトにつなぎます。
-
-`supabase start` が PostgREST のイメージを取得できないときは、`supabase/.temp/rest-version`（接続時に作られるキャッシュ）を削除してから実行します。
-
-## 新しいアプリの初期設定（環境ごとに1回）
-
-Supabase の管理画面の **SQL Editor** で実行します。`'…'` の中を書き換えます。値はリポジトリやチャットに残さないでください。
-
-```sql
--- 入口QRの中身（現行の値は、スプレッドシートの設定シートの「入口QR」）
-update public.settings set value = to_jsonb('ここに入口QRの中身'::text) where key = 'entranceQr';
-
--- 最初の主将（先にアプリから部員登録しておく）
-update public.members set approved = true, role = 'captain' where student_no = '学生番号';
-
--- 夜の自動処理の呼び出し先
-select vault.create_secret('https://<プロジェクトID>.supabase.co/functions/v1/nightly', 'nightly_url');
-```
-
-2人目以降の承認や役職の変更は、主将がアプリの名前の左の3本線 →「名簿」で行います。管理者は役職と別の指定で、管理者の人が名簿で付けます。罰の統計は、主将・副務・男女の副将が3本線 →「集計」で見られます。
-
-### 的中の記録を始める
-
-1. 主将か管理者が3本線 →「アプリの設定」の「的中の記録を始める日」を入れて保存します。空の間は記録できません。
-2. 部員は下の「的中」タブで記録します。一射ずつ○×を入れるか、「採点簿などの記録を入力」でその日の射数と的中数を入れます。同じ日の同じ区分は1件で、足し算にはなりません。
-3. 順位は同じタブの「記録・順位」、部全体の数は3本線 →「集計」の「的中」で見ます。張り出す紙は3本線 →「書き出し」で、印刷用の画面か Excel を出します。
-
-記録を間違えたときは、本人か副務・管理者が、順位の名前 → 日付 の順に押して直します。詳しい決まりは `docs/supabase-migration.md` の 2.9 にあります。
-
-部員にアプリのリンクを LINE で送るときは、末尾に `?openExternalBrowser=1` をつけます（例：`https://kyudo-dakoku.vercel.app/?openExternalBrowser=1`）。LINE の中のブラウザは保存場所が別なので、そこでは登録できないようにしています。
-
-### 開発用の管理者（本番では作らない）
-
-部員ではないログインで、管理画面・在室・罰を使えます。
-
-1. Supabase の **Authentication → Users → Add user → Create new user** で、メールアドレスと推測されにくい長いパスワードを入れ、**Auto Confirm User** をオンにして作ります。
-2. SQL Editor で、そのアカウントを管理者にします。
-
-```sql
-insert into public.admins (auth_user_id)
-select id from auth.users where email = 'メールアドレス';
-```
-
-3. アプリの部員登録画面か、右上の歯車（設定）の下にある **管理者ログイン** から入ります。戻るときは **ログアウト** を押します。
-
-権限を外すときは `delete from public.admins;` を実行します。
-夜の自動処理が動いたかは、3本線 →「出欠の判定」の下に表示されます。
-
-一時停止対策は、GitHub の **Settings → Secrets and variables → Actions → Variables** に `SUPABASE_URL` と `SUPABASE_PUBLISHABLE_KEY` を追加すると動きます。**Actions** の「Keep Supabase awake」を **Run workflow** で実行して確認できます。
-
-出欠の判定と自動の罰は、アプリの設定の「出欠の判定と自動の罰を始める日」（`judgeStartDate`）になるまで動かない。新しい環境では空のままにして、運用を始める日に主将が入れる（打刻は、空の間もできる）。
-
-## CI と公開
-
-- GitHub Actions（`.github/workflows/ci.yml`）が、プルリクエストと main への反映で `pnpm check` と同じ確認をします。
-- Vercel は初回だけ、管理画面の **Add New → Project** でこのリポジトリを取り込みます。**Root Directory はリポジトリ直下のまま**にします（ビルドの設定は `vercel.json` にあります）。以後はプルリクエストごとに確認用URLが出て、main への反映で本番が更新されます。
+| 立ち | 弓道の練習・試合で、一度に的前に並んで射る組 |
+| 射込み・自練 | 部としての練習（射込み）と、個人の練習（自練） |
+| 強練 | 試合に向けた強化練習 |
+| 的中 / 的中率 | 的に当たった数 / 射た数に対する割合 |
+| 選考 | 試合に出る人を的中などで選ぶこと。補充は、欠けた人の入れ替え |
+| コマ | 大学の授業の時間割の枠。4・5コマの授業の有無で、集合時刻が変わる |
+| 主将・副将・主務・副務・会計 | 部の役職。罰は副務が扱い、立ち順は4役が作る |
+| 罰（×） | 遅刻や私物の出しっぱなしなどに付く、消化するべきやること |
+| 代替わり | 役職や学年が替わること。年度の初めに行う |
