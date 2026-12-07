@@ -171,7 +171,7 @@ export function MainScreen(props: MainScreenProps) {
           {/* タブを切り替えたら、中身がフェードして出る */}
           {tab !== 'scan' && (
             <div key={tab === 'officer' ? navigation.section : tab} className="fade-in">
-              {tab === 'presence' && <PresenceTab />}
+              {tab === 'presence' && <PresenceTab selfId={member.id} rules={home.rules} />}
               {tab === 'hits' && (
                 <HitsTab
                   viewer={{

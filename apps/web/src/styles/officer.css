@@ -139,21 +139,34 @@ button.pending-item {
 @media (min-width: 900px) {
   .drawer {
     --drawer-width: 300px;
-  }
 
-  /* PC は1段目を残したまま、右に2段目を並べる（幅を伸ばして、スライドして開く） */
-  .drawer {
-    transition:
-      transform var(--motion-slow) var(--ease-out),
-      width var(--motion-slow) var(--ease-out);
-  }
-
-  .drawer[data-level='tournament'] {
+    /* 2段目の分も、はじめから幅を取っておく（外は透明で、押しても背景として扱う） */
     width: calc(var(--drawer-width) * 2);
+    background: transparent;
+    pointer-events: none;
   }
 
+  .drawer-pages,
   .drawer[data-level='tournament'] .drawer-pages {
     transform: none;
+  }
+
+  /* 1段目は動かさず、その後ろから2段目が右へ伸び出す */
+  .drawer-page:not(.drawer-second) {
+    position: relative;
+    z-index: 1;
+    background: var(--bg);
+    pointer-events: auto;
+  }
+
+  .drawer-second {
+    transform: translateX(calc(-1 * var(--drawer-width)));
+    transition: transform var(--motion-slow) var(--ease-out);
+  }
+
+  .drawer[data-level='tournament'] .drawer-second {
+    transform: none;
+    pointer-events: auto;
   }
 }
 
@@ -168,14 +181,9 @@ button.pending-item {
     opacity: 1;
   }
 
-  .drawer-pages {
+  .drawer-pages,
+  .drawer-second {
     transition: none;
-  }
-}
-
-@media (min-width: 900px) and (prefers-reduced-motion: reduce) {
-  .drawer {
-    transition: opacity var(--motion-base) linear;
   }
 }
 
