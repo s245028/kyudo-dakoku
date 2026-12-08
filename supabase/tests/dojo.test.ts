@@ -117,6 +117,13 @@ describe('札が外れるとき', () => {
     const original = await sql<{ id: string; start: string }[]>`
       select id, start_time::text as start from public.practice_rules
       where weekday = extract(dow from (now() at time zone 'Asia/Tokyo'))`;
+    // 練習ルールのない曜日（水・金・日）に流しても確かめられるよう、その日だけ仮のルールを足す
+    const added = original.length
+      ? []
+      : await sql<{ id: string }[]>`
+          insert into public.practice_rules (weekday, condition, part, deadline, start_time)
+          values (extract(dow from (now() at time zone 'Asia/Tokyo')), 'all', 'whole', '00:00', '00:00')
+          returning id`;
     try {
       // 開始は10分前（置いた札は1時間前、あとに置いた札はいま）
       await sql`update public.practice_rules
@@ -135,6 +142,9 @@ describe('札が外れるとき', () => {
       for (const rule of original) {
         await sql`update public.practice_rules set start_time = ${rule.start}::time
           where id = ${rule.id}`;
+      }
+      for (const rule of added) {
+        await sql`delete from public.practice_rules where id = ${rule.id}`;
       }
     }
   });
