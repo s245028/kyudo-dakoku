@@ -57,7 +57,7 @@ pnpm exec supabase db push --remote              # マイグレーション
 pnpm exec supabase functions deploy --use-api --remote       # Edge Functions
 ```
 
-Vercel の環境変数（Production と Preview）には `VITE_SUPABASE_URL` と `VITE_SUPABASE_PUBLISHABLE_KEY` を設定します。切り替えまでは、どちらも開発用プロジェクトにつなぎます。
+Vercel の環境変数（Production と Preview）には `VITE_SUPABASE_URL` と `VITE_SUPABASE_PUBLISHABLE_KEY` を設定します。今の `kyudo-dakoku` は、どちらも開発用プロジェクトにつなぎます。本番は2つ目の Vercel プロジェクトでつなぎ、本番の Supabase へは `scripts/deploy-prod.sh` で流します（`docs/production-cutover.md`）。
 
 `supabase start` が PostgREST のイメージを取得できないときは、`supabase/.temp/rest-version`（接続時に作られるキャッシュ）を削除してから実行します。
 

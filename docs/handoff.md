@@ -40,6 +40,7 @@
    PRE_MERGE=scripts/deploy-dev.sh scripts/ship.sh <ブランチ> <題> <本文のファイル>
    ```
    画面だけの変更なら `PRE_MERGE` は不要。
+   本番の Supabase ができたあとは、マージ後に `scripts/deploy-prod.sh` で本番にも流す（`docs/production-cutover.md` の「並べている間の決まり」）。
 4. マージ後、`main` の自動チェックと Vercel の成功、公開中の画面に変更が入ったことを確かめる。
 
 PR の本文には、「何を・なぜ変えたか」と「確認した手順」を書く。
