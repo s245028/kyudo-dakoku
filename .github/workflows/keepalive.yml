@@ -1,5 +1,8 @@
 # 無料プランの Supabase は7日間使われないと一時停止するので、定期的に軽く呼ぶ。
-# 呼び出し先は、リポジトリの Actions の変数 SUPABASE_URL と SUPABASE_PUBLISHABLE_KEY に入れる。
+# 開発用と本番の両方を呼ぶ。呼び出し先は、リポジトリの Actions の変数に入れる。
+#   開発用：SUPABASE_URL、SUPABASE_PUBLISHABLE_KEY（前からある変数）
+#   本番：PROD_SUPABASE_URL、PROD_SUPABASE_PUBLISHABLE_KEY
+# 変数が空の環境は呼ばない（本番を作る前など）
 name: Keep Supabase awake
 
 on:
@@ -14,13 +17,24 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 開発用
+            url_var: SUPABASE_URL
+            key_var: SUPABASE_PUBLISHABLE_KEY
+          - name: 本番
+            url_var: PROD_SUPABASE_URL
+            key_var: PROD_SUPABASE_PUBLISHABLE_KEY
+    name: ping（${{ matrix.name }}）
     env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_URL: ${{ vars[matrix.url_var] }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars[matrix.key_var] }}
     steps:
       - run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::warning::呼び出し先の変数が未設定のため、何もしません"
+            echo "::warning::${{ matrix.name }}の呼び出し先の変数が未設定のため、何もしません"
             exit 0
           fi
           curl --fail --silent --show-error --max-time 60 --retry 3 \
