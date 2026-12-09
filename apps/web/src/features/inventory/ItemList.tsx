@@ -5,6 +5,7 @@ import {
   TRACKING_LABELS,
   type InventoryItem,
   type InventorySnapshot,
+  visibleStocks,
 } from '@kyudo/core';
 import { useMemo, useState } from 'react';
 import { QuickButton, QuickHint } from './QuickUse.tsx';
@@ -46,7 +47,9 @@ export function ItemList({
             ? [unit.sectionId]
             : [],
         )
-      : snapshot.stocks.filter((stock) => stock.itemId === item.id).map((stock) => stock.sectionId);
+      : visibleStocks(snapshot.stocks)
+          .filter((stock) => stock.itemId === item.id)
+          .map((stock) => stock.sectionId);
   const inPlace = (item: InventoryItem) => {
     if (placeId === '') return true;
     return sectionIds(item).some((id) => {

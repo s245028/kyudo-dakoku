@@ -4,6 +4,7 @@ import {
   LEVEL_LABELS,
   normalizeItemName,
   sectionPathLabels,
+  visibleStocks,
   type InventoryItem,
   type InventorySnapshot,
 } from '@kyudo/core';
@@ -29,7 +30,7 @@ export function stockSummary(item: InventoryItem, snapshot: InventorySnapshot): 
 /** 区画ごとの在庫の内訳。「男子部室 > 棚A > 1番：6本」 */
 export function stockBreakdown(item: InventoryItem, snapshot: InventorySnapshot): string[] {
   const labels = sectionPathLabels(snapshot);
-  return snapshot.stocks
+  return visibleStocks(snapshot.stocks)
     .filter((stock) => stock.itemId === item.id)
     .map((stock) => {
       const where = labels.get(stock.sectionId) ?? '';
@@ -72,7 +73,9 @@ export function itemPlaces(
       ? snapshot.units
           .filter((unit) => unit.itemId === item.id && unit.status === 'present' && unit.sectionId)
           .map((unit) => unit.sectionId as string)
-      : snapshot.stocks.filter((stock) => stock.itemId === item.id).map((stock) => stock.sectionId);
+      : visibleStocks(snapshot.stocks)
+          .filter((stock) => stock.itemId === item.id)
+          .map((stock) => stock.sectionId);
   return [...new Set(ids.map((id) => labels.get(id) ?? ''))].filter((label) => label !== '');
 }
 

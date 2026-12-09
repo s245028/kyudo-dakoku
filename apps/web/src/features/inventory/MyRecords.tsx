@@ -5,7 +5,7 @@ import {
   type InventorySnapshot,
 } from '@kyudo/core';
 import { useMemo } from 'react';
-import { sectionPathLabels } from '@kyudo/core';
+import { sectionPathLabels, visibleStocks } from '@kyudo/core';
 import { UnitNo } from './UnitNo.tsx';
 import { dayHeading, shortDate } from './inventoryView.ts';
 import type { useInventoryAction } from './useInventory.ts';
@@ -115,7 +115,9 @@ export function MyRecords({
           <h3 className="inventory-group-title">自分が足した備品</h3>
           <ul className="inv-list">
             {added.map((item) => {
-              const place = snapshot.stocks.find((stock) => stock.itemId === item.id)?.sectionId;
+              const place = visibleStocks(snapshot.stocks).find(
+                (stock) => stock.itemId === item.id,
+              )?.sectionId;
               return (
                 <li key={item.id} className="inv-unit">
                   <span className="inv-unit-main">
