@@ -1,5 +1,6 @@
 import type { PracticeRule } from '@kyudo/core';
 import { useState } from 'react';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { InventoryTab } from '../inventory/InventoryTab.tsx';
 import { PresenceTab } from './PresenceTab.tsx';
 
@@ -47,11 +48,19 @@ export function DojoTab({
           </div>
         </>
       )}
-      {page === 'presence' ? (
-        <PresenceTab selfId={selfId} rules={rules} />
-      ) : (
-        <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
-      )}
+      <SwipePager
+        index={page === 'presence' ? 0 : 1}
+        canPrev={page === 'inventory'}
+        canNext={page === 'presence'}
+        enabled={!(page === 'inventory' && deep)}
+        onStep={(step) => setPage(step === 1 ? 'inventory' : 'presence')}
+      >
+        {page === 'presence' ? (
+          <PresenceTab selfId={selfId} rules={rules} />
+        ) : (
+          <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
+        )}
+      </SwipePager>
     </div>
   );
 }
