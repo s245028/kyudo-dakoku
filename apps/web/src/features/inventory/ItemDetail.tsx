@@ -42,7 +42,7 @@ const loadLog = () => callFunction<LoanLog | null>('inventory_loan_log');
 const THREE_DAYS = 3;
 const ONE_WEEK = 7;
 
-/** 備品のくわしいこと。1点ずつの物は番号ごとの場所と貸出を見て「借りる」。消耗品は区画ごとの内訳 */
+/** 備品の詳細。1点ずつの物は番号ごとの場所と貸出を見て「借りる」。消耗品は区画ごとの内訳 */
 export function ItemDetail({
   item,
   snapshot,
@@ -87,7 +87,7 @@ export function ItemDetail({
   const location = locations.find((entry) => entry.sectionId === pickedSection) ?? locations[0];
   return (
     <div className="inventory-view inventory-detail">
-      <PageHead back="備品" onBack={onBack} title="備品のくわしいこと" />
+      <PageHead back="備品" onBack={onBack} title="備品の詳細" />
       <section className="inventory-block">
         <div className="inventory-block-head">
           <h3>
