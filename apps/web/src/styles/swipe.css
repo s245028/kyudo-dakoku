@@ -42,3 +42,65 @@
 :where(:root.lite-reduce) .swipe-band {
   transition: none;
 }
+
+/* 面の見出し（月・日付）の行と、その上に固定した矢印 */
+.swipe-pager {
+  position: relative;
+}
+
+.face-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 56px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.face-arrows {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.face-arrows button {
+  width: 48px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 26px;
+  pointer-events: auto;
+}
+
+.face-arrows button:disabled {
+  background: transparent;
+  box-shadow: none;
+}
+
+.face-arrows.is-boxed button {
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-1);
+  font-size: 20px;
+}
+
+.face-arrows.is-boxed button:disabled {
+  background: var(--surface-sunken);
+  box-shadow: none;
+}
+
+/* 見出しの行を持つ面は、上の部品から少し離す */
+.swipe-pager.face-top {
+  margin-top: 12px;
+}

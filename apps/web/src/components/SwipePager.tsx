@@ -56,6 +56,7 @@ export function SwipePager({
   entry = 'slide',
   className,
   renderFace,
+  overlay,
   neighbors = 'always',
   children,
 }: {
@@ -70,6 +71,8 @@ export function SwipePager({
   className?: string;
   /** 前（-1）・今（0）・次（1）の面を描く。渡すと、3枚の帯になる */
   renderFace?: (offset: -1 | 0 | 1) => ReactNode;
+  /** 帯の手前に固定して、動かさないもの（矢印）。面の見出しの行に重ねる */
+  overlay?: ReactNode;
   /** 隣の面を描く時機。always は今の面と一緒に、onDrag は指が動き始めてから（重い面向け） */
   neighbors?: 'always' | 'onDrag';
   children?: ReactNode;
@@ -268,6 +271,7 @@ export function SwipePager({
           {children}
         </div>
       )}
+      {overlay}
     </div>
   );
 }
