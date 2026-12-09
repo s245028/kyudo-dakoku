@@ -303,8 +303,7 @@ button.dojo-chip[data-self] {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dojo-spot {
-    transition: none;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .dojo-spot {
+  transition: none;
 }

@@ -11,18 +11,21 @@ import {
   toClockTime,
 } from '@kyudo/core';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { LITE_LABELS, useLiteLevel } from '../../lib/liteMode.ts';
 import { saveWeekStart, useWeekStart } from '../../lib/weekStart.ts';
 import type { Home, HomeData, HomeView } from '../../lib/home.ts';
 import { AdminLogin } from '../register/AdminLogin.tsx';
 import { TodayPunches } from '../scan/TodayPunches.tsx';
 import { KomaForm } from './KomaForm.tsx';
+import { LitePanel } from './LitePanel.tsx';
 import { ICON_BADGE_NOTE } from './iconBadgeNote.ts';
 import { NotificationCard } from './NotificationCard.tsx';
 import { SignupSteps } from './SignupSteps.tsx';
 import { TransferCard } from './TransferCard.tsx';
 
 /** 設定の項目。押すと、その内容の画面を開く */
-export type ProfilePage = 'punches' | 'profile' | 'koma' | 'notification' | 'calendar' | 'transfer';
+export type ProfilePage =
+  'punches' | 'profile' | 'koma' | 'notification' | 'calendar' | 'lite' | 'transfer';
 
 const PAGE_LABELS: Record<ProfilePage, string> = {
   punches: '今日の入退室',
@@ -30,17 +33,19 @@ const PAGE_LABELS: Record<ProfilePage, string> = {
   koma: '授業のコマ',
   notification: '通知',
   calendar: 'カレンダーの週の始まり',
+  lite: 'アプリの軽量化',
   transfer: '引き継ぎ番号',
 };
 
 /** 承認前は打刻できないので、入退室と通知は出さない */
-const UNAPPROVED_PAGES: ProfilePage[] = ['profile', 'koma', 'calendar', 'transfer'];
+const UNAPPROVED_PAGES: ProfilePage[] = ['profile', 'koma', 'calendar', 'lite', 'transfer'];
 const APPROVED_PAGES: ProfilePage[] = [
   'punches',
   'profile',
   'koma',
   'notification',
   'calendar',
+  'lite',
   'transfer',
 ];
 
@@ -66,6 +71,7 @@ export function SettingsScreen({ home, view, initialPage, onHome, onClose }: Set
   }, [page]);
 
   const weekStart = useWeekStart();
+  const liteLevel = useLiteLevel();
   const lastPunch = view.todayPunches.at(-1);
   /** 項目を開かなくても分かるように、右に出す今の状態 */
   const summaries: Partial<Record<ProfilePage, string>> = {
@@ -74,6 +80,7 @@ export function SettingsScreen({ home, view, initialPage, onHome, onClose }: Set
       : '記録なし',
     koma: home.koma ? (home.settings.komaLocked ? '確定済み' : '保存済み') : '未入力',
     calendar: weekStart === 'sunday' ? '日曜' : '月曜',
+    lite: LITE_LABELS[liteLevel],
   };
   const signup = !member.approved && <SignupSteps komaSaved={home.koma !== null} />;
 
@@ -163,6 +170,7 @@ export function SettingsScreen({ home, view, initialPage, onHome, onClose }: Set
               <p className="hint">この端末のカレンダーの並びだけが変わります。</p>
             </>
           )}
+          {page === 'lite' && <LitePanel />}
           {page === 'transfer' && <TransferCard />}
         </div>
       </div>

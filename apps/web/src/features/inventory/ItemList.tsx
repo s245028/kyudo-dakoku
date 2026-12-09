@@ -9,7 +9,8 @@ import {
 } from '@kyudo/core';
 import { useMemo, useState } from 'react';
 import { QuickButton, QuickHint } from './QuickUse.tsx';
-import { itemPlaces, searchItems, unitStats } from './inventoryView.ts';
+import { itemLocations, placesLine } from './locate.ts';
+import { searchItems, unitStats } from './inventoryView.ts';
 
 /** 在庫一覧：貸せる物（1点ずつ）と消耗品に分け、1つの備品を1行にする。押すと「備品のくわしいこと」 */
 export function ItemList({
@@ -183,7 +184,7 @@ function ItemRow({
   sending: boolean;
   onQuick: (item: InventoryItem) => void;
 }) {
-  const places = itemPlaces(item, snapshot);
+  const places = placesLine(itemLocations(item, snapshot));
   const stats = unitStats(item, snapshot);
   const total = itemTotal(item, snapshot);
   const level = itemLevel(item, snapshot);
@@ -198,10 +199,7 @@ function ItemRow({
             <span className="inventory-tag is-provisional">確定前</span>
           )}
         </span>
-        <span className="inv-where">
-          {places.slice(0, 2).join(' · ')}
-          {places.length > 2 ? ' ほか' : ''}
-        </span>
+        <span className="inv-where">{places}</span>
         <span className="inv-remain">
           {item.tracking === 'single' && (
             <span className={stats.free === 0 && stats.total > 0 ? 'is-out' : undefined}>

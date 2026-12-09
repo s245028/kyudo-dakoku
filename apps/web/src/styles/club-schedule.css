@@ -277,24 +277,6 @@ button.club-cell[data-training='true'] {
   margin-top: 6px;
 }
 
-/* PC：自分の出欠と部の予定を左右に並べる */
-@media (min-width: 900px) {
-  .attendance-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-  }
-
-  .attendance-split .club-schedule {
-    grid-template-columns: 1fr;
-  }
-
-  .attendance-split .club-schedule > .cal-nav {
-    display: none;
-  }
-}
-
 /* 左右に並べるときは、画面の幅を広げる */
 @media (min-width: 900px) {
   .app-main:has(.attendance-split) {

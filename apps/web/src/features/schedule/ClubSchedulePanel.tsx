@@ -16,17 +16,17 @@ import {
   type Month,
   type StoredClubEvent,
 } from '@kyudo/core';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
-import { loadSelections } from '../../lib/clubTachiQueries.ts';
+import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
 import { monthNumber } from '../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadEvents, loadSchedule } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
-import { useRemote } from '../../lib/useRemote.ts';
+import { forget, usePrefetched } from '../../lib/prefetch.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
 import { ADD_KIND_LABELS, type AddKind } from './addKinds.ts';
 import { ClubEditSheet, type Editing } from './ClubEditSheet.tsx';
@@ -46,6 +46,45 @@ function itemText(item: ClubItem, date: string, weekStartDay: number): string {
     return new Date(`${date}T00:00:00Z`).getUTCDay() === weekStartDay ? item.label : '';
   }
   return item.label;
+}
+
+type MonthData = {
+  entries: ScheduleEntry[];
+  events: StoredClubEvent[];
+  selections: StoredSelection[];
+};
+
+/** 1か月ぶんの部の予定を読む。前の月から続く休み・行事も見るため、1か月前から読む */
+function useClubMonth(month: Month, enabled: boolean) {
+  return usePrefetched<MonthData>(
+    `club-panel|${month}`,
+    useCallback(async () => {
+      const since = `${addMonths(month, -1)}-01`;
+      const [entries, events, selections] = await Promise.all([
+        loadSchedule(since),
+        loadEvents(since),
+        loadSelections(),
+      ]);
+      return { entries, events, selections };
+    }, [month]),
+    enabled,
+  );
+}
+
+/** その月の日ごとの予定。強練だけを出すときは、強練・大会・強練期間に絞る */
+function monthDays(month: Month, data: MonthData | null, squadOnly: boolean): ClubDay[] {
+  if (!data) return [];
+  return buildClubMonth({
+    month,
+    entries: data.entries,
+    events: data.events,
+    selections: data.selections,
+  }).map((day) => ({
+    ...day,
+    items: squadOnly
+      ? day.items.filter((item) => ['squad', 'tournament', 'training'].includes(item.kind))
+      : day.items,
+  }));
 }
 
 /**
@@ -76,16 +115,20 @@ export function ClubSchedulePanel({
   const month = controlledMonth ?? ownMonth;
   const setMonth = onMonth ?? setOwnMonth;
   const weekStart = useWeekStart();
-  const load = useCallback(async () => {
-    const since = `${addMonths(month, -1)}-01`;
-    const [entries, events, selections] = await Promise.all([
-      loadSchedule(since),
-      loadEvents(since),
-      loadSelections(),
-    ]);
-    return { entries, events, selections };
-  }, [month]);
-  const { data, error, reload } = useRemote(load);
+  const canPrev = month > monthOf(addDays(today, -MONTH_RANGE * 31));
+  const canNext = month < monthOf(addDays(today, MONTH_RANGE * 31));
+  // 今の月を読み終えてから、前後の月も裏で読んでおく
+  const { data, error, reload: reloadMonth } = useClubMonth(month, true);
+  const before = useClubMonth(addMonths(month, -1), data !== null && canPrev);
+  const after = useClubMonth(addMonths(month, 1), data !== null && canNext);
+  // 予定を変えたあとは、前後の月も読み直しておく
+  const reload = async () => {
+    await reloadMonth();
+    if (canPrev) void before.reload();
+    if (canNext) void after.reload();
+  };
+  // 画面を閉じたら、覚えた月は捨てる
+  useEffect(() => () => forget('club-panel|'), []);
   const action = useAction();
   /** カレンダーで複数の日を選んでいるとき、続けて足す予定の種類と対象 */
   const [selecting, setSelecting] = useState<{ kind: AddKind; scope: SquadScope } | null>(null);
@@ -102,21 +145,8 @@ export function ClubSchedulePanel({
   /** 足した予定を直している */
   const [editing, setEditing] = useState<Editing | null>(null);
 
-  const days: ClubDay[] = data
-    ? buildClubMonth({
-        month,
-        entries: data.entries,
-        events: data.events,
-        selections: data.selections,
-      }).map((day) => ({
-        ...day,
-        items: squadOnly
-          ? day.items.filter((item) => ['squad', 'tournament', 'training'].includes(item.kind))
-          : day.items,
-      }))
-    : [];
+  const days = monthDays(month, data, squadOnly);
   const weekStartDay = weekStart === 'monday' ? 1 : SUNDAY;
-  const blanks = days[0] ? weekColumnOf(days[0].date, weekStart) : 0;
   const detailDay = days.find((day) => day.date === detail);
   const earliest = canEditPast ? undefined : today;
   const takenBySquad = (date: string) =>
@@ -202,78 +232,103 @@ export function ClubSchedulePanel({
       <Legend squadOnly={squadOnly} />
       <SwipePager
         index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
-        canPrev={month > monthOf(addDays(today, -MONTH_RANGE * 31))}
-        canNext={month < monthOf(addDays(today, MONTH_RANGE * 31))}
+        canPrev={canPrev}
+        canNext={canNext}
         onStep={(step) => setMonth(addMonths(month, step))}
-      >
-        {!data && !error && <Skeleton shape="blocks" count={3} />}
-        {data && (
-          <div className="cal club-cal">
-            <div className="cal-grid cal-weekdays" aria-hidden="true">
-              {weekHeaders(weekStart).map(({ label, weekday }) => (
-                <span
-                  key={label}
-                  className={
-                    weekday === SATURDAY ? 'cal-sat' : weekday === SUNDAY ? 'cal-sun' : undefined
-                  }
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-            <div className="cal-grid">
-              {Array.from({ length: blanks }, (_, index) => (
-                <span key={`blank-${index}`} />
-              ))}
-              {days.map((day) => {
-                const isPicked = picked.includes(day.date);
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
-                    data-training={day.items.some((item) => item.kind === 'training')}
-                    aria-pressed={selecting !== null ? isPicked : undefined}
-                    aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
-                    disabled={selecting !== null && !selectable(day.date)}
-                    onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
-                  >
-                    <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
-                      {Number(day.date.slice(8))}
+        renderFace={(offset) => {
+          const shownMonth = addMonths(month, offset);
+          const faceData = offset < 0 ? before.data : offset > 0 ? after.data : data;
+          const faceDays = offset === 0 ? days : monthDays(shownMonth, faceData, squadOnly);
+          const faceBlanks = faceDays[0] ? weekColumnOf(faceDays[0].date, weekStart) : 0;
+          const title = offset !== 0 && (
+            <h3 className="cal-face-title">
+              {shownMonth.slice(0, 4)}年{Number(shownMonth.slice(5))}月
+            </h3>
+          );
+          if (!faceData) {
+            return error && offset === 0 ? null : (
+              <>
+                {title}
+                <Skeleton shape="blocks" count={3} />
+              </>
+            );
+          }
+          return (
+            <>
+              {title}
+              <div className="cal club-cal">
+                <div className="cal-grid cal-weekdays" aria-hidden="true">
+                  {weekHeaders(weekStart).map(({ label, weekday }) => (
+                    <span
+                      key={label}
+                      className={
+                        weekday === SATURDAY
+                          ? 'cal-sat'
+                          : weekday === SUNDAY
+                            ? 'cal-sun'
+                            : undefined
+                      }
+                    >
+                      {label}
                     </span>
-                    {add?.dates.includes(day.date) && (
-                      <span className="club-item club-item-preview">
-                        {ADD_KIND_LABELS[add.kind]}
-                      </span>
-                    )}
-                    {day.items
-                      .filter((item) => item.kind !== 'training')
-                      .slice(0, ITEM_SHOWN)
-                      .map((item, index) => (
-                        <span
-                          key={`${item.kind}-${index}`}
-                          className={`club-item club-item-${item.kind} club-span-${item.span}`}
-                        >
-                          {itemText(item, day.date, weekStartDay)}
+                  ))}
+                </div>
+                <div className="cal-grid">
+                  {Array.from({ length: faceBlanks }, (_, index) => (
+                    <span key={`blank-${index}`} />
+                  ))}
+                  {faceDays.map((day) => {
+                    const isPicked = picked.includes(day.date);
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
+                        data-training={day.items.some((item) => item.kind === 'training')}
+                        aria-pressed={selecting !== null ? isPicked : undefined}
+                        aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
+                        disabled={selecting !== null && !selectable(day.date)}
+                        onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
+                      >
+                        <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
+                          {Number(day.date.slice(8))}
                         </span>
-                      ))}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {data && (
-          <MonthList
-            days={days}
-            events={data.events}
-            sending={action.sending}
-            canEdit={canEdit}
-            onCancel={(ids) => void run('schedule-delete', { ids })}
-            onRetime={setRetime}
-          />
-        )}
-      </SwipePager>
+                        {add?.dates.includes(day.date) && (
+                          <span className="club-item club-item-preview">
+                            {ADD_KIND_LABELS[add.kind]}
+                          </span>
+                        )}
+                        {day.items
+                          .filter((item) => item.kind !== 'training')
+                          .slice(0, ITEM_SHOWN)
+                          .map((item, index) => (
+                            <span
+                              key={`${item.kind}-${index}`}
+                              className={`club-item club-item-${item.kind} club-span-${item.span}`}
+                            >
+                              {itemText(item, day.date, weekStartDay)}
+                            </span>
+                          ))}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {offset === 0 && (
+                <MonthList
+                  days={days}
+                  events={faceData.events}
+                  sending={action.sending}
+                  canEdit={canEdit}
+                  onCancel={(ids) => void run('schedule-delete', { ids })}
+                  onRetime={setRetime}
+                />
+              )}
+            </>
+          );
+        }}
+      />
       {selecting && (
         <div className="club-select-bar" role="region" aria-label="選んだ日">
           <p>

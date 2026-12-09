@@ -2,6 +2,7 @@ import { countRows, HIT_CATEGORIES, type HitCategory, type HitTally } from '@kyu
 import { useCallback, useEffect, useState } from 'react';
 import { loadHitRecords } from '../../../lib/hitQueries.ts';
 import { draftKey, subscribeSaved, type SaveReply } from '../../../lib/hitSync.ts';
+import { forget } from '../../../lib/prefetch.ts';
 import { useAction } from '../../../lib/useAction.ts';
 import { useHitDrafts } from '../../../lib/useHitDrafts.ts';
 import { useRemote } from '../../../lib/useRemote.ts';
@@ -41,6 +42,9 @@ export function DayEditor({
   /** 合計の記録を、一射ずつに置き換えている区分 */
   const [replacing, setReplacing] = useState<HitCategory | null>(null);
   const [message, setMessage] = useState('');
+
+  // この日を離れるとき、隣に見える版（スワイプ用に覚えたもの）は、直した内容と合わなくなるので捨てる
+  useEffect(() => () => forget(`hits|${memberId}|${date}`), [memberId, date]);
 
   useEffect(() => {
     if (changes > 0) void reload();

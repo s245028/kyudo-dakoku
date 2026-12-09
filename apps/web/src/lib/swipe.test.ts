@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bandDragTransform,
+  bandSettleTransform,
+  bandStartTransform,
   canScrollFurther,
   decideAxis,
   dragOffset,
@@ -75,5 +78,22 @@ describe('横にスクロールできる部品', () => {
   it('右端：左へ動かす向きにはもう動けず、右へ動かす向きには動ける', () => {
     expect(canScrollFurther({ ...box, scrollLeft: 400 }, -10)).toBe(false);
     expect(canScrollFurther({ ...box, scrollLeft: 400 }, 10)).toBe(true);
+  });
+});
+
+describe('3枚の帯の位置', () => {
+  it('指に合わせて、基準（-100%）に px を足す', () => {
+    expect(bandDragTransform(0)).toBe('translateX(calc(-100% + 0px))');
+    expect(bandDragTransform(-42)).toBe('translateX(calc(-100% + -42px))');
+  });
+
+  it('離したあとは、次の面なら左へ、前の面なら右へ動かし切る', () => {
+    expect(bandSettleTransform(1)).toBe('translateX(-200%)');
+    expect(bandSettleTransform(-1)).toBe('translateX(0%)');
+  });
+
+  it('押して切り替えたときは、これまでの面がいる側から基準へ動かす', () => {
+    expect(bandStartTransform(1)).toBe('translateX(0%)');
+    expect(bandStartTransform(-1)).toBe('translateX(-200%)');
   });
 });

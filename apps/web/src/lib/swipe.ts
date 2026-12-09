@@ -57,6 +57,24 @@ export function releaseDecision(input: {
   return canNext ? 'next' : 'stay';
 }
 
+/**
+ * 3枚の帯（前・今・次）の位置。帯の幅は面の3枚ぶんなので、基準（今の面が見える所）は -100%（CSS の `.swipe-band`）。
+ * 指に合わせて動かす量（px）を足す
+ */
+export const bandDragTransform = (offsetPx: number): string =>
+  `translateX(calc(-100% + ${offsetPx}px))`;
+
+/** 離したあと、隣の面が見える所まで動かし切った位置。次の面は左（-200%）、前の面は右（0%） */
+export const bandSettleTransform = (step: -1 | 1): string =>
+  step === 1 ? 'translateX(-200%)' : 'translateX(0%)';
+
+/**
+ * 押して切り替えたとき、帯を動かし始める位置。
+ * 面が入れ替わった直後は、これまでの面が隣の位置（次へ進んだなら左）にいるので、そこから基準へ動かす
+ */
+export const bandStartTransform = (delta: number): string =>
+  delta > 0 ? 'translateX(0%)' : 'translateX(-200%)';
+
 /** 横にスクロールできる部品が、その向き（dx）に、まだスクロールできるか */
 export function canScrollFurther(
   box: { scrollLeft: number; scrollWidth: number; clientWidth: number },

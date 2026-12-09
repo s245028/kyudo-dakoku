@@ -350,53 +350,71 @@ body[data-sending] button[data-pressed]:disabled::after {
 }
 
 /* ---- 視差効果を減らす ---- */
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) button:active:not(:disabled),
+:where(:root.lite-reduce) .cal-cell:active {
+  transform: none;
+}
+
+:where(:root.lite-reduce) .slide-in-right,
+:where(:root.lite-reduce) .slide-in-left,
+:where(:root.lite-reduce) .pop-in {
+  animation-name: fade-in;
+}
+
+/* 少し軽く：数え上げ・グラフが伸びる・跳ねる・揺れる・点滅をやめる（画面のすべる動きは残す） */
+:where(:root.lite-calm) .jump,
+:where(:root.lite-calm) .shake,
+:where(:root.lite-calm) .form-error:not(:empty),
+:where(:root.lite-calm) .draw,
+:where(:root.lite-calm) .grow-up,
+:where(:root.lite-calm) .grow-right,
+:where(:root.lite-calm) .done-check path,
+:where(:root.lite-calm) .skeleton-item {
+  animation: none;
+}
+
+/* 動かさず、待ってから一度に出す */
+:where(:root.lite-calm) .skeleton {
+  animation-duration: 0.01s;
+}
+
+:where(:root.lite-reduce) .collapse {
+  transition: opacity var(--motion-base) linear;
+}
+
+:where(:root.lite-reduce) .slide-screen {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
+
+:where(:root.lite-reduce) .slide-screen.is-open {
+  opacity: 1;
+}
+
+:where(:root.lite-calm) .done-check path {
+  stroke-dasharray: none;
+}
+
+/* 送信中のくるくるは、設定の度合いでは変えない。端末の「視差効果を減らす」がオンの人にだけ、今までどおり止める */
 @media (prefers-reduced-motion: reduce) {
-  button:active:not(:disabled),
-  .cal-cell:active {
-    transform: none;
-  }
-
-  .slide-in-right,
-  .slide-in-left,
-  .pop-in {
-    animation-name: fade-in;
-  }
-
-  .jump,
-  .shake,
-  .form-error:not(:empty),
-  .draw,
-  .grow-up,
-  .grow-right,
-  .done-check path,
-  .skeleton-item {
-    animation: none;
-  }
-
-  /* 動かさず、待ってから一度に出す */
-  .skeleton {
-    animation-duration: 0.01s;
-  }
-
-  .collapse {
-    transition: opacity var(--motion-base) linear;
-  }
-
-  .slide-screen {
-    transform: none;
-    opacity: 0;
-    transition: opacity var(--motion-base) linear;
-  }
-
-  .slide-screen.is-open {
-    opacity: 1;
-  }
-
-  .done-check path {
-    stroke-dasharray: none;
-  }
-
   body[data-sending] button[data-pressed]:disabled::after {
     animation: none;
   }
+}
+
+/* いちばん軽く：うすく出す動きもやめて、すぐ出す */
+:root.lite-instant *,
+:root.lite-instant *::before,
+:root.lite-instant *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* 送信中のくるくるだけは、どの度合いでも回す */
+:root.lite-instant body[data-sending] button[data-pressed]:disabled::after {
+  animation-duration: 0.8s !important;
 }

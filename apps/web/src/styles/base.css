@@ -18,9 +18,40 @@
   --gold-ink: #5c4400;
   --blue: #234f94;
   --blue-soft: #eaf0fb;
-  --fill-present: #2f7a55;
-  --fill-late: #f0cf5e;
   --fill-absent: #bfb9ad;
+  /* 出欠カレンダー：終わった日の淡い塗り（地・枠）と、遅刻△・欠席ーの印の色 */
+  --cal-present-bg: #e3efe7;
+  --cal-present-line: #c9e0d1;
+  --cal-late-bg: #faf0c9;
+  --cal-late-line: #ecd98f;
+  --cal-late-mark: #8a6a00;
+  --cal-absent-bg: #ebe8e1;
+  --cal-absent-line: #d6d1c6;
+  --cal-absent-mark: #6b665c;
+  /* 出欠カレンダーに重ねる部の予定：左下の点、大会の札、週のあいだの期間の帯 */
+  --cal-dot-event: #d4a017;
+  --cal-dot-squad-bg: #f6e9b4;
+  --cal-dot-squad-line: #d4a017;
+  --cal-dot-rest-line: #8b918c;
+  --cal-tournament-bg: #8a6a1c;
+  --cal-tournament-ink: #fff;
+  --cal-selection-from: #ddd0f1;
+  --cal-selection-to: #e8def6;
+  --cal-selection-ink: #4e3378;
+  --cal-selection-edge: #7a5aa8;
+  --cal-training-from: #efe3c4;
+  --cal-training-to: #f5ecd6;
+  --cal-training-ink: #5e4210;
+  --cal-training-edge: #a8832c;
+  /* 次の大会のカード：深い茶金（文字・区切り線・進み具合の線） */
+  --cal-card-from: #241b07;
+  --cal-card-mid: #4d3a10;
+  --cal-card-to: #7a5c1c;
+  --cal-card-ink: #fbf1d4;
+  --cal-card-sub: #d9c68f;
+  --cal-card-line: rgb(251 241 212 / 22%);
+  --cal-card-track: rgb(251 241 212 / 18%);
+  --cal-card-fill: #e8c25a;
   --band-high: #7fb79a;
   --content-width: 520px;
   --club-content-width: 1280px;
@@ -42,9 +73,33 @@
   --shadow-2: 0 2px 4px rgb(0 0 0 / 8%), 0 8px 20px rgb(20 50 35 / 12%);
   --shadow-primary: 0 2px 4px rgb(31 90 64 / 25%), 0 8px 18px rgb(31 90 64 / 28%);
   --shadow-danger: 0 2px 4px rgb(161 41 31 / 25%), 0 8px 18px rgb(161 41 31 / 28%);
+  --shadow-chip: 0 2px 6px rgb(31 90 64 / 35%);
+  --shadow-pop: 0 6px 18px rgb(20 28 24 / 18%);
+  --shadow-menu: 0 4px 12px -4px rgb(20 50 35 / 24%);
+  --shadow-drag: 0 6px 16px rgb(0 0 0 / 30%);
+  --shadow-sheet-up: 0 -4px 10px -4px rgb(20 50 35 / 16%);
+  --shadow-bar-up: 0 -1px 0 rgb(20 50 35 / 6%), 0 -4px 14px rgb(20 50 35 / 6%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 30%);
   --radius-card: 14px;
   --radius-control: 12px;
+  /* 文字欄（padding 12px・文字 16px）の高さ。日付欄もこれにそろえる */
+  --field-height: 50px;
   --control-line: #b8bdb9;
+}
+
+/* いちばん軽く：影をやめて、うすい線にする（設定「アプリの軽量化」。lib/liteMode.ts） */
+:root.lite-flat {
+  --shadow-1: 0 0 0 1px rgb(20 50 35 / 12%);
+  --shadow-2: 0 0 0 1px rgb(20 50 35 / 14%);
+  --shadow-primary: none;
+  --shadow-danger: none;
+  --shadow-chip: none;
+  --shadow-pop: 0 0 0 1px rgb(20 50 35 / 16%);
+  --shadow-menu: 0 0 0 1px rgb(20 50 35 / 16%);
+  --shadow-drag: 0 0 0 1px rgb(20 50 35 / 24%);
+  --shadow-sheet-up: 0 -1px 0 rgb(20 50 35 / 14%);
+  --shadow-bar-up: 0 -1px 0 rgb(20 50 35 / 14%);
+  --shadow-knob: 0 0 0 1px rgb(0 0 0 / 22%);
 }
 
 * {
@@ -199,6 +254,6 @@ ul {
 
 .choice-row button[aria-pressed='true'] {
   background: var(--choice, var(--ink));
-  box-shadow: 0 2px 6px rgb(31 90 64 / 35%);
+  box-shadow: var(--shadow-chip);
   color: #fff;
 }

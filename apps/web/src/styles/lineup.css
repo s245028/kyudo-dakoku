@@ -266,7 +266,7 @@ button.lineup-discard {
 /* 指やマウスについて動く札 */
 .tag-ghost {
   width: 40px;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 30%);
+  box-shadow: var(--shadow-drag);
   cursor: grabbing;
 }
 
@@ -466,9 +466,7 @@ button.lineup-arrange.danger {
   margin: 14px -16px 0;
   padding: 10px 16px;
   background: var(--surface);
-  box-shadow:
-    0 -1px 0 rgb(20 50 35 / 6%),
-    0 -4px 14px rgb(20 50 35 / 6%);
+  box-shadow: var(--shadow-bar-up);
 }
 
 .lineup-bar-row {

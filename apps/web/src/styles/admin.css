@@ -173,12 +173,6 @@ button.pending-notice-band span:last-child {
   gap: 10px;
 }
 
-/* iPhone Safari の日付入力は最小幅が広く、列からはみ出して重なる。列に収める */
-.date-range input {
-  width: 100%;
-  min-width: 0;
-}
-
 /* 狭い幅では、2つ並べずに縦に1列 */
 @media (max-width: 359px) {
   .date-range {

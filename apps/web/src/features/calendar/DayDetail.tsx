@@ -13,13 +13,11 @@ import {
   type PlanTime,
   type SquadDay,
 } from '@kyudo/core';
-import { useState } from 'react';
-import { dateWithWeekday } from '../../lib/format.ts';
+import { useState, type ReactNode } from 'react';
 import type { Home } from '../../lib/home.ts';
 import { useAction, type RunAction } from '../../lib/useAction.ts';
 import { KomaChangeForm } from '../notice/KomaChange.tsx';
 import { NoticeForm } from '../notice/NoticeForm.tsx';
-import { DaySheet } from './DaySheet.tsx';
 import { KomaCard, NoticeCard } from './SentCard.tsx';
 import { SquadCard } from './SquadCard.tsx';
 
@@ -28,7 +26,6 @@ const KINDS = Object.keys(NOTICE_KIND_LABELS) as NoticeKind[];
 const planText = (plan: PlanTime) => `${PART_LABELS[plan.part]} ${plan.deadline}`;
 
 type DayDetailProps = {
-  open: boolean;
   day: CalendarDay;
   approved: boolean;
   notice: NoticeDay | undefined;
@@ -41,13 +38,33 @@ type DayDetailProps = {
   today: string;
   onChanged: (home: Home) => void;
   onSquadChanged: () => void;
-  onClose: () => void;
 };
 
-/** 日付を押したときのシート。これからの日は連絡・申請、終わった日は結果と罰 */
+/** 前後半を変えた日は「変更前 → 変更後」。そのほかは、集合の区分と時刻 */
+export function DaySubtitle({
+  day,
+  koma,
+}: {
+  day: CalendarDay;
+  koma: KomaRequestDay | undefined;
+}): ReactNode {
+  const request = koma?.request && koma.request.state !== 'rejected' ? koma.request : null;
+  const changed = request && koma?.choices.find((choice) => choice.kind === request.kind);
+  if (koma && changed) {
+    return (
+      <>
+        {planText(koma.base)}集合 → <b className="sheet-changed">{planText(changed)}</b>
+      </>
+    );
+  }
+  return day.plan
+    ? `${day.plan.event?.title ?? PART_LABELS[day.plan.part]} ${day.plan.deadline}集合`
+    : null;
+}
+
+/** 押した日の「自分の出欠」。これからの日は連絡・申請、終わった日は結果と罰 */
 export function DayDetail(props: DayDetailProps) {
   const {
-    open,
     day,
     approved,
     notice,
@@ -59,26 +76,13 @@ export function DayDetail(props: DayDetailProps) {
     today,
     onChanged,
     onSquadChanged,
-    onClose,
   } = props;
   const action = useAction();
   const run: RunAction = (name, params) =>
     action.run<{ home: Home }>(name, params, ({ home }) => onChanged(home));
 
-  // 前後半を変えた日は「変更前 → 変更後」
-  const request = koma?.request && koma.request.state !== 'rejected' ? koma.request : null;
-  const changed = request && koma?.choices.find((choice) => choice.kind === request.kind);
-  const subtitle =
-    koma && changed ? (
-      <>
-        {planText(koma.base)}集合 → <b className="sheet-changed">{planText(changed)}</b>
-      </>
-    ) : day.plan ? (
-      `${day.plan.event?.title ?? PART_LABELS[day.plan.part]} ${day.plan.deadline}集合`
-    ) : undefined;
-
   return (
-    <DaySheet open={open} title={dateWithWeekday(day.date)} subtitle={subtitle} onClose={onClose}>
+    <>
       {day.tap === 'edit' && (
         <EditBody
           date={day.date}
@@ -94,13 +98,16 @@ export function DayDetail(props: DayDetailProps) {
       {day.tap === 'later' && (
         <p className="sheet-note">{approved ? 'まだ連絡できません' : '承認されると連絡できます'}</p>
       )}
+      {day.tap === null && squads.length === 0 && (
+        <p className="day-none">連絡や記録はありません</p>
+      )}
       {squads.map((squad) => (
         <SquadCard key={squad.id} day={squad} today={today} onChanged={onSquadChanged} />
       ))}
       {squads.some((squad) => !squad.mine) && (
         <p className="sheet-note">団体メンバーの練習です。あなたの出欠には関係ありません。</p>
       )}
-    </DaySheet>
+    </>
   );
 }
 

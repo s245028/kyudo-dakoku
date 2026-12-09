@@ -582,16 +582,41 @@ button.text-button {
   font-size: 13px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .day-summary {
-    animation: none;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .day-summary {
+  animation: none;
+}
 
-  .summary-tag {
-    transition: none;
-  }
+:where(:root.lite-reduce) .summary-tag {
+  transition: none;
 }
 
 button.import-button + .summary-card {
   margin-top: 14px;
+}
+
+/* スワイプで隣に見える日の、見るだけの記録 */
+.day-preview-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.day-preview-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.day-preview-list dt {
+  font-weight: 700;
+}
+
+.day-preview-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,7 +1,9 @@
 /* 出欠タブ：カレンダーと、日付を押したときのシート */
 .seg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* ボタンの数だけ横に並べる（2つでも3つでも1列） */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-control);
@@ -21,7 +23,7 @@
 
 .seg button.seg-current {
   background: var(--green);
-  box-shadow: 0 2px 6px rgb(31 90 64 / 35%);
+  box-shadow: var(--shadow-chip);
   color: #fff;
 }
 
@@ -113,22 +115,18 @@ button.cal-cell:not(.cal-tappable) {
 }
 
 .cal-cell.cal-fill-present {
-  border-color: var(--fill-present);
-  background: var(--fill-present);
-  color: #fff;
-  opacity: 1;
+  border-color: var(--cal-present-line);
+  background: var(--cal-present-bg);
 }
 
 .cal-cell.cal-fill-late {
-  border-color: #d3b13f;
-  background: var(--fill-late);
-  opacity: 1;
+  border-color: var(--cal-late-line);
+  background: var(--cal-late-bg);
 }
 
 .cal-cell.cal-fill-absent {
-  border-color: #a39d92;
-  background: var(--fill-absent);
-  opacity: 1;
+  border-color: var(--cal-absent-line);
+  background: var(--cal-absent-bg);
 }
 
 .cal-date {
@@ -151,9 +149,17 @@ button.cal-cell:not(.cal-tappable) {
   position: absolute;
   right: 5px;
   bottom: 3px;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   line-height: 1;
+}
+
+.cal-fill-late .cal-mark {
+  color: var(--cal-late-mark);
+}
+
+.cal-fill-absent .cal-mark {
+  color: var(--cal-absent-mark);
 }
 
 /* 罰の印はこの1種類だけ */
@@ -264,18 +270,20 @@ button.cal-cell:not(.cal-tappable) {
 }
 
 .cal-legend-fill.cal-fill-present {
-  background: var(--fill-present);
-  color: #fff;
+  border: 1px solid var(--cal-present-line);
+  background: var(--cal-present-bg);
 }
 
 .cal-legend-fill.cal-fill-late {
-  background: var(--fill-late);
-  color: var(--ink);
+  border: 1px solid var(--cal-late-line);
+  background: var(--cal-late-bg);
+  color: var(--cal-late-mark);
 }
 
 .cal-legend-fill.cal-fill-absent {
-  background: var(--fill-absent);
-  color: var(--ink);
+  border: 1px solid var(--cal-absent-line);
+  background: var(--cal-absent-bg);
+  color: var(--cal-absent-mark);
 }
 
 /* 日付を押したときのシートの中身（外枠は overlay.css） */
@@ -614,4 +622,535 @@ button.sent-button-red-fill {
 .cal-squad-item {
   display: grid;
   gap: 1px;
+}
+
+/* 週ごとの行。期間の帯は、その週のマスの上に出す */
+.cal-week + .cal-week {
+  margin-top: 4px;
+}
+
+.cal-periods {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 4px;
+}
+
+.cal-period-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-period {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.cal-period b {
+  font-weight: 800;
+}
+
+.cal-period-dates {
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-period-selection {
+  background: linear-gradient(90deg, var(--cal-selection-from), var(--cal-selection-to));
+  color: var(--cal-selection-ink);
+}
+
+.cal-period-training {
+  background: linear-gradient(90deg, var(--cal-training-from), var(--cal-training-to));
+  color: var(--cal-training-ink);
+}
+
+/* 期間の始まりの端だけ、濃くする */
+.cal-period-selection:not(.cal-open-left) {
+  border-left: 4px solid var(--cal-selection-edge);
+}
+
+.cal-period-training:not(.cal-open-left) {
+  border-left: 4px solid var(--cal-training-edge);
+}
+
+/* 前の週・次の週へ続く端は、四角にして、ふわっと消す */
+.cal-open-left {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 20px);
+}
+
+.cal-open-right {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  mask-image: linear-gradient(270deg, transparent, #000 20px);
+}
+
+.cal-open-left.cal-open-right {
+  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+.cal-period-more {
+  justify-self: end;
+  color: var(--sub);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cal-from-0 {
+  grid-column-start: 1;
+}
+
+.cal-to-0 {
+  grid-column-end: 2;
+}
+
+.cal-from-1 {
+  grid-column-start: 2;
+}
+
+.cal-to-1 {
+  grid-column-end: 3;
+}
+
+.cal-from-2 {
+  grid-column-start: 3;
+}
+
+.cal-to-2 {
+  grid-column-end: 4;
+}
+
+.cal-from-3 {
+  grid-column-start: 4;
+}
+
+.cal-to-3 {
+  grid-column-end: 5;
+}
+
+.cal-from-4 {
+  grid-column-start: 5;
+}
+
+.cal-to-4 {
+  grid-column-end: 6;
+}
+
+.cal-from-5 {
+  grid-column-start: 6;
+}
+
+.cal-to-5 {
+  grid-column-end: 7;
+}
+
+.cal-from-6 {
+  grid-column-start: 7;
+}
+
+.cal-to-6 {
+  grid-column-end: 8;
+}
+
+/* 部の予定：マスの左下の小さな点と、大会の札 */
+.cal-dots {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  display: flex;
+  gap: 3px;
+}
+
+.cal-dot {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+}
+
+.cal-dot-event {
+  background: var(--cal-dot-event);
+}
+
+.cal-dot-squad {
+  border-color: var(--cal-dot-squad-line);
+  background: var(--cal-dot-squad-bg);
+}
+
+.cal-dot-rest {
+  border-color: var(--cal-dot-rest-line);
+  background: var(--surface);
+}
+
+.cal-tournament {
+  overflow: hidden;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--cal-tournament-bg);
+  color: var(--cal-tournament-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 下の欄に中身を出している日 */
+.cal-cell.cal-selected {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+}
+
+/* 自分の出欠・部の予定を出す／消すチップ（両方オフにはできない） */
+.layer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.layer-chips .chip {
+  min-height: 36px;
+  margin: 0;
+}
+
+/* 凡例（自分／部の予定の2行） */
+.cal-legend-head {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cal-legend .cal-dot,
+.cal-legend .cal-tournament {
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.cal-legend-line {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 3px;
+}
+
+.cal-legend-selection {
+  background: var(--cal-selection-edge);
+}
+
+.cal-legend-training {
+  background: var(--cal-training-edge);
+}
+
+/* 押した日の欄：カレンダーのすぐ下（PC は右） */
+.day-panel {
+  margin-top: 14px;
+  padding: 14px 16px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.day-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.day-panel-state {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.day-panel-head {
+  margin: 14px 0 6px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.day-none {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.day-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-left: 4px solid var(--cal-dot-rest-line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.day-row-name {
+  font-weight: 700;
+}
+
+.day-row-tag {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.day-row-detail {
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-row-event {
+  border-left-color: var(--cal-dot-event);
+}
+
+.day-row-squad {
+  border-left-color: var(--cal-dot-squad-line);
+}
+
+.day-row-tournament {
+  border-left-color: var(--cal-tournament-bg);
+}
+
+.day-row-selection {
+  border-left-color: var(--cal-selection-edge);
+}
+
+.day-row-training {
+  border-left-color: var(--cal-training-edge);
+}
+
+/* 選考期間中の終わった日の、自分の記録 */
+.day-record {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  align-items: baseline;
+  margin: 4px 0 0;
+}
+
+.day-record dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.day-record dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-record b {
+  font-size: 18px;
+}
+
+.day-record-rate,
+.day-record-rest {
+  margin-left: 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.day-record .day-record-bar {
+  grid-column: 1 / -1;
+}
+
+.day-record progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cal-selection-to);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.day-record progress::-webkit-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-selection-to);
+}
+
+.day-record progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--cal-selection-edge);
+}
+
+.day-record progress::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-selection-edge);
+}
+
+/* PC：カレンダーの右に、押した日の欄を並べる */
+@media (min-width: 900px) {
+  .attendance-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .attendance-split .day-panel {
+    margin-top: 12px;
+  }
+}
+
+/* 次の大会のカード：深い茶金。模様はなし */
+.next-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 18px;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  margin: 12px 0 0;
+  padding: 14px 18px 12px;
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    var(--cal-card-from),
+    var(--cal-card-mid),
+    var(--cal-card-to)
+  );
+  box-shadow: var(--shadow-2);
+  color: var(--cal-card-ink);
+  text-align: left;
+}
+
+.next-card small {
+  color: var(--cal-card-sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.next-card b {
+  font-weight: 800;
+}
+
+.next-card-arrow {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  color: var(--cal-card-sub);
+  font-size: 18px;
+}
+
+.next-card-count {
+  display: grid;
+}
+
+.next-card-count b {
+  font-size: 40px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.next-card-count b small {
+  margin-left: 2px;
+  font-size: 16px;
+}
+
+.next-card-count .next-card-today {
+  font-size: 30px;
+}
+
+.next-card-name {
+  display: grid;
+}
+
+.next-card-name b {
+  font-size: 20px;
+}
+
+.next-card-training {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cal-card-line);
+  color: var(--cal-card-sub);
+  font-size: 12px;
+}
+
+.next-card-training progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cal-card-track);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.next-card-training progress::-webkit-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-card-track);
+}
+
+.next-card-training progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--cal-card-fill);
+}
+
+.next-card-training progress::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-card-fill);
+}
+
+.next-card-training span:last-child {
+  text-align: right;
+}
+
+/* スワイプで見える隣の月の見出し */
+.cal-face-title {
+  margin: 10px 0 8px;
+  font-size: 17px;
+  text-align: center;
+}
+
+/* 左がふわっと消える帯は、消える分だけ字を右へ寄せる */
+.cal-open-left {
+  padding-left: 22px;
+}
+
+/* 凡例の1項目（印と名前）は、途中で折り返さない */
+.cal-legend-item {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.cal-legend-head {
+  flex: none;
 }

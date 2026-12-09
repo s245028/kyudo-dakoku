@@ -51,7 +51,7 @@
   height: var(--switch-knob);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  box-shadow: var(--shadow-knob);
   content: '';
   transition: transform var(--motion-base) var(--ease-out);
 }

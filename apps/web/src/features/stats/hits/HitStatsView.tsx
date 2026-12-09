@@ -73,10 +73,21 @@ export function HitStatsView({
             canPrev={viewKeys.indexOf(view) > 0}
             canNext={viewKeys.indexOf(view) < viewKeys.length - 1}
             onStep={(step) => setView(viewKeys[viewKeys.indexOf(view) + step] ?? view)}
-          >
-            {view === 'trend' && <HitTrend days={inPeriod} period={period} filter={filter} />}
-            {view === 'member' && <HitMembers days={inPeriod} filter={filter} members={members} />}
-          </SwipePager>
+            neighbors="onDrag"
+            renderFace={(offset) => {
+              const shown = viewKeys[viewKeys.indexOf(view) + offset];
+              return (
+                <>
+                  {shown === 'trend' && (
+                    <HitTrend days={inPeriod} period={period} filter={filter} />
+                  )}
+                  {shown === 'member' && (
+                    <HitMembers days={inPeriod} filter={filter} members={members} />
+                  )}
+                </>
+              );
+            }}
+          />
           <ol className="stats-notes">
             <li>的中率は、的中数の合計を射数の合計で割った値。</li>
             <li>「練習」は射込みと自練の合計。</li>

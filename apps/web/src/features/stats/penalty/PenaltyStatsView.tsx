@@ -70,11 +70,20 @@ export function PenaltyStatsView({
             canPrev={viewKeys.indexOf(view) > 0}
             canNext={viewKeys.indexOf(view) < viewKeys.length - 1}
             onStep={(step) => setView(viewKeys[viewKeys.indexOf(view) + step] ?? view)}
-          >
-            {view === 'trend' && <PenaltyTrend trend={stats.trend} unit={stats.unit} />}
-            {view === 'reason' && <ReasonTable reasons={stats.byReason} />}
-            {view === 'member' && <MemberTable byMember={stats.byMember} members={data.members} />}
-          </SwipePager>
+            neighbors="onDrag"
+            renderFace={(offset) => {
+              const shown = viewKeys[viewKeys.indexOf(view) + offset];
+              return (
+                <>
+                  {shown === 'trend' && <PenaltyTrend trend={stats.trend} unit={stats.unit} />}
+                  {shown === 'reason' && <ReasonTable reasons={stats.byReason} />}
+                  {shown === 'member' && (
+                    <MemberTable byMember={stats.byMember} members={data.members} />
+                  )}
+                </>
+              );
+            }}
+          />
           <ol className="stats-notes">
             <li>つけた数は、期間内の日付の罰の基本の数。取り消した罰は含まない。</li>
             <li>消化した数は、期間より前の罰の分も含む。</li>
