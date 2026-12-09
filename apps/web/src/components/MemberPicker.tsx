@@ -59,7 +59,7 @@ export function MemberPicker({
   }
 
   return (
-    <div className="member-picker">
+    <div className="member-picker" data-no-swipe>
       <label>
         {label}
         <input
