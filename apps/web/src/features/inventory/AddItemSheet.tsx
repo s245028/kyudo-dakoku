@@ -3,14 +3,18 @@ import {
   ADD_REASONS,
   circledNumber,
   nameCandidates,
+  defaultSectionFor,
   nextUnitNo,
   normalizeItemName,
+  sectionPathLabels,
+  stocksElsewhere,
   type AddReason,
   type InventoryItem,
   type InventorySnapshot,
 } from '@kyudo/core';
 import { useState } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
+import { ElsewhereConfirm, ZeroPlaceNote } from './Elsewhere.tsx';
 import { NumberInput } from './NumberInput.tsx';
 import { SectionPicker } from './SectionPicker.tsx';
 import { stockSummary } from './inventoryView.ts';
@@ -42,6 +46,7 @@ export function AddItemSheet({
   const [amount, setAmount] = useState(1);
   const [unit, setUnit] = useState('');
   const [sectionId, setSectionId] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const typed = name.trim();
   const candidates =
     existing || typed === ''
@@ -82,13 +87,19 @@ export function AddItemSheet({
     .sort((a, b) => b.n - a.n)
     .map((entry) => entry.id);
   const suggested = (here.length > 0 ? here : popular).slice(0, SUGGESTED_MAX);
+  const labels = sectionPathLabels(snapshot);
+  const elsewhere =
+    existing !== null &&
+    existing.tracking !== 'single' &&
+    sectionId !== null &&
+    stocksElsewhere(snapshot.stocks, existing.id, sectionId).stocked.length > 0;
   const missing = !sectionId
     ? '置く場所（棚は番号まで）を選んでください。'
     : !existing && typed === ''
       ? '名前を入れてください。'
       : '';
 
-  function submit() {
+  function submit(others: 'keep' | 'clear' = 'keep') {
     if (!sectionId) return;
     const entry =
       kind === 'count' ? { qty: amount } : kind === 'single' ? { count: amount } : { level: 'ok' };
@@ -97,6 +108,7 @@ export function AddItemSheet({
       {
         sectionId,
         reason,
+        others,
         entry: {
           itemId: existing?.id ?? null,
           name: existing?.name ?? typed,
@@ -109,6 +121,7 @@ export function AddItemSheet({
         setExisting(null);
         setName('');
         setAmount(1);
+        setAsking(false);
         onClose();
       },
     );
@@ -135,7 +148,14 @@ export function AddItemSheet({
           <ul className="inventory-candidates" aria-label="同じ名前の候補">
             {candidates.map((item) => (
               <li key={item.id}>
-                <button type="button" onClick={() => setExisting(item)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExisting(item);
+                    setSectionId(defaultSectionFor(snapshot.stocks, item.id));
+                    setAsking(false);
+                  }}
+                >
                   {item.name}（今 {stockSummary(item, snapshot)}）
                 </button>
               </li>
@@ -193,13 +213,27 @@ export function AddItemSheet({
           </label>
         )}
         <p className="inventory-label">置く場所</p>
+        {kind === 'level' && (
+          <p className="inventory-note">残量の物は、選んだ場所が「ある」になります。</p>
+        )}
         <SectionPicker
           key={existing?.id ?? 'new'}
           layout={snapshot}
           value={sectionId}
-          onChange={setSectionId}
+          onChange={(id) => {
+            setSectionId(id);
+            setAsking(false);
+          }}
           suggested={suggested}
         />
+        {existing && (
+          <ZeroPlaceNote
+            item={existing}
+            stocks={snapshot.stocks}
+            sectionId={sectionId}
+            labels={labels}
+          />
+        )}
         <p className="inventory-label">どうして</p>
         <div className="inventory-chips" role="group" aria-label="足す理由">
           {ADD_REASONS.map((value) => (
@@ -216,13 +250,25 @@ export function AddItemSheet({
         <p className="inventory-hint">
           足した人と日時は記録に残り、副務の画面に「新しく足された物」として出る。
         </p>
-        <button
-          type="button"
-          disabled={sending || !sectionId || (!existing && typed === '')}
-          onClick={submit}
-        >
-          足す
-        </button>
+        {asking && existing && sectionId ? (
+          <ElsewhereConfirm
+            item={existing}
+            stocks={snapshot.stocks}
+            sectionId={sectionId}
+            labels={labels}
+            disabled={sending}
+            onChoose={submit}
+            onBack={() => setAsking(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            disabled={sending || !sectionId || (!existing && typed === '')}
+            onClick={() => (elsewhere ? setAsking(true) : submit())}
+          >
+            足す
+          </button>
+        )}
         {missing !== '' && <p className="inventory-hint">{missing}</p>}
       </div>
     </Sheet>
