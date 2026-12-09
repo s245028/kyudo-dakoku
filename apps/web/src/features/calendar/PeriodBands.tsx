@@ -1,5 +1,8 @@
 import { shortDate, type WeekBands } from '@kyudo/core';
 
+/** 日付まで書くには、帯がこの列の数（4列）以上ないと、文字がはみ出して読めない。短い帯は名前だけにする（日付は、押した日の欄に出る） */
+const DATES_MIN_COLS = 4;
+
 /** 帯が始まる列・終わる列（0 から 6）。CSS の `.cal-from-N` `.cal-to-N` が、グリッドの位置を決める */
 const classOf = (band: WeekBands['bands'][number]) =>
   [
@@ -22,7 +25,7 @@ export function PeriodBands({ week }: { week: WeekBands }) {
         <div key={`${band.kind}|${band.from}`} className="cal-period-row">
           <span className={classOf(band)}>
             <b>{band.name}</b>
-            {band.startsHere && (
+            {band.startsHere && band.endCol - band.startCol + 1 >= DATES_MIN_COLS && (
               <span className="cal-period-dates">
                 {shortDate(band.from)}〜{shortDate(band.to)}
               </span>

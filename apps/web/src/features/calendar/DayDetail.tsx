@@ -98,6 +98,9 @@ export function DayDetail(props: DayDetailProps) {
       {day.tap === 'later' && (
         <p className="sheet-note">{approved ? 'まだ連絡できません' : '承認されると連絡できます'}</p>
       )}
+      {day.tap === null && squads.length === 0 && (
+        <p className="day-none">連絡や記録はありません</p>
+      )}
       {squads.map((squad) => (
         <SquadCard key={squad.id} day={squad} today={today} onChanged={onSquadChanged} />
       ))}

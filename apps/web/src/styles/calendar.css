@@ -1137,3 +1137,20 @@ button.sent-button-red-fill {
   font-size: 17px;
   text-align: center;
 }
+
+/* 左がふわっと消える帯は、消える分だけ字を右へ寄せる */
+.cal-open-left {
+  padding-left: 22px;
+}
+
+/* 凡例の1項目（印と名前）は、途中で折り返さない */
+.cal-legend-item {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.cal-legend-head {
+  flex: none;
+}
