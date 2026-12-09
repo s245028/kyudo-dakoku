@@ -838,3 +838,197 @@ describe('番号は使い回さない（⑨）', () => {
     ]);
   });
 });
+
+describe('「買った」で在庫に足す', () => {
+  type Stocks = { itemId: string; sectionId: string; qty: number | null; level: string | null }[];
+  type Shop = {
+    id: string;
+    itemId: string | null;
+    boughtAt: string | null;
+    boughtCleared: string[];
+  }[];
+  const read = async () => (await snapshot(vice)) as unknown as { stocks: Stocks; shopping: Shop };
+  const listed = async (itemId: string) => {
+    await ok(member, 'inventory-shopping-add', { itemId });
+    const data = await read();
+    return data.shopping.find((entry) => entry.itemId === itemId && entry.boughtAt === null)!.id;
+  };
+  const stockAt = async (itemId: string, sectionId: string) =>
+    (await read()).stocks.find((stock) => stock.itemId === itemId && stock.sectionId === sectionId);
+
+  it('個数の物：区画の数に足す。行がない区画には新しく作る。副務と管理者だけ', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    await sql`update public.inventory_stocks set qty = 3 where item_id = ${string.id}`;
+    const id = await listed(string.id);
+    await refused(member, 'inventory-bought', {
+      id,
+      amount: '5本',
+      sectionId: sections[0],
+      qty: 5,
+    });
+    await refused(treasurer, 'inventory-bought', {
+      id,
+      amount: '5本',
+      sectionId: sections[0],
+      qty: 5,
+    });
+    await ok(vice, 'inventory-bought', { id, amount: '5本', sectionId: sections[0], qty: 5 });
+    expect((await stockAt(string.id, sections[0]!))?.qty).toBe(8);
+    // 行がない区画には、新しく行ができる
+    const again = await listed(string.id);
+    await ok(vice, 'inventory-bought', {
+      id: again,
+      amount: '2本',
+      sectionId: sections[2],
+      qty: 2,
+    });
+    expect((await stockAt(string.id, sections[2]!))?.qty).toBe(2);
+  });
+
+  it('登録している備品は、置いた場所と数がないと断られ、記録も「買った」にならない', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    const id = await listed(string.id);
+    await refused(vice, 'inventory-bought', { id, amount: '5本', qty: 5 });
+    await refused(vice, 'inventory-bought', { id, amount: '', sectionId: sections[0] });
+    const data = await read();
+    expect(data.shopping.find((entry) => entry.id === id)?.boughtAt).toBeNull();
+    expect((await stockAt(string.id, sections[0]!))?.qty).toBe(6);
+  });
+
+  it('残量の物：選んだ区画が「ある」に戻り、リストに残らない。数は聞かない', async () => {
+    await confirmedStocktake();
+    const powder = await itemNamed('ぎり粉');
+    await ok(member, 'inventory-use', { itemId: powder.id, level: 'low' });
+    const data = await read();
+    const id = data.shopping.find(
+      (entry) => entry.itemId === powder.id && entry.boughtAt === null,
+    )!.id;
+    await ok(vice, 'inventory-bought', { id, amount: '', sectionId: sections[0], memo: '大袋1つ' });
+    expect((await stockAt(powder.id, sections[0]!))?.level).toBe('ok');
+    const after = await read();
+    expect(
+      after.shopping.filter((entry) => entry.itemId === powder.id && entry.boughtAt === null),
+    ).toHaveLength(0);
+  });
+
+  it('登録していない物：在庫は変わらず、記録だけ残る', async () => {
+    await confirmedStocktake();
+    await ok(member, 'inventory-shopping-add', { name: 'ポスター' });
+    const before = (await read()).stocks.length;
+    const entry = (await read()).shopping.find((row) => row.itemId === null)!;
+    await ok(vice, 'inventory-bought', { id: entry.id, amount: '3枚', memo: '文具店' });
+    expect((await read()).stocks).toHaveLength(before);
+    expect((await read()).shopping.find((row) => row.id === entry.id)?.boughtAt).not.toBeNull();
+  });
+
+  it('1点物は、番号を続けて振る（使い回さない）', async () => {
+    await confirmedStocktake();
+    const glove = await itemNamed('ゆがけ');
+    const id = await listed(glove.id);
+    await ok(vice, 'inventory-bought', { id, amount: '1点', sectionId: sections[1], qty: 1 });
+    const nos = (await snapshot(vice))!.units.map((unit) => unit.no);
+    expect(nos).toEqual([1, 2, 3]);
+  });
+
+  it('買った数が少ないと、まだ目安を下回っていて、またリストに入る', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    await sql`update public.inventory_stocks set qty = 1 where item_id = ${string.id}`;
+    const id = await listed(string.id);
+    await ok(vice, 'inventory-bought', { id, amount: '1本', sectionId: sections[0], qty: 1 });
+    const data = await read();
+    expect(
+      data.shopping.some((entry) => entry.itemId === string.id && entry.boughtAt === null),
+    ).toBe(true);
+  });
+
+  describe('今ある場所と違う場所に置く', () => {
+    it('ゼロの区画しかない物：新しい区画に足し、ゼロの区画の行は残る', async () => {
+      await confirmedStocktake();
+      const string = await itemNamed('弦');
+      await sql`update public.inventory_stocks set qty = 0 where item_id = ${string.id}`;
+      const id = await listed(string.id);
+      await ok(vice, 'inventory-bought', { id, amount: '4本', sectionId: sections[1], qty: 4 });
+      expect((await stockAt(string.id, sections[0]!))?.qty).toBe(0);
+      expect((await stockAt(string.id, sections[1]!))?.qty).toBe(4);
+    });
+
+    it('在庫がある区画とは別の区画：両方に出て、合計になる', async () => {
+      await confirmedStocktake();
+      const string = await itemNamed('弦');
+      const id = await listed(string.id);
+      await ok(vice, 'inventory-bought', { id, amount: '2本', sectionId: sections[1], qty: 2 });
+      expect((await stockAt(string.id, sections[0]!))?.qty).toBe(6);
+      expect((await stockAt(string.id, sections[1]!))?.qty).toBe(2);
+    });
+
+    it('残量の物：「使い切った」は前の区画が「ない」になり、記録に残る。「まだ残っている」は両方に出る', async () => {
+      await confirmedStocktake();
+      const powder = await itemNamed('ぎり粉');
+      await sql`update public.inventory_stocks set level = 'low' where item_id = ${powder.id}`;
+      const id = await listed(powder.id);
+      await ok(vice, 'inventory-bought', {
+        id,
+        amount: '',
+        sectionId: sections[1],
+        others: 'clear',
+      });
+      expect((await stockAt(powder.id, sections[0]!))?.level).toBe('out');
+      expect((await stockAt(powder.id, sections[1]!))?.level).toBe('ok');
+      const done = (await read()).shopping.find((entry) => entry.id === id);
+      expect(done?.boughtCleared).toEqual([sections[0]]);
+
+      await sql`update public.inventory_stocks set level = 'low' where section_id = ${sections[1]!}`;
+      const keep = await listed(powder.id);
+      await ok(vice, 'inventory-bought', {
+        id: keep,
+        amount: '',
+        sectionId: sections[2],
+        others: 'keep',
+      });
+      expect((await stockAt(powder.id, sections[1]!))?.level).toBe('low');
+      expect((await stockAt(powder.id, sections[2]!))?.level).toBe('ok');
+    });
+
+    it('「使い切った」でも、棚卸で鍵のかかった前の区画は変えない（断る）', async () => {
+      await confirmedStocktake();
+      const powder = await itemNamed('ぎり粉');
+      const id = await listed(powder.id);
+      await ok(vice, 'inventory-stocktake-start');
+      await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+      await refused(vice, 'inventory-bought', {
+        id,
+        amount: '',
+        sectionId: sections[1],
+        others: 'clear',
+      });
+      expect((await stockAt(powder.id, sections[0]!))?.level).toBe('ok');
+      expect((await read()).shopping.find((entry) => entry.id === id)?.boughtAt).toBeNull();
+    });
+
+    it('「備品を足す」でも同じに動く（残量の「使い切った」）', async () => {
+      await confirmedStocktake();
+      const powder = await itemNamed('ぎり粉');
+      await ok(member, 'inventory-add-item', {
+        sectionId: sections[1],
+        reason: 'bought',
+        others: 'clear',
+        entry: { itemId: powder.id, name: 'ぎり粉', tracking: 'level', level: 'ok' },
+      });
+      expect((await stockAt(powder.id, sections[0]!))?.level).toBe('out');
+      expect((await stockAt(powder.id, sections[1]!))?.level).toBe('ok');
+    });
+  });
+
+  it('買い足しただけの物は「新しく足された物」に出ない（足した理由は変わらない）', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    const id = await listed(string.id);
+    await ok(vice, 'inventory-bought', { id, amount: '2本', sectionId: sections[0], qty: 2 });
+    const [row] = await sql<{ add_reason: string }[]>`
+      select add_reason from public.inventory_items where id = ${string.id}`;
+    expect(row?.add_reason).toBe('stocktake');
+  });
+});
