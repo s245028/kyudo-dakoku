@@ -10,6 +10,7 @@ import {
   normalizeItemName,
   SHELF_MAX_COLS,
   SHELF_MAX_ROWS,
+  visibleStocks,
   sectionLabels,
   STOCK_LEVELS,
   TRACKING_LABELS,
@@ -85,7 +86,7 @@ function itemsRows(snapshot: InventorySnapshot) {
       }
       continue;
     }
-    const stocks = snapshot.stocks.filter((stock) => stock.itemId === item.id);
+    const stocks = visibleStocks(snapshot.stocks).filter((stock) => stock.itemId === item.id);
     if (stocks.length === 0) rows.push([...head, '', null, '', null, '']);
     for (const stock of stocks) {
       rows.push([

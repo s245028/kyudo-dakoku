@@ -5,7 +5,11 @@ import {
   circledNumber,
   defaultDueDate,
   duplicateNameGroups,
+  defaultSectionFor,
   frequentItems,
+  isEmptyStock,
+  stocksElsewhere,
+  visibleStocks,
   frequentSwitchNotice,
   itemDeleteBlock,
   type FrequentMode,
@@ -473,6 +477,18 @@ describe('CSV', () => {
     today: '2026-12-09',
   };
 
+  it('書き出す：ほかに在庫がある区画があれば、ゼロの区画は出さない', () => {
+    const withZero = {
+      ...snapshot,
+      stocks: [...snapshot.stocks, { itemId: 'i1', sectionId: 'c1', qty: 0, level: null }],
+    };
+    const lines = inventoryCsv('items', withZero)
+      .split('\n')
+      .filter((line) => line.startsWith('弦'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('倉庫,3');
+  });
+
   it('書き出す：備品と在庫・置き場所・貸出中', () => {
     expect(inventoryCsv('items', snapshot)).toContain('弦,消耗品,個数で,本,5,倉庫,3');
     expect(inventoryCsv('items', snapshot)).toContain(
@@ -621,5 +637,61 @@ describe('棚卸：前回と違う物', () => {
       [2, 'missing'],
       [3, 'added'],
     ]);
+  });
+});
+
+describe('ゼロの区画の隠し方', () => {
+  const stock = (
+    itemId: string,
+    sectionId: string,
+    qty: number | null,
+    level: 'ok' | 'low' | 'out' | null = null,
+  ) => ({
+    itemId,
+    sectionId,
+    qty,
+    level,
+  });
+
+  it('個数0・残量「ない」がゼロ', () => {
+    expect(isEmptyStock(stock('i', 's', 0))).toBe(true);
+    expect(isEmptyStock(stock('i', 's', null, 'out'))).toBe(true);
+    expect(isEmptyStock(stock('i', 's', 3))).toBe(false);
+    expect(isEmptyStock(stock('i', 's', null, 'low'))).toBe(false);
+  });
+
+  it('ほかに在庫がある区画があれば、ゼロの区画を隠す（備品ごと）', () => {
+    const rows = [stock('a', 's1', 0), stock('a', 's2', 5), stock('b', 's1', 0)];
+    expect(visibleStocks(rows).map((row) => `${row.itemId}${row.sectionId}`)).toEqual([
+      'as2',
+      'bs1',
+    ]);
+  });
+
+  it('全部ゼロなら、そのまま出す', () => {
+    const rows = [stock('a', 's1', 0), stock('a', 's2', 0)];
+    expect(visibleStocks(rows)).toHaveLength(2);
+    expect(
+      visibleStocks([stock('c', 's1', null, 'out'), stock('c', 's2', null, 'low')]),
+    ).toHaveLength(1);
+  });
+
+  it('別の区画の在庫：在庫があるものとゼロのものに分ける', () => {
+    const rows = [
+      stock('a', 's1', 3),
+      stock('a', 's2', 0),
+      stock('a', 's3', 2),
+      stock('b', 's9', 4),
+    ];
+    const other = stocksElsewhere(rows, 'a', 's3');
+    expect(other.stocked.map((row) => row.sectionId)).toEqual(['s1']);
+    expect(other.empty.map((row) => row.sectionId)).toEqual(['s2']);
+  });
+
+  it('置き場所の初期値：1つならそこ、いくつもあればゼロの区画、なければ決めない', () => {
+    expect(defaultSectionFor([stock('a', 's1', 3)], 'a')).toBe('s1');
+    expect(defaultSectionFor([stock('a', 's1', 3), stock('a', 's2', 0)], 'a')).toBe('s2');
+    expect(defaultSectionFor([stock('a', 's1', 3), stock('a', 's2', 1)], 'a')).toBeNull();
+    expect(defaultSectionFor([], 'a')).toBeNull();
   });
 });

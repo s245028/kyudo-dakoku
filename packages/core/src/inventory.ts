@@ -478,6 +478,49 @@ export function itemTotal(
     .reduce((sum, stock) => sum + (stock.qty ?? 0), 0);
 }
 
+/** 在庫がゼロの区画（個数0・残量「ない」）。行は消さずに残す（次に買うときの「なくなった場所に戻す」初期値に使う） */
+export function isEmptyStock(stock: Pick<InventoryStock, 'qty' | 'level'>): boolean {
+  return stock.qty === 0 || stock.level === 'out';
+}
+
+/**
+ * 表示する在庫の行。同じ備品で、ほかに在庫がある区画（個数1以上・残量「ある／少ない」）があるときは、
+ * ゼロの区画を隠す。全部ゼロのときは、どこでなくなったかがわかるよう、そのまま出す。
+ * 棚卸の画面（区画の中の一覧）では使わない（数え直しに要るため）
+ */
+export function visibleStocks<T extends Pick<InventoryStock, 'itemId' | 'qty' | 'level'>>(
+  stocks: readonly T[],
+): T[] {
+  const stocked = new Set(
+    stocks.filter((stock) => !isEmptyStock(stock)).map((stock) => stock.itemId),
+  );
+  return stocks.filter((stock) => !isEmptyStock(stock) || !stocked.has(stock.itemId));
+}
+
+/** ある区画に置くときの、ほかの区画の在庫。在庫があるもの（stocked）と、ゼロのもの（empty） */
+export function stocksElsewhere<
+  T extends Pick<InventoryStock, 'itemId' | 'sectionId' | 'qty' | 'level'>,
+>(stocks: readonly T[], itemId: string, sectionId: string | null): { stocked: T[]; empty: T[] } {
+  const others = stocks.filter((stock) => stock.itemId === itemId && stock.sectionId !== sectionId);
+  return {
+    stocked: others.filter((stock) => !isEmptyStock(stock)),
+    empty: others.filter((stock) => isEmptyStock(stock)),
+  };
+}
+
+/**
+ * 置き場所の初期値。いまある区画が1つならそこ。いくつもあるなら、在庫がゼロの区画を先に
+ * （なくなった物は、なくなった場所に戻すのが基本）。決められなければ null
+ */
+export function defaultSectionFor(
+  stocks: readonly Pick<InventoryStock, 'itemId' | 'sectionId' | 'qty' | 'level'>[],
+  itemId: string,
+): string | null {
+  const mine = stocks.filter((stock) => stock.itemId === itemId);
+  if (mine.length === 1) return mine[0]?.sectionId ?? null;
+  return mine.find((stock) => isEmptyStock(stock))?.sectionId ?? null;
+}
+
 /** 残量の物のいまの段階（区画をまたぐときはいちばんよいもの）。在庫の記録がなければ null */
 export function itemLevel(
   item: Pick<InventoryItem, 'id'>,
