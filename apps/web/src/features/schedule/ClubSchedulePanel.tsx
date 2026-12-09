@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
 import { monthNumber } from '../../lib/faceOrder.ts';
@@ -193,27 +194,6 @@ export function ClubSchedulePanel({
 
   return (
     <div className="club-schedule">
-      <div className="cal-nav">
-        <button
-          type="button"
-          aria-label="前の月"
-          disabled={month <= monthOf(addDays(today, -MONTH_RANGE * 31))}
-          onClick={() => setMonth(addMonths(month, -1))}
-        >
-          ‹
-        </button>
-        <strong>
-          {month.slice(0, 4)}年{Number(month.slice(5))}月
-        </strong>
-        <button
-          type="button"
-          aria-label="次の月"
-          disabled={month >= monthOf(addDays(today, MONTH_RANGE * 31))}
-          onClick={() => setMonth(addMonths(month, 1))}
-        >
-          ›
-        </button>
-      </div>
       {canEdit && !selecting && (
         <div className="club-schedule-tools">
           <button
@@ -228,28 +208,37 @@ export function ClubSchedulePanel({
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
-      {data && <PeriodLine selections={data.selections} />}
-      <Legend squadOnly={squadOnly} />
       <SwipePager
+        className="face-top"
         index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
         canPrev={canPrev}
         canNext={canNext}
         onStep={(step) => setMonth(addMonths(month, step))}
+        overlay={
+          <FaceArrows
+            prevLabel="前の月"
+            nextLabel="次の月"
+            canPrev={canPrev}
+            canNext={canNext}
+            onPrev={() => setMonth(addMonths(month, -1))}
+            onNext={() => setMonth(addMonths(month, 1))}
+          />
+        }
         renderFace={(offset) => {
           const shownMonth = addMonths(month, offset);
           const faceData = offset < 0 ? before.data : offset > 0 ? after.data : data;
           const faceDays = offset === 0 ? days : monthDays(shownMonth, faceData, squadOnly);
           const faceBlanks = faceDays[0] ? weekColumnOf(faceDays[0].date, weekStart) : 0;
-          const title = offset !== 0 && (
-            <h3 className="cal-face-title">
+          const title = (
+            <FaceTitle>
               {shownMonth.slice(0, 4)}年{Number(shownMonth.slice(5))}月
-            </h3>
+            </FaceTitle>
           );
           if (!faceData) {
-            return error && offset === 0 ? null : (
+            return (
               <>
                 {title}
-                <Skeleton shape="blocks" count={3} />
+                {!(error && offset === 0) && <Skeleton shape="blocks" count={3} />}
               </>
             );
           }
@@ -329,6 +318,8 @@ export function ClubSchedulePanel({
           );
         }}
       />
+      {data && <PeriodLine selections={data.selections} />}
+      <Legend squadOnly={squadOnly} />
       {selecting && (
         <div className="club-select-bar" role="region" aria-label="選んだ日">
           <p>
