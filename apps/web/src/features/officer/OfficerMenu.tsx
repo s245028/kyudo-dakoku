@@ -1,6 +1,7 @@
 import type { OfficerSection } from '@kyudo/core';
 import { useEffect, useRef, type TouchEvent } from 'react';
 import { MOTION_MS, motionMs } from '../../lib/motion.ts';
+import { revealedScroll } from '../../lib/revealPosition.ts';
 import { useExitTransition } from '../../lib/useExitTransition.ts';
 import {
   SECTION_GROUPS,
@@ -13,6 +14,22 @@ import { useTournament } from './useTournament.ts';
 
 /** 横にこれだけ動かしたら、1段目に戻る（px） */
 const SWIPE_BACK_PX = 60;
+
+/** 一覧（1つの段）の中の、開いている項目が見える位置まで、その段をスクロールする。開いている項目がなければ何もしない */
+function revealCurrent(page: HTMLElement | null) {
+  const item = page?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!page || !item) return;
+  const view = page.getBoundingClientRect();
+  const box = item.getBoundingClientRect();
+  const next = revealedScroll({
+    itemTop: box.top,
+    itemBottom: box.bottom,
+    viewTop: view.top,
+    viewBottom: view.bottom,
+    scroll: page.scrollTop,
+  });
+  if (next !== page.scrollTop) page.scrollTop = next;
+}
 
 export type MenuLevel = 'top' | 'tournament';
 
@@ -51,11 +68,15 @@ export function OfficerMenu({
   const { mounted, shown } = useExitTransition(open, motionMs(MOTION_MS.slow));
   const tournament = useTournament(today, open);
 
-  // 開いたとき・段を変えたときに、読み上げと操作の位置を、いまの段へ移す
+  // 開いたとき・段を変えたときに、読み上げと操作の位置を、いまの段へ移す。
+  // 2段目はまだ画面の外にあるので、スクロールさせずに（preventScroll）移す。させると、
+  // ブラウザが外のページを見せようと .drawer を横にスクロールし、動きと足し合わさって行き過ぎる
   useEffect(() => {
     if (!open) return;
-    if (level === 'tournament') secondPage.current?.focus();
-    else panel.current?.focus();
+    const page = level === 'tournament' ? secondPage.current : panel.current;
+    page?.focus({ preventScroll: true });
+    // 開いている項目が見える位置にする（見えていれば動かさない。動きはつけない）
+    for (const el of [panel.current, secondPage.current]) revealCurrent(el);
   }, [open, mounted, level]);
 
   useEffect(() => {
