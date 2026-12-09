@@ -52,7 +52,11 @@ export async function callFunction<T>(
     | 'penalty_board'
     | 'penalty_free_days'
     | 'published_lineups'
-    | 'lineup_day',
+    | 'lineup_day'
+    | 'inventory_snapshot'
+    | 'inventory_baseline'
+    | 'inventory_loan_log'
+    | 'inventory_usage_summary',
 ): Promise<T> {
   await ensureSession();
   const response = await supabase().rpc(name);

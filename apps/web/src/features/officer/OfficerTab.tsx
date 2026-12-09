@@ -16,6 +16,8 @@ import { SquadStatsScreen } from '../squadStats/SquadStatsScreen.tsx';
 import { isTournamentSection, SECTION_LABELS } from './sections.ts';
 import { ClubTachiSection } from '../clubTachi/ClubTachiSection.tsx';
 import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
+import { InventoryManageSection } from '../inventory/InventoryManageSection.tsx';
+import { StocktakeSection } from '../inventory/StocktakeSection.tsx';
 
 export type OfficerTabProps = {
   today: string;
@@ -32,6 +34,8 @@ export type OfficerTabProps = {
     managesSelections: boolean;
     /** 立ちの記録係か */
     recordsClubTachi: boolean;
+    /** 備品の管理（棚卸の開始・確定・置き場所など）ができるか */
+    managesInventory: boolean;
   };
   section: OfficerSection;
   settings: HomeData['settings'];
@@ -40,6 +44,8 @@ export type OfficerTabProps = {
   onOpenSection: (section: OfficerSection) => void;
   /** 一覧を、「大会」の段で開く（上の帯の「‹ 大会」） */
   onOpenTournament: () => void;
+  /** 役職メニューを開く（「‹ 役職メニュー」） */
+  onOpenMenu: () => void;
 };
 
 /** 役職のある人の画面。左上の3本線から項目を選ぶ */
@@ -56,6 +62,8 @@ export function OfficerTab(props: OfficerTabProps) {
       )}
       {/* 罰の管理と立ち順は、右に操作のボタンがある自分の見出しを持つ */}
       {props.section !== 'penalties' &&
+        props.section !== 'inventory' &&
+        props.section !== 'stocktake' &&
         props.section !== 'lineup' &&
         props.section !== 'squadLineup' && (
           <h2 className="section-title">{SECTION_LABELS[props.section]}</h2>
@@ -72,6 +80,7 @@ function SectionContent({
   settings,
   onHome,
   onOpenSection,
+  onOpenMenu,
 }: OfficerTabProps) {
   switch (section) {
     case 'notices':
@@ -136,6 +145,20 @@ function SectionContent({
       return <PracticeTimesSection />;
     case 'appSettings':
       return <AppSettingsSection onHome={onHome} />;
+    case 'inventory':
+      return (
+        <InventoryManageSection
+          onOpenMenu={onOpenMenu}
+          onOpenStocktake={() => onOpenSection('stocktake')}
+        />
+      );
+    case 'stocktake':
+      return (
+        <StocktakeSection
+          onBack={viewer.managesInventory ? () => onOpenSection('inventory') : onOpenMenu}
+          backLabel={viewer.managesInventory ? '備品の管理' : '役職メニュー'}
+        />
+      );
     case 'yearly':
       return <YearlySection today={today} onHome={onHome} />;
   }

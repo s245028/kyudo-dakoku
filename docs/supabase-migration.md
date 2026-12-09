@@ -605,3 +605,14 @@ kyudo-dakoku/
 
 `dojo_spots(practice_date, member_id, spot 1〜9, placed_at, placed_by)`。置き場所は今日の在室の人だけが持ち、部室は行なし。書き込みは Edge Function の `dojo-spot`（承認済みの部員か管理者なら、だれの名前でも動かせる。在室中の人だけ。1つの的に `DOJO_SPOT_CAPACITY`＝4人まで）。`presence()` は性別・的の番号・置いた時刻を返す。退室・入室し直し・打刻の取り消しで、トリガー `punches_clear_spot` がその人の札を外す。団練の開始で外す処理は、ジョブではなく読むときに判定する：今日の曜日の練習ルールの `start_time` のうち、いま以前でいちばん遅いもの（`private.dojo_spot_boundary()`、core の `latestStartBefore`）より前に置いた札は、部室に戻したものとして返す。置く・外すときは、`realtime.send` で `presence` の画面を更新する。
 
+## 備品の在庫管理
+
+画面は、下のタブ「道場」の中の「備品」（部員。借りている物・よく使う消耗品・「備品を探す・借りる」「買い出しリスト」。探す先は「在庫｜借りている物｜自分の記録」）と、役職メニューの「棚卸」「備品の管理」。読みは `inventory_snapshot()`（承認済みの部員だけ。全体を1つの jsonb で返す）と `inventory_usage_summary()`（副務と管理者だけ）。書き込みはすべて Edge Functions の `inventory-*`（同じ advisory lock の中で行う）。表は RLS を有効にし、anon・authenticated からは読み書きできない。変わったときは、トリガーが `realtime.send(... 'inventory')` で開いている画面に知らせる（中身は送らない）。
+
+- **権限**（core の `member.ts`）：見る・借りる・返す（本人か副務）・使った報告・確定後に足す・買い出しに書く・「壊れた」を知らせる＝承認済みの部員全員。棚卸（鍵・数の入力・済）＝役職持ち（role が `member` 以外）と管理者（`canStocktake`）。置き場所と棚を作る・備品の設定・棚卸の開始と確定・名前のゆれをまとめる・「買った」・廃棄と戻す・CSV＝副務と管理者（`canManageInventory`。主将はできない）。
+- **データ**：`inventory_places`・`inventory_shelves`・`inventory_sections`（番号は上段の左から 1, 2, 3…）、`inventory_items`（`tracking` は `single`/`level`/`count`、`status` は `provisional`/`confirmed`、`merged_into` に名前のゆれをまとめた先）、`inventory_units`（1点物の①②③。欠番は詰めない）、`inventory_stocks`（備品×区画の数または残量）、`inventory_stocktakes`（作業中は同時に1つ）、`inventory_section_work`（区画ごとの鍵と済）、`inventory_loans`・`inventory_usage`（取り消しのために、へらした分を `effect` に残す）・`inventory_shopping`（買った記録は消さず残す）・`inventory_discards`・`inventory_broken_reports`。
+- **棚卸**：始める（副務）→ 区画の鍵を取って数を入れる（入れた備品は「仮」）→ 区画を済にする → 確定する（副務。済でない区画があるときは、確認のうえ強制できる。仮は確定になる）。区画の鍵は、最後に動いてから `STOCKTAKE_LOCK_IDLE_MINUTES`（15 分）すぎたら、ほかの人が引き継げる。始めた時点の在庫を `inventory_stocktakes.baseline`（jsonb）に残し、`inventory_baseline()` で読む。確定の前に「前回と違う物」（1回目は登録した物）を core の `stocktakeDiff` で出す。1点物は番号ごとに「あった／ない」を選べる（`unitNos`。ない番号は「見つからない」）。確定後に部員が足せる（理由：買った・見つかった・もらった）。
+- **在庫の動き**：使った報告は、count は数の多い区画からへらす（0 未満にしない）、level は段階を下げる。取り消しは、その日（日本時間の練習日）のうちの本人だけで、へらした分を戻す。count の合計が目安を下回ったとき、level が「少ない」「ない」になったときに、買い出しリストへ自動で入れる（同じ備品が「買う前」のまま重ならない）。1点物は番号で数え、貸出中は廃棄できない。返す日の初期値は借りた日の 1 週間後（`LOAN_DEFAULT_DAYS`）、「期限なし」も可。何に使うかは書いてもよい（`inventory_loans.purpose`）。貸出の動きは `inventory_loan_log()`（返した記録は2週間で消える）。残量の「少ない」「なくなった」の報告は、備品全体の報告として、報告より上の段階の区画をすべて下げる。返す日をすぎても、通知や罰には使わない（一覧に出すだけ）。
+- **CSV**：書き出しは「備品と在庫・置き場所・貸出中・買い足した記録」、取り込みは「備品と在庫・置き場所」。取り込みはプレビュー（足す・変わる・エラーの行番号）を見せてから確定し、同じ名前の備品は重ねず更新する。管理のしかた・棚の段と列は、あとから変えられない。
+- **やらないこと**：写真、返す日が近い人への通知、2回目以降の棚卸の「前回との差」、部員以外への貸出。迷った点は `docs/inventory-open-questions.md`。
+

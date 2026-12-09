@@ -176,6 +176,8 @@ const OFFICER_SECTIONS = [
   '名簿',
   '集計',
   '書き出し',
+  '備品の管理',
+  '棚卸',
   '練習の時間',
   'アプリの設定',
   '代替わり',
@@ -196,10 +198,47 @@ for (const width of WIDTHS) {
     try {
       await login(page, studentNo, code);
       await check(page, `${who} 打刻`, width);
-      for (const tab of ['在室', '的中', '罰', '出欠']) {
+      for (const tab of ['道場', '的中', '罰', '出欠']) {
         await page.locator('.tabbar .tab', { hasText: tab }).click();
         await page.waitForTimeout(SETTLE_MS);
         await check(page, `${who} ${tab}`, width);
+        if (tab === '道場') {
+          // 備品：道場の中の入口、探す（在庫・借りている物・自分の記録）、備品のくわしいこと、買い出しリスト
+          const inventory = page.getByRole('tab', { name: '備品', exact: true });
+          if ((await inventory.count()) > 0) {
+            await inventory.click();
+            await page.waitForTimeout(SETTLE_MS);
+            await check(page, `${who} 道場 備品`, width);
+            const browse = page.getByRole('button', { name: /備品を探す/ });
+            if ((await browse.count()) > 0) {
+              await browse.click();
+              await page.waitForTimeout(SETTLE_MS);
+              await check(page, `${who} 備品 在庫`, width);
+              const row = page.locator('button.inv-row-main').first();
+              if ((await row.count()) > 0) {
+                await row.click();
+                await page.waitForTimeout(SETTLE_MS);
+                await check(page, `${who} 備品のくわしいこと`, width);
+                await page.getByRole('button', { name: /‹ 備品/ }).click();
+              }
+              for (const view of [/借りている物/, '自分の記録']) {
+                await page.getByRole('tab', { name: view }).click();
+                await page.waitForTimeout(SETTLE_MS);
+                await check(page, `${who} 備品 ${view}`, width);
+              }
+              await page.getByRole('button', { name: /‹ 道場/ }).click();
+              await page.waitForTimeout(SETTLE_MS);
+            }
+            const shopping = page.getByRole('button', { name: /買い出しリスト/ });
+            if ((await shopping.count()) > 0) {
+              await shopping.click();
+              await page.waitForTimeout(SETTLE_MS);
+              await check(page, `${who} 買い出しリスト`, width);
+              await page.getByRole('button', { name: /‹ 備品/ }).click();
+            }
+          }
+          await page.getByRole('tab', { name: '在室', exact: true }).click();
+        }
       }
       for (const mode of ['部の予定', '一覧', '自分の出欠と部の予定']) {
         const button = page.getByRole('button', { name: mode, exact: true });

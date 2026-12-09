@@ -18,6 +18,8 @@ export const SECTION_LABELS: Record<OfficerSection, string> = {
   export: '書き出し',
   practiceTimes: '練習の時間',
   appSettings: 'アプリの設定',
+  inventory: '備品の管理',
+  stocktake: '棚卸',
   yearly: '代替わり・学年の繰り上げ',
 };
 
@@ -65,7 +67,7 @@ export const SECTION_GROUPS: readonly {
   { label: '毎日', sections: ['notices', 'attendance', 'lineup', 'clubTachi', 'penalties'] },
   { label: '予定', sections: ['clubSchedule'] },
   { label: '大会', sections: TOURNAMENT_SECTIONS, branch: 'tournament' },
-  { label: '部員と記録', sections: ['roster', 'stats', 'export'] },
+  { label: '部員と記録', sections: ['roster', 'stats', 'export', 'inventory', 'stocktake'] },
   { label: '設定', sections: ['practiceTimes', 'appSettings'] },
   { label: '年に1回ほど', sections: ['yearly'] },
 ];

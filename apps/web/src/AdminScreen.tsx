@@ -8,7 +8,7 @@ import { LazyOfficerTab } from './features/officer/LazyOfficerTab.tsx';
 import { OfficerMenu } from './features/officer/OfficerMenu.tsx';
 import { sectionCounts } from './features/officer/pending.ts';
 import { PenaltyTab } from './features/penalties/PenaltyTab.tsx';
-import { PresenceTab } from './features/presence/PresenceTab.tsx';
+import { DojoTab } from './features/presence/DojoTab.tsx';
 import { ICON_BADGE_NOTE } from './features/profile/iconBadgeNote.ts';
 import { NotificationCard } from './features/profile/NotificationCard.tsx';
 import { logOutAdmin } from './lib/adminAuth.ts';
@@ -29,6 +29,7 @@ const OFFICER_VIEWER = {
   isAdmin: true,
   managesSelections: true,
   recordsClubTachi: true,
+  managesInventory: true,
 };
 
 /** 管理者の画面。打刻はせず、左上の3本線の管理の項目と、在室・的中・罰を使う。 */
@@ -98,13 +99,14 @@ export function AdminScreen({
               onHome={onHome}
               onOpenSection={openSection}
               onOpenTournament={() => navigation.openMenu('tournament')}
+              onOpenMenu={() => navigation.openMenu()}
             />
             <NotificationCard
               description={`届いた連絡・申請・部員登録を知らせます。${ICON_BADGE_NOTE}`}
             />
           </>
         )}
-        {view === 'presence' && <PresenceTab selfId={null} rules={[]} />}
+        {view === 'presence' && <DojoTab selfId={null} selfName={null} rules={[]} canBuy />}
         {view === 'hits' && (
           <HitsTab
             viewer={HIT_VIEWER}

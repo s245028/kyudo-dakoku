@@ -19,6 +19,22 @@ erDiagram
     exceptions ||--o{ squad_absences : "強練の欠席"
     members ||--o{ squad_absences : ""
     members ||--o{ dojo_spots : "在室の配置"
+    inventory_places ||--o{ inventory_shelves : "棚"
+    inventory_places ||--o{ inventory_sections : "区画"
+    inventory_shelves ||--o{ inventory_sections : "区画"
+    inventory_items ||--o{ inventory_units : "1点物の1つずつ"
+    inventory_items ||--o{ inventory_stocks : "区画ごとの数・残量"
+    inventory_sections ||--o{ inventory_stocks : ""
+    inventory_sections ||--o{ inventory_units : "置き場所"
+    inventory_units ||--o{ inventory_loans : "貸出"
+    members ||--o{ inventory_loans : "借りた人"
+    inventory_items ||--o{ inventory_usage : "使った報告"
+    members ||--o{ inventory_usage : ""
+    inventory_items ||--o{ inventory_shopping : "買い出しリスト"
+    inventory_items ||--o{ inventory_discards : "廃棄"
+    inventory_items ||--o{ inventory_broken_reports : "壊れた知らせ"
+    inventory_stocktakes ||--o{ inventory_section_work : "区画の鍵と済"
+    inventory_sections ||--o{ inventory_section_work : ""
     members ||--o| device_transfers : "引き継ぎ番号"
     members ||--o{ arrival_reminders : "集合時刻の通知"
 
@@ -128,6 +144,93 @@ erDiagram
         date practice_date PK
         uuid member_id PK, FK
         smallint spot "的の番号"
+    }
+    inventory_places {
+        uuid id PK
+        text name
+        boolean has_shelves
+    }
+    inventory_shelves {
+        uuid id PK
+        uuid place_id FK
+        text name
+        smallint row_count
+        smallint col_count
+    }
+    inventory_sections {
+        uuid id PK
+        uuid place_id FK
+        uuid shelf_id FK
+        smallint no "上段の左から1"
+    }
+    inventory_items {
+        uuid id PK
+        text name
+        text tracking "single/level/count"
+        integer threshold "目安"
+        text status "provisional/confirmed"
+        uuid merged_into FK
+    }
+    inventory_units {
+        uuid id PK
+        uuid item_id FK
+        integer no "①②③"
+        uuid section_id FK
+        text status
+    }
+    inventory_stocks {
+        uuid item_id PK, FK
+        uuid section_id PK, FK
+        integer qty
+        text level
+    }
+    inventory_stocktakes {
+        uuid id PK
+        timestamptz started_at
+        timestamptz confirmed_at
+        jsonb baseline
+    }
+    inventory_section_work {
+        uuid stocktake_id PK, FK
+        uuid section_id PK, FK
+        uuid locked_by
+        timestamptz active_at
+        timestamptz done_at
+    }
+    inventory_loans {
+        uuid id PK
+        uuid unit_id FK
+        uuid member_id FK
+        date due_on
+        text purpose
+        timestamptz returned_at
+    }
+    inventory_usage {
+        uuid id PK
+        uuid item_id FK
+        uuid member_id FK
+        integer qty
+        text level
+        timestamptz canceled_at
+    }
+    inventory_shopping {
+        uuid id PK
+        uuid item_id FK
+        boolean auto
+        timestamptz bought_at
+    }
+    inventory_discards {
+        uuid id PK
+        uuid item_id FK
+        uuid unit_id FK
+        text reason
+        timestamptz restored_at
+    }
+    inventory_broken_reports {
+        uuid id PK
+        uuid item_id FK
+        uuid member_id FK
+        timestamptz seen_at
     }
     device_transfers {
         uuid member_id PK, FK

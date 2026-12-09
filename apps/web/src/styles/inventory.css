@@ -1,0 +1,1813 @@
+/* 備品：道場タブの「備品」、棚卸、備品の管理、番号札の印刷 */
+:root {
+  --inventory-content-width: 1000px;
+}
+.dojo-tab {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+.dojo-switch,
+.inventory-pages {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+button.dojo-switch-item,
+button.inventory-page {
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 6px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font-size: 15px;
+}
+
+button.dojo-switch-item.is-current,
+button.inventory-page.is-current {
+  background: var(--green);
+  color: #fff;
+}
+
+.inventory-count {
+  margin-left: 6px;
+  color: var(--red);
+  font-weight: 800;
+}
+
+button.inventory-page.is-current .inventory-count {
+  color: #fff;
+}
+
+.inventory-layout,
+.inventory-manage,
+.stocktake {
+  display: grid;
+  gap: var(--stack-gap);
+  min-width: 0;
+}
+
+.inventory-block {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.inventory-block h3,
+.inventory-block h4 {
+  margin: 0;
+}
+
+.inventory-block h4 {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inventory-empty,
+.inventory-note {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-label {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-item {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+}
+
+.inventory-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-total {
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* 青は、棚卸の「確定前（仮）」だけ */
+.inventory-tag.is-provisional {
+  border-color: transparent;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.inventory-badge {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.inventory-loan-row.is-overdue-row {
+  background: var(--red-faint);
+}
+
+.inventory-units {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--sub);
+  font-size: 13px;
+  list-style: none;
+}
+
+.inventory-units li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.inventory-unit-main {
+  display: flex;
+  flex: 1 1 10em;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inventory-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.inventory-circled {
+  font-size: 18px;
+}
+
+.inventory-where {
+  flex: 1;
+  min-width: 0;
+}
+
+.inventory-loaned {
+  color: var(--gold-ink);
+  font-size: 12px;
+}
+
+.is-overdue {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.is-canceled {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+.inventory-loan-row {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inventory-loan-row > div {
+  display: grid;
+  gap: 2px;
+}
+
+.inventory-due {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.inventory-search,
+.inventory-add-row input,
+.inventory-add-row select,
+.inventory-field input,
+.inventory-form input,
+.inventory-form select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.inventory-group {
+  display: grid;
+  gap: 6px;
+}
+
+.inventory-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button.chip {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+button.chip.is-picked {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+/* 使った報告：残り少ないは黄、なくなったは赤（買う） */
+button.chip.is-level-low {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+button.chip.is-level-out {
+  border-color: var(--red);
+  background: var(--surface);
+  color: var(--red);
+}
+
+button.chip-cancel {
+  color: var(--sub);
+}
+
+button.inventory-add,
+button.inventory-dashed {
+  border: 1px dashed var(--control-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+button.inventory-link {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 13px;
+  text-align: left;
+}
+
+button.inventory-broken-link {
+  justify-self: start;
+}
+
+.inventory-add-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.inventory-add-row button {
+  margin: 0;
+}
+
+.inventory-sheet {
+  display: grid;
+  gap: 12px;
+  padding: 4px 4px 12px;
+}
+
+.inventory-sheet h3 {
+  margin: 0;
+}
+
+.inventory-field {
+  display: grid;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.inventory-check input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  min-height: 0;
+  height: 22px;
+  margin: 0;
+}
+
+.inventory-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-candidates button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.inventory-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.inventory-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inventory-pair label {
+  display: grid;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-place {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.inventory-merge {
+  display: grid;
+  gap: 8px;
+}
+
+.inventory-merge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.inventory-progress {
+  margin: 0;
+  font-size: 14px;
+}
+
+.inventory-progress strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-history summary {
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.csv-preview {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 13px;
+}
+
+.csv-errors {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  border-radius: var(--radius-small);
+  background: var(--red-faint);
+  color: var(--red);
+  font-size: 13px;
+}
+
+/* 区画の番号（選ぶ・棚卸の一覧）。列の数は data-cols で決める */
+.section-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.section-picker label {
+  display: grid;
+  gap: 4px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.section-grid,
+.stocktake-grid {
+  display: grid;
+  gap: 6px;
+}
+
+button.section-cell {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.section-cell.is-picked,
+button.section-whole.is-picked {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+button.section-whole {
+  border: 1px solid var(--divider);
+  background: var(--surface-sunken);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* 棚卸の一覧：未は灰、作業中は黄、済は緑、仮は青 */
+.stocktake-shelf {
+  display: grid;
+  gap: 6px;
+}
+
+.stocktake-shelf h4 {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+button.stocktake-cell {
+  display: grid;
+  gap: 2px;
+  width: auto;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 4px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.stocktake-no {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.stocktake-state {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.stocktake-cell.is-done {
+  border-color: transparent;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+button.stocktake-cell.is-mine,
+button.stocktake-cell.is-busy,
+button.stocktake-cell.is-stale {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+button.stocktake-cell.is-provisional {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+/* 区画の中 */
+.section-editor {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+.section-editor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.section-editor-head h3 {
+  margin: 0;
+}
+
+.inventory-lock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 13px;
+}
+
+/* 黄の帯は「いまの自分の状態」だけ */
+.inventory-lock.is-mine {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  font-weight: 700;
+}
+
+button.inventory-back {
+  justify-self: start;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 13px;
+}
+
+.inventory-bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--green);
+}
+
+.section-name {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+.section-table td:first-child {
+  width: 38%;
+}
+
+.inventory-bar {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--divider);
+  overflow: hidden;
+}
+
+.inventory-bar::-webkit-progress-bar {
+  background: var(--divider);
+}
+
+.inventory-bar::-webkit-progress-value {
+  background: var(--green);
+}
+
+.inventory-bar::-moz-progress-bar {
+  background: var(--green);
+}
+
+/* 「壊れた」は押す物ではないので、小さな文字だけにする */
+.inventory-units button.secondary,
+button.inventory-broken-link {
+  min-height: 0;
+  padding: 4px 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+/* 残量の切り替え：白い面の中で、選んだ物を塗る（ある=緑、少ない=黄、ない=赤） */
+.level-switch {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+button.level-item {
+  width: auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+button.level-item.is-picked.is-level-ok {
+  background: var(--green);
+  color: #fff;
+}
+
+button.level-item.is-picked.is-level-low {
+  background: var(--gold-line);
+  color: var(--gold-ink);
+}
+
+button.level-item.is-picked.is-level-out {
+  background: var(--red);
+  color: #fff;
+}
+
+.section-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+
+.section-table th {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.section-table th,
+.section-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--divider);
+  font-size: 14px;
+  text-align: left;
+}
+
+.section-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.number-input {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--green);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.number-input button {
+  width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 20px;
+}
+
+.number-input input {
+  width: 52px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+
+.section-add {
+  display: grid;
+  gap: 8px;
+}
+
+.section-add input {
+  width: 100%;
+  min-height: 48px;
+}
+
+.section-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.section-actions button {
+  margin: 0;
+}
+
+/* 番号札の印刷 */
+.label-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  background: #d9d9d6;
+}
+
+.label-toolbar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+
+.label-sheet {
+  display: grid;
+  gap: 16px;
+  width: min(210mm, 100%);
+  margin: 12px auto;
+  padding: 10mm;
+  background: #fff;
+  color: #000;
+}
+
+.label-place h2,
+.label-shelf h3 {
+  margin: 0 0 6px;
+}
+
+.label-grid {
+  display: grid;
+  gap: 4mm;
+}
+
+.label-cell {
+  display: grid;
+  place-items: center;
+  gap: 2mm;
+  padding: 4mm;
+  border: 0.4mm dashed #888;
+  break-inside: avoid;
+}
+
+.label-no {
+  font-size: 40pt;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.label-name {
+  font-size: 9pt;
+}
+
+@media print {
+  body:has(.label-layer) {
+    height: auto;
+    background: #fff;
+  }
+
+  html:has(.label-layer) {
+    height: auto;
+  }
+
+  body:has(.label-layer) > #root,
+  .label-toolbar {
+    display: none;
+  }
+
+  .label-layer {
+    position: static;
+    overflow: visible;
+    background: #fff;
+  }
+
+  .label-sheet {
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  /* PC は、2列に並べるので、画面の幅を広げる */
+  .app-main:has(.inventory-layout),
+  .app-main:has(.inventory-manage),
+  .app-main:has(.stocktake),
+  .app-main:has(.section-editor) {
+    max-width: var(--inventory-content-width);
+  }
+
+  .inventory-layout,
+  .inventory-manage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .inventory-pages,
+  .inventory-layout > .form-error {
+    grid-column: 1 / -1;
+  }
+
+  .inventory-add-row {
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .section-table {
+    max-width: 720px;
+  }
+}
+
+/* ---- 見本（在庫_0〜10）にそろえた部品 ---- */
+.inventory-title {
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.inventory-head {
+  display: grid;
+  gap: 4px;
+}
+
+.inventory-head-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inventory-head-aside {
+  position: absolute;
+  right: 0;
+}
+
+.inventory-view {
+  display: grid;
+  gap: var(--stack-gap);
+  min-width: 0;
+}
+
+.inventory-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-divider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--divider);
+  content: '';
+}
+
+.inventory-group-title {
+  margin: 4px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.inventory-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: rgb(255 255 255 / 60%);
+  color: var(--sub);
+  font-size: 12px;
+}
+
+/* 行の一覧：1つの白い面の中を細い線で区切る */
+.inv-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inv-list.inventory-face {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.inv-row,
+.inv-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.inv-list > li:last-child {
+  border-bottom: 0;
+}
+
+.inv-unit {
+  padding: 10px 12px;
+}
+
+.inv-unit-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inv-unit .inv-unit-main > * {
+  grid-area: auto;
+}
+
+.inv-unit .inv-name {
+  flex-wrap: nowrap;
+}
+
+/* 先のページの見出しが2つ重ならないよう、パネルの見出しは隠す */
+.inventory-subpage .inventory-block > h3:first-child {
+  display: none;
+}
+
+.inv-qty {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+button.inv-row-main,
+span.inv-row-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'name remain chev'
+    'where remain chev'
+    'sub remain chev';
+  align-items: center;
+  gap: 2px 8px;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 0 10px 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.inv-name {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: name;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.inv-where {
+  grid-area: where;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.inv-sub {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.inv-remain {
+  display: grid;
+  grid-area: remain;
+  justify-items: end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-remain .inv-sub {
+  font-weight: 400;
+}
+
+.inv-state {
+  display: none;
+  grid-area: state;
+  gap: 2px;
+}
+
+.inv-chev {
+  grid-area: chev;
+  color: var(--sub);
+}
+
+.inv-act {
+  display: none;
+  flex: none;
+  justify-content: flex-end;
+  width: 96px;
+}
+
+.inv-act.is-always {
+  display: flex;
+}
+
+.inv-act button {
+  margin: 0;
+}
+
+.inv-table-head {
+  display: none;
+}
+
+.is-out {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.inv-loaned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 12px;
+}
+
+.inv-listed {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.inventory-level {
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.inventory-level.is-level-ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.inventory-level.is-level-low {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.inventory-level.is-level-out {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.inventory-badge.is-yellow {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.inventory-badge.is-green {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.inventory-badge.is-red {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.unit-no {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+button.inventory-quiet {
+  justify-self: start;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+/* 借りている物：薄い赤の面 */
+.inventory-loans {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0 4px;
+  border-radius: var(--radius);
+  background: var(--red-faint);
+}
+
+.inventory-loans .inventory-block-head {
+  padding: 0 12px;
+}
+
+.inventory-loans h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.inventory-loans .inv-unit {
+  border-bottom-color: var(--red-soft);
+}
+
+.inventory-home-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inventory-home-links button {
+  margin: 0;
+  padding-right: 8px;
+  padding-left: 8px;
+  font-size: 14px;
+}
+
+.inventory-filter {
+  display: grid;
+  gap: 6px;
+}
+
+.inventory-shelf-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.inventory-shelf-filter select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.inventory-items {
+  display: grid;
+  gap: 8px;
+}
+
+.inventory-sheet-head {
+  display: grid;
+  gap: 2px;
+}
+
+.inventory-badge {
+  white-space: nowrap;
+}
+
+.inventory-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.inventory-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+button.chip.chip-small {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+button.chip.chip-no {
+  min-width: 52px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+button.chip.chip-wide {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+button.chip.chip-more {
+  border-style: dashed;
+  color: var(--sub);
+}
+
+button.chip.chip-more.is-open {
+  border-style: solid;
+  color: var(--ink);
+}
+
+.inventory-candidate-sub {
+  margin-left: 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.inventory-candidate-new {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px dashed var(--control-line);
+  border-radius: 999px;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.inventory-check input[type='checkbox'] {
+  accent-color: var(--green);
+}
+
+/* 備品の管理のトップ */
+.inventory-menu {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  list-style: none;
+}
+
+.inventory-menu li {
+  border-bottom: 1px solid var(--divider);
+}
+
+.inventory-menu li:last-child {
+  border-bottom: 0;
+}
+
+button.inventory-menu-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.inventory-menu-meta {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.inventory-menu-meta.is-yellow {
+  color: var(--gold-ink);
+  font-weight: 700;
+}
+
+.inventory-menu-meta.is-red {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* 前回と違う物 */
+.inv-diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name now'
+    'where prev'
+    'state state';
+  gap: 2px 8px;
+  padding: 10px 0;
+}
+
+.inv-diff-row .inv-name {
+  grid-area: name;
+}
+
+.inv-diff-row .inv-where {
+  grid-area: where;
+}
+
+.inv-prev {
+  grid-area: prev;
+  color: var(--sub);
+  font-size: 12px;
+  text-align: right;
+}
+
+.inv-prev::before {
+  content: '前回 ';
+}
+
+.inv-now {
+  grid-area: now;
+  font-weight: 700;
+  text-align: right;
+}
+
+.inv-diff-row .inv-state {
+  display: block;
+}
+
+/* 買い出しリスト */
+.inv-shop {
+  padding-left: 4px;
+}
+
+.inv-shop-check {
+  flex: none;
+  padding: 0 4px;
+}
+
+.inv-shop .inv-row-main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'name' 'where' 'sub';
+  padding-left: 4px;
+}
+
+.inv-shop .inv-sub {
+  grid-area: sub;
+}
+
+/* 区画の中 */
+.section-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  list-style: none;
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.section-row:last-child {
+  border-bottom: 0;
+}
+
+.section-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.section-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-weight: 700;
+}
+
+.section-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 10px 16px;
+  margin-right: -16px;
+  margin-left: -16px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface);
+  box-shadow: 0 -4px 10px -4px rgb(20 50 35 / 16%);
+}
+
+.section-footer .inventory-hint {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.section-footer button {
+  flex: none;
+  width: auto;
+  min-width: 150px;
+  margin: 0;
+}
+
+.level-switch {
+  flex: none;
+}
+
+button.level-item,
+button.inventory-link,
+.inventory-count {
+  white-space: nowrap;
+}
+
+button.inventory-page {
+  padding-right: 4px;
+  padding-left: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+button.inventory-dashed {
+  min-height: 48px;
+  border: 1px dashed var(--control-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+button.inventory-dashed:disabled {
+  color: var(--sub);
+}
+
+/* 棚卸の一覧 */
+.inventory-bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.inventory-bar i {
+  flex: 1;
+  background: var(--divider);
+}
+
+.inventory-bar i.is-done {
+  background: var(--accent);
+}
+
+.inventory-bar i.is-busy {
+  background: var(--gold-line);
+}
+
+.stocktake-shelf h4 {
+  display: flex;
+  justify-content: space-between;
+}
+
+button.stocktake-cell.is-dim {
+  opacity: 0.35;
+}
+
+.stocktake-places {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+@media (min-width: 900px) {
+  /* PC：在庫一覧・買い出しリスト・前回と違う物は、表にする */
+  .inventory-layout > .inventory-head,
+  .inventory-layout > .inventory-pages,
+  .inventory-layout > .inventory-items,
+  .inventory-layout > .inventory-records,
+  .inventory-layout > .inventory-view,
+  .inventory-layout > .inventory-add,
+  .inventory-layout > .inventory-home-links,
+  .inventory-layout > .inventory-frequent,
+  .inventory-manage > .inventory-head,
+  .inventory-manage > .inventory-wide {
+    grid-column: 1 / -1;
+  }
+
+  .inventory-subpage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inv-table-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 16px;
+    gap: 8px;
+    padding: 8px 128px 8px 12px;
+    color: var(--sub);
+    font-size: 12px;
+  }
+
+  button.inv-row-main {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 16px;
+    grid-template-areas: 'name where remain state chev';
+    gap: 8px;
+  }
+
+  .inv-act {
+    display: flex;
+  }
+
+  .inv-state {
+    display: grid;
+  }
+
+  .inventory-diff .inv-table-head {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) 0.8fr 0.8fr minmax(0, 1.4fr);
+    padding-right: 12px;
+  }
+
+  .inv-diff-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) 0.8fr 0.8fr minmax(0, 1.4fr);
+    grid-template-areas: 'name where prev now state';
+    align-items: center;
+    padding: 10px 12px;
+  }
+
+  .inv-prev,
+  .inv-now {
+    text-align: left;
+  }
+
+  .inv-prev::before {
+    content: '';
+  }
+
+  .stocktake-places {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+
+/* 列の数 */
+.section-grid[data-cols='1'],
+.stocktake-grid[data-cols='1'],
+.label-grid[data-cols='1'] {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='2'],
+.stocktake-grid[data-cols='2'],
+.label-grid[data-cols='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='3'],
+.stocktake-grid[data-cols='3'],
+.label-grid[data-cols='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='4'],
+.stocktake-grid[data-cols='4'],
+.label-grid[data-cols='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='5'],
+.stocktake-grid[data-cols='5'],
+.label-grid[data-cols='5'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='6'],
+.stocktake-grid[data-cols='6'],
+.label-grid[data-cols='6'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='7'],
+.stocktake-grid[data-cols='7'],
+.label-grid[data-cols='7'] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='8'],
+.stocktake-grid[data-cols='8'],
+.label-grid[data-cols='8'] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='9'],
+.stocktake-grid[data-cols='9'],
+.label-grid[data-cols='9'] {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='10'],
+.stocktake-grid[data-cols='10'],
+.label-grid[data-cols='10'] {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='11'],
+.stocktake-grid[data-cols='11'],
+.label-grid[data-cols='11'] {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='12'],
+.stocktake-grid[data-cols='12'],
+.label-grid[data-cols='12'] {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='13'],
+.stocktake-grid[data-cols='13'],
+.label-grid[data-cols='13'] {
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='14'],
+.stocktake-grid[data-cols='14'],
+.label-grid[data-cols='14'] {
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='15'],
+.stocktake-grid[data-cols='15'],
+.label-grid[data-cols='15'] {
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='16'],
+.stocktake-grid[data-cols='16'],
+.label-grid[data-cols='16'] {
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='17'],
+.stocktake-grid[data-cols='17'],
+.label-grid[data-cols='17'] {
+  grid-template-columns: repeat(17, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='18'],
+.stocktake-grid[data-cols='18'],
+.label-grid[data-cols='18'] {
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='19'],
+.stocktake-grid[data-cols='19'],
+.label-grid[data-cols='19'] {
+  grid-template-columns: repeat(19, minmax(0, 1fr));
+}
+
+.section-grid[data-cols='20'],
+.stocktake-grid[data-cols='20'],
+.label-grid[data-cols='20'] {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+
+/* 行の右端の小さな札：個数の物は「−1 使った」（緑）、残量の物は「残り少ない」（黄の枠） */
+button.push-pill {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green);
+  box-shadow: none;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+button.push-pill.is-level-low {
+  border-color: var(--gold-line);
+  background: transparent;
+  color: var(--gold-ink);
+}
+
+.inventory-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+}
+
+.inventory-confirm p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.inventory-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inventory-confirm-actions button {
+  margin: 0;
+}
+
+.inventory-lock-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-moves {
+  display: grid;
+  grid-template-columns: 3em 1fr auto;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+@media (min-width: 900px) {
+  .inventory-layout > .inventory-loans {
+    grid-column: 1 / -1;
+  }
+}

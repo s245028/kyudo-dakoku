@@ -30,6 +30,33 @@ import { register } from './actions/register.ts';
 import { scan, undoScan } from './actions/scan.ts';
 import { setDojoSpot } from './actions/dojo.ts';
 import {
+  addItemStock,
+  addPlace,
+  addShelf,
+  confirmStocktake,
+  finishSection,
+  importCsv,
+  lockSection,
+  mergeItems,
+  releaseSection,
+  renameLayout,
+  setItem,
+  setSectionStock,
+  startStocktake,
+} from './actions/inventory.ts';
+import {
+  addShopping,
+  cancelUsage,
+  discard,
+  loanUnit,
+  markBought,
+  markBrokenSeen,
+  reportBroken,
+  reportUsage,
+  restoreDiscard,
+  returnUnit,
+} from './actions/inventory-use.ts';
+import {
   addSchedule,
   announceSchedule,
   deleteSchedule,
@@ -63,6 +90,32 @@ export const ACTIONS = {
   'push-subscribe': pushSubscribe,
   'push-unsubscribe': pushUnsubscribe,
   'dojo-spot': setDojoSpot,
+  // 備品：承認済みの部員全員
+  'inventory-loan': loanUnit,
+  'inventory-return': returnUnit,
+  'inventory-use': reportUsage,
+  'inventory-use-cancel': cancelUsage,
+  'inventory-shopping-add': addShopping,
+  'inventory-add-item': addItemStock,
+  'inventory-broken': reportBroken,
+  // 備品：棚卸（役職持ちと管理者）
+  'inventory-lock': lockSection,
+  'inventory-release': releaseSection,
+  'inventory-done': finishSection,
+  'inventory-stock-set': setSectionStock,
+  // 備品：副務と管理者
+  'inventory-place-add': addPlace,
+  'inventory-shelf-add': addShelf,
+  'inventory-rename': renameLayout,
+  'inventory-item-set': setItem,
+  'inventory-stocktake-start': startStocktake,
+  'inventory-stocktake-confirm': confirmStocktake,
+  'inventory-merge': mergeItems,
+  'inventory-bought': markBought,
+  'inventory-discard': discard,
+  'inventory-restore': restoreDiscard,
+  'inventory-broken-seen': markBrokenSeen,
+  'inventory-import': importCsv,
   // 本人と、副務・管理者
   'save-hits': saveHits,
   'club-tachi-save': saveClubTachi,

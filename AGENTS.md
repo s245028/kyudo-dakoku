@@ -41,6 +41,16 @@
 | 代替わり／学年の繰り上げ | generation change / grade promotion |
 | 的中の記録（立ち・射込み・自練、合計・一射ずつ） | hit record (`standing` `drill` `self`, `total` `shots`) |
 | 射数／的中数／的中率／順位／張り出し | shots / hits / hit rate / ranking / poster |
+| 備品 | inventory item |
+| 1点ずつ（1点物）／残量で／個数で | tracking: `single` / `level` / `count` |
+| 残量（ある・少ない・ない） | level: `ok` / `low` / `out` |
+| 目安（この数を下回ると買い出しへ） | threshold |
+| 置き場所／棚／区画 | place / shelf / section（作業と鍵の単位は区画。棚のない場所は場所まるごとが1区画） |
+| 棚卸／作業中（鍵）／済／仮／確定 | stocktake / lock / done / provisional / confirmed |
+| 貸出・返却・返す日・期限なし | loan / return / due date / no due date |
+| 使った報告 | usage |
+| 買い出しリスト・買った | shopping list / purchase |
+| 廃棄・戻す・「壊れた」の知らせ | discard / restore / broken report |
 
 ## テスト
 - `packages/core` の関数を変えたら、必ずテストを足すか直す。`docs/supabase-migration.md` の10章（受け入れテスト）はすべてテストにする。
