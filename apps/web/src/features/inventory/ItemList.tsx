@@ -7,23 +7,20 @@ import {
   type InventorySnapshot,
 } from '@kyudo/core';
 import { useMemo, useState } from 'react';
-import { QuickButton } from './InventoryTab.tsx';
+import { QuickButton, QuickHint } from './QuickUse.tsx';
 import { itemPlaces, searchItems, unitStats } from './inventoryView.ts';
-import type { useInventoryAction } from './useInventory.ts';
-
-type Act = ReturnType<typeof useInventoryAction>['act'];
 
 /** 在庫一覧：貸せる物（1点ずつ）と消耗品に分け、1つの備品を1行にする。押すと「備品のくわしいこと」 */
 export function ItemList({
   snapshot,
   sending,
-  act,
+  onQuick,
   onOpen,
   onLoan,
 }: {
   snapshot: InventorySnapshot;
   sending: boolean;
-  act: Act;
+  onQuick: (item: InventoryItem) => void;
   onOpen: (itemId: string) => void;
   /** PC の表の「借りる」。空いている1点の貸出へ */
   onLoan: (item: InventoryItem) => void;
@@ -136,7 +133,7 @@ export function ItemList({
                 onOpen={onOpen}
                 onLoan={onLoan}
                 sending={sending}
-                act={act}
+                onQuick={onQuick}
               />
             ))}
           </ul>
@@ -155,10 +152,11 @@ export function ItemList({
                 onOpen={onOpen}
                 onLoan={onLoan}
                 sending={sending}
-                act={act}
+                onQuick={onQuick}
               />
             ))}
           </ul>
+          {consumables.some((item) => item.tracking === 'level') && <QuickHint />}
         </>
       )}
     </div>
@@ -172,7 +170,7 @@ function ItemRow({
   onOpen,
   onLoan,
   sending,
-  act,
+  onQuick,
 }: {
   item: InventoryItem;
   snapshot: InventorySnapshot;
@@ -180,7 +178,7 @@ function ItemRow({
   onOpen: (itemId: string) => void;
   onLoan: (item: InventoryItem) => void;
   sending: boolean;
-  act: Act;
+  onQuick: (item: InventoryItem) => void;
 }) {
   const places = itemPlaces(item, snapshot);
   const stats = unitStats(item, snapshot);
@@ -247,7 +245,7 @@ function ItemRow({
             </button>
           )
         ) : (
-          <QuickButton item={item} sending={sending} act={act} />
+          <QuickButton item={item} snapshot={snapshot} sending={sending} onPress={onQuick} />
         )}
       </span>
     </li>

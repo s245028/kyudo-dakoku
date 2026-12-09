@@ -8,7 +8,7 @@ import {
 import { useState } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
 import { NumberInput } from './NumberInput.tsx';
-import { stockSummary } from './inventoryView.ts';
+import { noticeOf, stockSummary, unitOf, type UseNotice } from './inventoryView.ts';
 import type { useInventoryAction } from './useInventory.ts';
 
 type Act = ReturnType<typeof useInventoryAction>['act'];
@@ -19,12 +19,14 @@ export function UseSheet({
   snapshot,
   sending,
   act,
+  onUsed,
   onClose,
 }: {
   item: InventoryItem | null;
   snapshot: InventorySnapshot;
   sending: boolean;
   act: Act;
+  onUsed: (notice: UseNotice) => void;
   onClose: () => void;
 }) {
   const [qty, setQty] = useState(1);
@@ -38,7 +40,7 @@ export function UseSheet({
           </div>
           {item.tracking === 'count' ? (
             <>
-              <p className="inventory-label">何{item.unit === '' ? 'こ' : item.unit}</p>
+              <p className="inventory-label">何{unitOf(item)}</p>
               <div className="inventory-amount">
                 <NumberInput
                   label={`${item.name}を使った数`}
@@ -64,14 +66,15 @@ export function UseSheet({
                 type="button"
                 disabled={sending}
                 onClick={() =>
-                  void act('inventory-use', { itemId: item.id, qty }, () => {
+                  void act('inventory-use', { itemId: item.id, qty }, (reply) => {
+                    onUsed(noticeOf(item, { qty }, reply.usageId));
                     setQty(1);
                     onClose();
                   })
                 }
               >
                 {qty}
-                {item.unit} 使った
+                {unitOf(item)}使った
               </button>
             </>
           ) : (
@@ -84,7 +87,12 @@ export function UseSheet({
                     type="button"
                     className={`chip chip-wide is-level-${level}`}
                     disabled={sending}
-                    onClick={() => void act('inventory-use', { itemId: item.id, level }, onClose)}
+                    onClick={() =>
+                      void act('inventory-use', { itemId: item.id, level }, (reply) => {
+                        onUsed(noticeOf(item, { level }, reply.usageId));
+                        onClose();
+                      })
+                    }
                   >
                     {USAGE_LEVEL_LABELS[level]}
                   </button>

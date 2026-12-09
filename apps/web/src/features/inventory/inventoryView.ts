@@ -98,3 +98,27 @@ export function dateWithWeekday(iso: string): string {
   const weekday = ['日', '月', '火', '水', '木', '金', '土'][date.getDay()];
   return `${date.getMonth() + 1}/${date.getDate()}(${weekday})`;
 }
+
+/** 数のない単位（空）は「個」と読む */
+export function unitOf(item: Pick<InventoryItem, 'unit'>): string {
+  return item.unit === '' ? '個' : item.unit;
+}
+
+/** 使った報告のあとに出す短い知らせ。報告の id があれば、その場で取り消せる */
+export type UseNotice = { text: string; usageId: string | null };
+
+/** 押した直後の知らせの文。個数の物は「1個使った と記録しました」、残量の物は買い出しリストの案内 */
+export function noticeOf(
+  item: Pick<InventoryItem, 'name' | 'tracking' | 'unit'>,
+  report: { qty: number } | { level: 'low' | 'out' },
+  usageId: string | null | undefined,
+): UseNotice {
+  const unit = unitOf(item);
+  const text =
+    'qty' in report
+      ? `${item.name} ${report.qty}${unit}使った と記録しました`
+      : report.level === 'low'
+        ? `${item.name}が少ないと報告しました。副務の買い出しリストに入りました`
+        : `${item.name}がなくなったと報告しました。副務の買い出しリストに入りました`;
+  return { text, usageId: usageId ?? null };
+}
