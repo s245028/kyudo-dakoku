@@ -1,15 +1,14 @@
 import {
   circledNumber,
   DISCARD_REASON_LABELS,
-  DISCARD_REASONS,
+  LEVEL_LABELS,
   sectionLabels,
-  type DiscardReason,
   type InventoryItem,
   type InventorySnapshot,
-  type InventoryUnit,
 } from '@kyudo/core';
 import { useMemo, useState } from 'react';
-import { Sheet } from '../../components/Sheet.tsx';
+import { DiscardSheet, type DiscardTarget } from './DiscardSheet.tsx';
+import { searchItems } from './inventoryView.ts';
 import type { useInventoryAction } from './useInventory.ts';
 
 type Act = ReturnType<typeof useInventoryAction>['act'];
@@ -19,9 +18,8 @@ const dateText = (iso: string) => {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 };
 
-type Target =
-  | { kind: 'unit'; item: InventoryItem; unit: InventoryUnit }
-  | { kind: 'count'; item: InventoryItem; sectionId: string; max: number };
+/** 廃棄できる1行：1点物の1つ、個数の物の区画の数、残量の物の区画 */
+type Row = { key: string; item: InventoryItem; sectionId: string; unitId?: string; text: string };
 
 /** 「壊れた」の知らせと、廃棄・戻す（履歴は消えない）。写真は今回はつけない */
 export function DiscardPanel({
@@ -33,24 +31,48 @@ export function DiscardPanel({
   sending: boolean;
   act: Act;
 }) {
-  const [target, setTarget] = useState<Target | null>(null);
+  const [target, setTarget] = useState<DiscardTarget | null>(null);
+  const [query, setQuery] = useState('');
   const labels = useMemo(() => sectionLabels(snapshot), [snapshot]);
   const unseen = snapshot.reports.filter((report) => report.seenAt === null);
 
-  const targets: Target[] = [
+  const rows: Row[] = [
     ...snapshot.units
       .filter((unit) => unit.status === 'present' && !unit.loan)
-      .flatMap((unit): Target[] => {
+      .flatMap((unit): Row[] => {
         const item = snapshot.items.find((entry) => entry.id === unit.itemId);
-        return item ? [{ kind: 'unit', item, unit }] : [];
+        return item
+          ? [
+              {
+                key: unit.id,
+                item,
+                sectionId: unit.sectionId ?? '',
+                unitId: unit.id,
+                text: circledNumber(unit.no),
+              },
+            ]
+          : [];
       }),
-    ...snapshot.stocks.flatMap((stock): Target[] => {
+    ...snapshot.stocks.flatMap((stock): Row[] => {
       const item = snapshot.items.find((entry) => entry.id === stock.itemId);
-      return item && item.tracking === 'count' && (stock.qty ?? 0) > 0
-        ? [{ kind: 'count', item, sectionId: stock.sectionId, max: stock.qty ?? 0 }]
-        : [];
+      if (!item || item.tracking === 'single') return [];
+      if (item.tracking === 'count' && (stock.qty ?? 0) <= 0) return [];
+      const text =
+        item.tracking === 'count'
+          ? `${stock.qty ?? 0}${item.unit}`
+          : stock.level
+            ? LEVEL_LABELS[stock.level]
+            : '';
+      return [{ key: `${item.id}${stock.sectionId}`, item, sectionId: stock.sectionId, text }];
     }),
   ];
+  const keep = new Set(
+    searchItems(
+      rows.map((row) => row.item),
+      query,
+    ).map((item) => item.id),
+  );
+  const targets = rows.filter((row) => keep.has(row.item.id));
 
   return (
     <section className="inventory-block">
@@ -83,24 +105,43 @@ export function DiscardPanel({
       </ul>
 
       <h4>廃棄する</h4>
+      <input
+        type="search"
+        className="inventory-search"
+        placeholder="🔍 名前で探す"
+        aria-label="廃棄する備品を名前で探す"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       <ul className="inventory-list">
-        {targets.length === 0 && <p className="inventory-empty">廃棄できる備品がありません。</p>}
+        {targets.length === 0 && (
+          <li className="inventory-empty">
+            {rows.length === 0 ? '廃棄できる備品がありません。' : '見つかりません。'}
+          </li>
+        )}
         {targets.map((entry) => (
-          <li
-            key={entry.kind === 'unit' ? entry.unit.id : `${entry.item.id}${entry.sectionId}`}
-            className="inventory-item inventory-loan-row"
-          >
+          <li key={entry.key} className="inventory-item inventory-loan-row">
             <div>
               <strong>
                 {entry.item.name}
-                {entry.kind === 'unit' ? circledNumber(entry.unit.no) : ''}
+                {entry.unitId ? entry.text : ''}
               </strong>
               <span className="inventory-due">
-                {labels.get(entry.kind === 'unit' ? (entry.unit.sectionId ?? '') : entry.sectionId)}
-                {entry.kind === 'count' ? `：${entry.max}${entry.item.unit}` : ''}
+                {labels.get(entry.sectionId)}
+                {entry.unitId ? '' : `：${entry.text}`}
               </span>
             </div>
-            <button type="button" className="small secondary" onClick={() => setTarget(entry)}>
+            <button
+              type="button"
+              className="small secondary"
+              onClick={() =>
+                setTarget(
+                  entry.unitId
+                    ? { item: entry.item, unitId: entry.unitId }
+                    : { item: entry.item, sectionId: entry.sectionId },
+                )
+              }
+            >
               廃棄
             </button>
           </li>
@@ -119,6 +160,7 @@ export function DiscardPanel({
                 {discard.itemName}
                 {discard.unitNo ? circledNumber(discard.unitNo) : ''}
                 {discard.qty ? `×${discard.qty}` : ''}
+                {discard.level ? `（${LEVEL_LABELS[discard.level]}）` : ''}
               </strong>
               <span className="inventory-total">{dateText(discard.at)}</span>
             </div>
@@ -140,102 +182,13 @@ export function DiscardPanel({
           </li>
         ))}
       </ul>
-      <DiscardSheet target={target} sending={sending} act={act} onClose={() => setTarget(null)} />
+      <DiscardSheet
+        target={target}
+        snapshot={snapshot}
+        sending={sending}
+        act={act}
+        onClose={() => setTarget(null)}
+      />
     </section>
-  );
-}
-
-function DiscardSheet({
-  target,
-  sending,
-  act,
-  onClose,
-}: {
-  target: Target | null;
-  sending: boolean;
-  act: Act;
-  onClose: () => void;
-}) {
-  const [reason, setReason] = useState<DiscardReason>('broken');
-  const [note, setNote] = useState('');
-  const [qty, setQty] = useState(1);
-  const [shop, setShop] = useState(false);
-  return (
-    <Sheet open={target !== null} label="廃棄する" onClose={onClose}>
-      {target && (
-        <div className="inventory-sheet">
-          <h3>{target.item.name}を廃棄する</h3>
-          <div className="inventory-chips" role="group" aria-label="理由">
-            {DISCARD_REASONS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={reason === value ? 'chip is-picked' : 'chip'}
-                onClick={() => setReason(value)}
-              >
-                {DISCARD_REASON_LABELS[value]}
-              </button>
-            ))}
-          </div>
-          {target.kind === 'count' && (
-            <label className="inventory-field">
-              数（最大{target.max}）
-              <input
-                type="number"
-                min={1}
-                max={target.max}
-                value={qty}
-                onChange={(event) =>
-                  setQty(Math.min(target.max, Math.max(1, Number(event.target.value) || 1)))
-                }
-              />
-            </label>
-          )}
-          <label className="inventory-field">
-            ひとこと（任意）
-            <input
-              type="text"
-              maxLength={200}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
-          <label className="inventory-check">
-            <input
-              type="checkbox"
-              checked={shop}
-              onChange={(event) => setShop(event.target.checked)}
-            />
-            買い出しリストにも入れる
-          </label>
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() =>
-              void act(
-                'inventory-discard',
-                target.kind === 'unit'
-                  ? { unitId: target.unit.id, reason, note, addToShopping: shop }
-                  : {
-                      itemId: target.item.id,
-                      sectionId: target.sectionId,
-                      qty,
-                      reason,
-                      note,
-                      addToShopping: shop,
-                    },
-                () => {
-                  setNote('');
-                  setShop(false);
-                  onClose();
-                },
-              )
-            }
-          >
-            廃棄する
-          </button>
-        </div>
-      )}
-    </Sheet>
   );
 }
