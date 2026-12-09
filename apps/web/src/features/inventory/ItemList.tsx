@@ -12,7 +12,7 @@ import { QuickButton, QuickHint } from './QuickUse.tsx';
 import { itemLocations, placesLine } from './locate.ts';
 import { searchItems, unitStats } from './inventoryView.ts';
 
-/** 在庫一覧：貸せる物（1点ずつ）と消耗品に分け、1つの備品を1行にする。押すと「備品のくわしいこと」 */
+/** 在庫一覧：貸せる物（1点ずつ）と消耗品に分け、1つの備品を1行にする。押すと「備品の詳細」 */
 export function ItemList({
   snapshot,
   sending,

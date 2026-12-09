@@ -203,7 +203,7 @@ for (const width of WIDTHS) {
         await page.waitForTimeout(SETTLE_MS);
         await check(page, `${who} ${tab}`, width);
         if (tab === '道場') {
-          // 備品：道場の中の入口、探す（在庫・借りている物・自分の記録）、備品のくわしいこと、買い出しリスト
+          // 備品：道場の中の入口、探す（在庫・借りている物・自分の記録）、備品の詳細、買い出しリスト
           const inventory = page.getByRole('tab', { name: '備品', exact: true });
           if ((await inventory.count()) > 0) {
             await inventory.click();
@@ -218,7 +218,7 @@ for (const width of WIDTHS) {
               if ((await row.count()) > 0) {
                 await row.click();
                 await page.waitForTimeout(SETTLE_MS);
-                await check(page, `${who} 備品のくわしいこと`, width);
+                await check(page, `${who} 備品の詳細`, width);
                 await page.getByRole('button', { name: /‹ 備品/ }).click();
               }
               for (const view of [/借りている物/, '自分の記録']) {

@@ -106,21 +106,17 @@ button.club-cell[data-training='true'] {
   background: var(--club-training-line);
 }
 
-/* 日をまたぐ帯は、日の境目の余白を埋めて、つながって見せる */
+/* 日をまたぐ帯は、マスの内側に収める。つながりは、角丸の形（始まりは左だけ、終わりは右だけ丸い）と、名前を始まりの日と週の始まりにだけ出すことで見せる */
 .club-span-start {
-  margin-right: -3px;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
 .club-span-middle {
-  margin-right: -3px;
-  margin-left: -3px;
   border-radius: 0;
 }
 
 .club-span-end {
-  margin-left: -3px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
@@ -330,13 +326,4 @@ button.club-cell[data-training='true'] {
 
 .club-detail-actions button {
   white-space: normal;
-}
-
-/* 日を選んでいる間も、月を送る行は、いつでも押せるように上に残す */
-.club-schedule > .cal-nav {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  padding: 6px 0;
-  background: var(--bg);
 }

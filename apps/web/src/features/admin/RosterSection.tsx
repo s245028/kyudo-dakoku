@@ -8,7 +8,6 @@ import {
 import { useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
-import { SwipeSide } from '../../components/SwipeSide.tsx';
 import { loadRoster } from '../../lib/queries.ts';
 import type { Home } from '../../lib/home.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -80,13 +79,14 @@ export function RosterSection({ viewerIsAdmin, onHome }: RosterSectionProps) {
         onStep={(step) => setGroup(ROSTER_GROUPS[groupIndex + step] ?? group)}
         neighbors="onDrag"
         renderFace={(offset) => {
-          const neighbor = ROSTER_GROUPS[groupIndex + offset];
-          if (offset !== 0) return neighbor && <SwipeSide title={labels[neighbor]} />;
+          // 名簿はもう読み込んであるので、隣の分も本物を描く（指が動き始めてから）
+          const key = ROSTER_GROUPS[groupIndex + offset];
+          const list = offset === 0 ? shown : key ? groups[key] : [];
           return (
             <ul className="list roster-list">
               {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
-              {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
-              {shown.map((member) => (
+              {roster.data && list.length === 0 && <li className="empty">該当する人はいません</li>}
+              {list.map((member) => (
                 <MemberCard
                   key={member.id}
                   member={member}

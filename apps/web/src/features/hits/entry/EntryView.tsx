@@ -1,12 +1,12 @@
 import { addDays } from '@kyudo/core';
 import { useState } from 'react';
+import { FaceArrows, FaceTitle } from '../../../components/FaceNav.tsx';
 import { SwipePager } from '../../../components/SwipePager.tsx';
 import { dayNumber } from '../../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../../lib/format.ts';
 import { DayEditor } from './DayEditor.tsx';
-import { DayPreview } from './DayPreview.tsx';
 
-/** 自分の記録を、日を選んで入れる */
+/** 自分の記録を、日を選んで入れる。日付の文字は面と一緒に動き、矢印は動かさない。隣の日は、見るだけの同じ形で見える */
 export function EntryView({
   memberId,
   startDate,
@@ -27,37 +27,42 @@ export function EntryView({
   };
 
   return (
-    <>
-      <div className="date-pager">
-        <button
-          type="button"
-          aria-label="前の日"
-          disabled={date <= startDate}
-          onClick={() => move(-1)}
-        >
-          ‹
-        </button>
-        <strong>
-          {dateWithWeekday(date)}
-          {date === today && ' 今日'}
-        </strong>
-        <button type="button" aria-label="次の日" disabled={date >= today} onClick={() => move(1)}>
-          ›
-        </button>
-      </div>
-      <SwipePager
-        index={dayNumber(date)}
-        canPrev={date > startDate}
-        canNext={date < today}
-        onStep={(step) => move(step)}
-        renderFace={(offset) =>
-          offset === 0 ? (
-            <DayEditor key={date} memberId={memberId} date={date} own changes={changes} />
-          ) : (
-            <DayPreview memberId={memberId} date={addDays(date, offset)} />
-          )
-        }
-      />
-    </>
+    <SwipePager
+      className="face-top"
+      index={dayNumber(date)}
+      canPrev={date > startDate}
+      canNext={date < today}
+      onStep={(step) => move(step)}
+      overlay={
+        <FaceArrows
+          boxed
+          prevLabel="前の日"
+          nextLabel="次の日"
+          canPrev={date > startDate}
+          canNext={date < today}
+          onPrev={() => move(-1)}
+          onNext={() => move(1)}
+        />
+      }
+      renderFace={(offset) => {
+        const shown = addDays(date, offset);
+        return (
+          <>
+            <FaceTitle>
+              {dateWithWeekday(shown)}
+              {shown === today && ' 今日'}
+            </FaceTitle>
+            <DayEditor
+              key={shown}
+              memberId={memberId}
+              date={shown}
+              own
+              changes={changes}
+              preview={offset !== 0}
+            />
+          </>
+        );
+      }}
+    />
   );
 }

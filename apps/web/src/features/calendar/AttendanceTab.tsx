@@ -16,6 +16,7 @@ import {
   type WeekStart,
 } from '@kyudo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { monthNumber } from '../../lib/faceOrder.ts';
 import { useRevealSelected } from '../../lib/useRevealSelected.ts';
@@ -254,56 +255,44 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
 
   const calendar = (
     <div key="calendar" className={slideClass}>
-      <div className="cal-nav">
-        <button
-          type="button"
-          aria-label="前の月"
-          disabled={month <= bounds.first}
-          onClick={() => moveMonth(-1)}
-        >
-          ‹
-        </button>
-        <strong>
-          {month.slice(0, 4)}年{Number(month.slice(5))}月
-        </strong>
-        <button
-          type="button"
-          aria-label="次の月"
-          disabled={month >= bounds.last}
-          onClick={() => moveMonth(1)}
-        >
-          ›
-        </button>
-      </div>
       <p className="form-error" role="alert">
         {records.error}
       </p>
       <SwipePager
+        className="face-top"
         index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
         canPrev={canPrev}
         canNext={canNext}
         onStep={moveMonth}
+        overlay={
+          <FaceArrows
+            prevLabel="前の月"
+            nextLabel="次の月"
+            canPrev={canPrev}
+            canNext={canNext}
+            onPrev={() => moveMonth(-1)}
+            onNext={() => moveMonth(1)}
+          />
+        }
         renderFace={(offset) => {
           const shownMonth = addMonths(month, offset);
           const monthView = offset < 0 ? before : offset > 0 ? after : center;
           const title = (
-            <h3 className="cal-face-title">
+            <FaceTitle>
               {shownMonth.slice(0, 4)}年{Number(shownMonth.slice(5))}月
-            </h3>
+            </FaceTitle>
           );
           if (!monthView.loaded) {
-            return offset === 0 ? (
-              !records.error && <Skeleton shape="blocks" count={3} />
-            ) : (
+            return (
               <>
                 {title}
-                <Skeleton shape="blocks" count={3} />
+                {!(offset === 0 && records.error) && <Skeleton shape="blocks" count={3} />}
               </>
             );
           }
           return (
             <>
-              {offset !== 0 && title}
+              {title}
               <MonthCalendar
                 month={shownMonth}
                 days={monthView.days}

@@ -29,13 +29,16 @@ export function InventoryTab({
   canBuy,
   selfName,
   onDeep,
+  preview = false,
 }: {
   canBuy: boolean;
   selfName: string | null;
   /** 探す・買い出しなど、下のページを開いている間は true（上の「道場」の見出しと切り替えを隠す） */
   onDeep: (deep: boolean) => void;
+  /** スワイプで隣に見えるだけの面。読み直しも、上の見出しの出し入れも、持たない */
+  preview?: boolean;
 }) {
-  const { snapshot, error, reload } = useInventory();
+  const { snapshot, error, reload } = useInventory(preview);
   const { sending, error: problem, act } = useInventoryAction(reload);
   const [view, setView] = useState<View>('home');
   const [page, setPage] = useState<BrowsePage>('stock');
@@ -46,9 +49,10 @@ export function InventoryTab({
   const [notice, setNotice] = useState<UseNotice | null>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
   useEffect(() => {
+    if (preview) return;
     onDeep(view !== 'home');
     return () => onDeep(false);
-  }, [view, onDeep]);
+  }, [view, onDeep, preview]);
 
   if (!snapshot) {
     return error ? (

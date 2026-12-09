@@ -14,6 +14,7 @@ import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { FilterPanel } from '../../components/FilterPanel.tsx';
 import { Collapse } from '../../components/Collapse.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
 import { dayNumber } from '../../lib/faceOrder.ts';
@@ -175,7 +176,6 @@ function NeighborDay({ date, selfId }: { date: string; selfId: string | null }) 
   );
   return (
     <>
-      <h3 className="cal-face-title">{dateWithWeekday(date)}</h3>
       {data ? <TachiList date={date} rounds={data} selfId={selfId} /> : <Skeleton shape="blocks" />}
     </>
   );
@@ -220,37 +220,6 @@ export function ClubTachiView({ today, selfId }: { today: string; selfId: string
     data?.selections.filter((selection) => selection.from <= date && date <= selection.to) ?? [];
   return (
     <div className="club-view">
-      <div className="date-pager">
-        <button type="button" aria-label="前の日" onClick={() => setDate(addDays(date, -1))}>
-          ‹
-        </button>
-        <span className="club-date-choice">
-          <strong>{dateWithWeekday(date)}</strong>
-          <input
-            type="date"
-            value={date}
-            max={today}
-            onChange={(event) => setDate(event.target.value)}
-            aria-label="記録の日付"
-          />
-        </span>
-        {activeSelections.length > 0 && (
-          <span
-            className="club-selection-badge"
-            title={activeSelections.map((selection) => selection.name).join('・')}
-          >
-            選考
-          </span>
-        )}
-        <button
-          type="button"
-          aria-label="次の日"
-          disabled={date >= today}
-          onClick={() => setDate(addDays(date, 1))}
-        >
-          ›
-        </button>
-      </div>
       <ChoiceRow
         label="立ちの記録の見方"
         options={{ tachi: '立ちごと', member: '人ごとの合計' }}
@@ -281,61 +250,98 @@ export function ClubTachiView({ today, selfId }: { today: string; selfId: string
         </FilterPanel>
       )}
       <SwipePager
+        className="face-top"
         index={dayNumber(date)}
         canPrev
         canNext={date < today}
         enabled={view === 'tachi'}
         onStep={(step) => setDate(addDays(date, step))}
-        renderFace={(offset) =>
-          offset === 0 ? (
-            <>
-              {error && <p className="form-error">{error}</p>}
-              {!data && !error && <Skeleton shape="blocks" />}
-              {data && view === 'tachi' && (
-                <TachiList date={date} rounds={dayRounds} selfId={selfId} />
-              )}
-              {data && view === 'member' && (
-                <div className="club-summary-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>順位</th>
-                        <th>氏名</th>
-                        <th>立数</th>
-                        <th>射数</th>
-                        <th>的中</th>
-                        <th>率</th>
-                        <th>
-                          皆中
-                          <br />
-                          （回）
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {summaries(memberRows).map((row) => (
-                        <tr key={row.id} className={row.id === selfId ? 'club-self' : ''}>
-                          <td>{row.rank}</td>
-                          <th scope="row">{row.name}</th>
-                          <td>{row.rounds}</td>
-                          <td>{row.shots}</td>
-                          <td>{row.hits}</td>
-                          <td>
-                            {row.shots ? `${((row.hits / row.shots) * 100).toFixed(1)}%` : '—'}
-                          </td>
-                          <td>{row.kaichu}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {memberRows.length === 0 && <p className="empty">この期間の記録はありません</p>}
-                </div>
-              )}
-            </>
-          ) : view === 'tachi' ? (
-            <NeighborDay date={addDays(date, offset)} selfId={selfId} />
-          ) : null
+        overlay={
+          <FaceArrows
+            boxed
+            prevLabel="前の日"
+            nextLabel="次の日"
+            canPrev
+            canNext={date < today}
+            onPrev={() => setDate(addDays(date, -1))}
+            onNext={() => setDate(addDays(date, 1))}
+          />
         }
+        renderFace={(offset) => (
+          <>
+            <FaceTitle>
+              <span className="club-date-choice">
+                <strong>{dateWithWeekday(addDays(date, offset))}</strong>
+                {offset === 0 && (
+                  <input
+                    type="date"
+                    value={date}
+                    max={today}
+                    data-no-swipe
+                    onChange={(event) => setDate(event.target.value)}
+                    aria-label="記録の日付"
+                  />
+                )}
+              </span>
+              {offset === 0 && activeSelections.length > 0 && (
+                <span
+                  className="club-selection-badge"
+                  title={activeSelections.map((selection) => selection.name).join('・')}
+                >
+                  選考
+                </span>
+              )}
+            </FaceTitle>
+            {offset === 0 ? (
+              <>
+                {error && <p className="form-error">{error}</p>}
+                {!data && !error && <Skeleton shape="blocks" />}
+                {data && view === 'tachi' && (
+                  <TachiList date={date} rounds={dayRounds} selfId={selfId} />
+                )}
+                {data && view === 'member' && (
+                  <div className="club-summary-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>順位</th>
+                          <th>氏名</th>
+                          <th>立数</th>
+                          <th>射数</th>
+                          <th>的中</th>
+                          <th>率</th>
+                          <th>
+                            皆中
+                            <br />
+                            （回）
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {summaries(memberRows).map((row) => (
+                          <tr key={row.id} className={row.id === selfId ? 'club-self' : ''}>
+                            <td>{row.rank}</td>
+                            <th scope="row">{row.name}</th>
+                            <td>{row.rounds}</td>
+                            <td>{row.shots}</td>
+                            <td>{row.hits}</td>
+                            <td>
+                              {row.shots ? `${((row.hits / row.shots) * 100).toFixed(1)}%` : '—'}
+                            </td>
+                            <td>{row.kaichu}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {memberRows.length === 0 && <p className="empty">この期間の記録はありません</p>}
+                  </div>
+                )}
+              </>
+            ) : view === 'tachi' ? (
+              <NeighborDay date={addDays(date, offset)} selfId={selfId} />
+            ) : null}
+          </>
+        )}
       />
     </div>
   );

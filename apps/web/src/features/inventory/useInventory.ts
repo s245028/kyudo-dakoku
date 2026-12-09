@@ -3,20 +3,29 @@ import { useCallback, useEffect } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useChanges } from '../../lib/useChanges.ts';
-import { useRemote } from '../../lib/useRemote.ts';
+import { usePrefetched } from '../../lib/prefetch.ts';
 
 /** 書き込みの返事。使った報告のときは、取り消しに使う報告の id が入る */
 export type ActionReply = { usageId?: string | null };
 
-const loadSnapshot = () => callFunction<InventorySnapshot | null>('inventory_snapshot');
+/** 道場タブが先に読んでおく（隣の面に見せるため）ときの、キャッシュのキー */
+export const INVENTORY_KEY = 'inventory';
 
-/** 備品の全体を読む。ほかの人が変えたときは、通知で読み直す */
-export function useInventory() {
-  const { data, error, reload } = useRemote(loadSnapshot);
+export const loadSnapshot = () => callFunction<InventorySnapshot | null>('inventory_snapshot');
+
+/**
+ * 備品の全体を読む。先に読んでおいた値があれば、すぐ使い、裏で読み直す。
+ * ほかの人が変えたときは、通知で読み直す。`preview`（スワイプで隣に見えるだけの面）は、読み直しも通知も持たない
+ */
+export function useInventory(preview = false) {
+  const { data, error, reload } = usePrefetched(INVENTORY_KEY, loadSnapshot);
   const changes = useChanges('inventory');
   useEffect(() => {
-    if (changes > 0) void reload();
-  }, [changes, reload]);
+    if (!preview) void reload();
+  }, [preview, reload]);
+  useEffect(() => {
+    if (!preview && changes > 0) void reload();
+  }, [changes, reload, preview]);
   return { snapshot: data, error, reload };
 }
 

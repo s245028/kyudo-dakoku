@@ -6,23 +6,13 @@ import {
   type PracticeRule,
 } from '@kyudo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { callAction, callFunction, messageOf } from '../../lib/api.ts';
+import { callAction, messageOf } from '../../lib/api.ts';
 import { useChanges } from '../../lib/useChanges.ts';
-import { useRemote } from '../../lib/useRemote.ts';
+import { usePrefetched } from '../../lib/prefetch.ts';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { DojoMap } from './DojoMap.tsx';
 import { DojoRoom } from './DojoRoom.tsx';
-
-type Present = {
-  member_id: string;
-  name: string;
-  since: string;
-  gender: 'male' | 'female';
-  spot: number | null;
-  spot_placed_at: string | null;
-};
-
-const loadPresence = async () => ({ present: await callFunction<Present[]>('presence') });
+import { loadPresence, PRESENCE_KEY, type Present } from './presenceQueries.ts';
 
 /** 「元に戻す」を出しておく長さ（ms） */
 const UNDO_VISIBLE_MS = 6000;
@@ -45,12 +35,15 @@ const toPerson = (row: Present): DojoPerson => ({
 export function PresenceTab({
   selfId,
   rules,
+  preview = false,
 }: {
+  /** スワイプで隣に見えるだけの面。読み直しも、時計の更新も、持たない */
+  preview?: boolean;
   /** 見ている人。管理者ログインは null */
   selfId: string | null;
   rules: readonly PracticeRule[];
 }) {
-  const { data, error, reload } = useRemote(loadPresence);
+  const { data, error, reload } = usePrefetched(PRESENCE_KEY, loadPresence);
   const [now, setNow] = useState(() => new Date());
   const [movingId, setMovingId] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
@@ -64,13 +57,17 @@ export function PresenceTab({
   // 誰かが置いたら読み直す。画面に戻ってきたときも読み直す
   const changes = useChanges('presence');
   useEffect(() => {
-    if (changes > 0) void reload();
-  }, [changes, reload]);
+    if (!preview) void reload();
+  }, [preview, reload]);
+  useEffect(() => {
+    if (!preview && changes > 0) void reload();
+  }, [changes, reload, preview]);
   // 団練の開始の時刻を過ぎたら、外れた札を部室に戻して見せる
   useEffect(() => {
+    if (preview) return;
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [preview]);
 
   const boundary = useMemo(() => latestStartBefore(toPracticeDate(now), rules, now), [now, rules]);
   const layout = useMemo(

@@ -3,7 +3,7 @@ import { colText, positionText, rowText, canShowMini, type ItemLocation } from '
 import { ShelfMiniGrid } from './ShelfMiniGrid.tsx';
 import { UnitNo } from './UnitNo.tsx';
 
-/** 「入っている」の中身。1点物は「① 1点」「①② 2点」、貸出中は「① 貸出中（田中）」、個数は「3袋」、残量は「ある／少ない」 */
+/** 「ここにある」の中身。1点物は「① 1点」「①② 2点」、貸出中は「① 貸出中（田中）」、個数は「3袋」、残量は「ある／少ない」 */
 function Contents({
   item,
   location,
@@ -106,7 +106,7 @@ export function LocationCard({
             </dd>
           </>
         )}
-        <dt>入っている</dt>
+        <dt>ここにある</dt>
         <dd>
           <Contents item={item} location={location} />
         </dd>

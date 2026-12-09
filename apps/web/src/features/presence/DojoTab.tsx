@@ -3,8 +3,11 @@ import { useRef, useState } from 'react';
 import { useRevealSelected } from '../../lib/useRevealSelected.ts';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { SwipeSide } from '../../components/SwipeSide.tsx';
+import { usePrefetched } from '../../lib/prefetch.ts';
 import { InventoryTab } from '../inventory/InventoryTab.tsx';
+import { INVENTORY_KEY, loadSnapshot } from '../inventory/useInventory.ts';
 import { PresenceTab } from './PresenceTab.tsx';
+import { loadPresence, PRESENCE_KEY } from './presenceQueries.ts';
 
 type Page = 'presence' | 'inventory';
 
@@ -24,6 +27,10 @@ export function DojoTab({
 }) {
   const [page, setPage] = useState<Page>('presence');
   const [deep, setDeep] = useState(false);
+  // 在室を読み終えてから、備品も先に読んでおく。そろったら、隣の面にも本物の中身を見せる
+  const presence = usePrefetched(PRESENCE_KEY, loadPresence);
+  const inventory = usePrefetched(INVENTORY_KEY, loadSnapshot, presence.data !== null);
+  const ready = presence.data !== null && inventory.data !== null;
   const switchRow = useRef<HTMLDivElement>(null);
   useRevealSelected(switchRow, page);
   return (
@@ -58,10 +65,18 @@ export function DojoTab({
         canNext={page === 'presence'}
         enabled={!(page === 'inventory' && deep)}
         onStep={(step) => setPage(step === 1 ? 'inventory' : 'presence')}
-        neighbors="onDrag"
+        neighbors={ready ? 'always' : 'onDrag'}
         renderFace={(offset) =>
           offset !== 0 ? (
-            <SwipeSide title={page === 'presence' ? '備品' : '在室'} />
+            ready ? (
+              page === 'presence' ? (
+                <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} preview />
+              ) : (
+                <PresenceTab selfId={selfId} rules={rules} preview />
+              )
+            ) : (
+              <SwipeSide title={page === 'presence' ? '備品' : '在室'} />
+            )
           ) : page === 'presence' ? (
             <PresenceTab selfId={selfId} rules={rules} />
           ) : (

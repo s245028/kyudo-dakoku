@@ -80,6 +80,12 @@ export async function refresh<T>(key: string, load: () => Promise<T>): Promise<v
   emit();
 }
 
+/** 保存した直後など、読み直さずに、手元の新しい値で置き換える */
+export function store<T>(key: string, data: T): void {
+  touch(key, { data, error: null, loading: false, version: (entries.get(key)?.version ?? 0) + 1 });
+  emit();
+}
+
 /** 変更のあと、キーの頭が合うものを捨てる */
 export function forget(prefix: string): void {
   for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key);
