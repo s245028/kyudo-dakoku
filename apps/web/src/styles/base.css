@@ -43,6 +43,15 @@
   --cal-training-to: #f5ecd6;
   --cal-training-ink: #5e4210;
   --cal-training-edge: #a8832c;
+  /* 次の大会のカード：深い茶金（文字・区切り線・進み具合の線） */
+  --cal-card-from: #241b07;
+  --cal-card-mid: #4d3a10;
+  --cal-card-to: #7a5c1c;
+  --cal-card-ink: #fbf1d4;
+  --cal-card-sub: #d9c68f;
+  --cal-card-line: rgb(251 241 212 / 22%);
+  --cal-card-track: rgb(251 241 212 / 18%);
+  --cal-card-fill: #e8c25a;
   --band-high: #7fb79a;
   --content-width: 520px;
   --club-content-width: 1280px;

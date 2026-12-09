@@ -7,6 +7,7 @@ import {
   canEditLineups,
   clubMarksOf,
   monthOf,
+  nextTournament,
   periodBands,
   selectionsForGender,
   type ClubMarks,
@@ -31,6 +32,7 @@ import { ClubDayPart } from './ClubDayPart.tsx';
 import { DayDetail, DaySubtitle } from './DayDetail.tsx';
 import { DayPanel } from './DayPanel.tsx';
 import { MonthCalendar } from './MonthCalendar.tsx';
+import { NextTournamentCard } from './NextTournamentCard.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { ClubSchedulePanel } from '../schedule/ClubSchedulePanel.tsx';
 
@@ -80,6 +82,12 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   const selections = useMemo(
     () => selectionsForGender(clubLoaded?.selections ?? [], member.gender),
     [clubLoaded, member.gender],
+  );
+
+  // 次の大会は、見ている月に関わらず、全部の選考から探す（チップで部の予定を消していても出す）
+  const next = useMemo(
+    () => nextTournament(selectionsForGender(club.data?.selections ?? [], member.gender), today),
+    [club.data, member.gender, today],
   );
 
   const days = loaded
@@ -150,6 +158,13 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
     setSlide(delta > 0 ? 'right' : 'left');
     setMonth(next);
     setSelected(next === monthOf(today) ? today : null);
+  }
+
+  /** 次の大会のカードから、その日のある月を開いて、その日を選ぶ */
+  function openDate(date: string) {
+    setSlide(date > `${month}-31` ? 'right' : 'left');
+    setMonth(monthOf(date));
+    setSelected(date);
   }
 
   function switchMode(next: Mode) {
@@ -296,6 +311,9 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
                 </button>
               ))}
             </div>
+          )}
+          {member.approved && next && (
+            <NextTournamentCard tournament={next} today={today} onOpen={openDate} />
           )}
           {member.approved && !layers.self ? (
             <div key="club" className={slideClass}>
