@@ -62,8 +62,9 @@ export function ScheduleForm({
               />
             </label>
             <label>
-              終了日（1日なら空）
+              終了日
               <input type="date" name="to" min={from} />
+              <span className="hint">1日なら空</span>
             </label>
           </div>
           {kinds.length === 1 ? (

@@ -168,9 +168,22 @@ button.pending-notice-band span:last-child {
 
 .date-range {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 10px;
+}
+
+/* iPhone Safari の日付入力は最小幅が広く、列からはみ出して重なる。列に収める */
+.date-range input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 狭い幅では、2つ並べずに縦に1列 */
+@media (max-width: 359px) {
+  .date-range {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .choice-row + .schedule-form {
@@ -425,4 +438,10 @@ button.rule-delete.danger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.date-range .hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
 }
