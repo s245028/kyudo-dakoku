@@ -121,7 +121,7 @@ export function ShoppingList({
                     {entry.boughtAmount !== ''
                       ? entry.boughtAmount
                       : item?.tracking === 'level'
-                        ? '残量を「ある」に'
+                        ? '残量：ある'
                         : ''}
                   </span>
                   <span className="inv-sub">{entry.boughtBy ?? ''}</span>
