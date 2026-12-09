@@ -2213,3 +2213,18 @@ button.chip.is-picked .chip-note {
   color: inherit;
   opacity: 0.8;
 }
+
+/* 別の場所にも在庫があるときの確かめ */
+.elsewhere-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+
+.elsewhere-actions button {
+  margin: 0;
+}
+
+.elsewhere-actions .inventory-link {
+  justify-self: center;
+}
