@@ -2,6 +2,7 @@ import { hitOverview, type HitFilter, type StatsPeriod } from '@kyudo/core';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChoiceRow } from '../../../components/ChoiceRow.tsx';
+import { SwipePager } from '../../../components/SwipePager.tsx';
 import { FilterRow } from '../../../components/FilterPanel.tsx';
 import { useChanges } from '../../../lib/useChanges.ts';
 import { FilterSelect, HitSelect } from '../../hits/HitSelect.tsx';
@@ -32,6 +33,7 @@ export function HitStatsView({
   const [target, setTarget] = useState<Target>('all');
   const [filter, setFilter] = useState<HitFilter>('all');
   const [view, setView] = useState<keyof typeof VIEWS>('trend');
+  const viewKeys = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
 
   const members =
     data?.directory.filter((member) => target === 'all' || member.gender === target) ?? [];
@@ -66,8 +68,15 @@ export function HitStatsView({
             }
           />
           <ChoiceRow label="表示する内容" options={VIEWS} value={view} onChange={setView} />
-          {view === 'trend' && <HitTrend days={inPeriod} period={period} filter={filter} />}
-          {view === 'member' && <HitMembers days={inPeriod} filter={filter} members={members} />}
+          <SwipePager
+            index={viewKeys.indexOf(view)}
+            canPrev={viewKeys.indexOf(view) > 0}
+            canNext={viewKeys.indexOf(view) < viewKeys.length - 1}
+            onStep={(step) => setView(viewKeys[viewKeys.indexOf(view) + step] ?? view)}
+          >
+            {view === 'trend' && <HitTrend days={inPeriod} period={period} filter={filter} />}
+            {view === 'member' && <HitMembers days={inPeriod} filter={filter} members={members} />}
+          </SwipePager>
           <ol className="stats-notes">
             <li>的中率は、的中数の合計を射数の合計で割った値。</li>
             <li>「練習」は射込みと自練の合計。</li>
