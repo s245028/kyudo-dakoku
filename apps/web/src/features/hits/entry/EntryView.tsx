@@ -4,6 +4,7 @@ import { SwipePager } from '../../../components/SwipePager.tsx';
 import { dayNumber } from '../../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../../lib/format.ts';
 import { DayEditor } from './DayEditor.tsx';
+import { DayPreview } from './DayPreview.tsx';
 
 /** 自分の記録を、日を選んで入れる */
 export function EntryView({
@@ -49,9 +50,14 @@ export function EntryView({
         canPrev={date > startDate}
         canNext={date < today}
         onStep={(step) => move(step)}
-      >
-        <DayEditor key={date} memberId={memberId} date={date} own changes={changes} />
-      </SwipePager>
+        renderFace={(offset) =>
+          offset === 0 ? (
+            <DayEditor key={date} memberId={memberId} date={date} own changes={changes} />
+          ) : (
+            <DayPreview memberId={memberId} date={addDays(date, offset)} />
+          )
+        }
+      />
     </>
   );
 }
