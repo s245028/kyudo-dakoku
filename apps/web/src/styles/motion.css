@@ -362,19 +362,20 @@ body[data-sending] button[data-pressed]:disabled::after {
   animation-name: fade-in;
 }
 
-:where(:root.lite-reduce) .jump,
-:where(:root.lite-reduce) .shake,
-:where(:root.lite-reduce) .form-error:not(:empty),
-:where(:root.lite-reduce) .draw,
-:where(:root.lite-reduce) .grow-up,
-:where(:root.lite-reduce) .grow-right,
-:where(:root.lite-reduce) .done-check path,
-:where(:root.lite-reduce) .skeleton-item {
+/* 少し軽く：数え上げ・グラフが伸びる・跳ねる・揺れる・点滅をやめる（画面のすべる動きは残す） */
+:where(:root.lite-calm) .jump,
+:where(:root.lite-calm) .shake,
+:where(:root.lite-calm) .form-error:not(:empty),
+:where(:root.lite-calm) .draw,
+:where(:root.lite-calm) .grow-up,
+:where(:root.lite-calm) .grow-right,
+:where(:root.lite-calm) .done-check path,
+:where(:root.lite-calm) .skeleton-item {
   animation: none;
 }
 
 /* 動かさず、待ってから一度に出す */
-:where(:root.lite-reduce) .skeleton {
+:where(:root.lite-calm) .skeleton {
   animation-duration: 0.01s;
 }
 
@@ -392,10 +393,13 @@ body[data-sending] button[data-pressed]:disabled::after {
   opacity: 1;
 }
 
-:where(:root.lite-reduce) .done-check path {
+:where(:root.lite-calm) .done-check path {
   stroke-dasharray: none;
 }
 
-:where(:root.lite-reduce) body[data-sending] button[data-pressed]:disabled::after {
-  animation: none;
+/* 送信中のくるくるは、設定の度合いでは変えない。端末の「視差効果を減らす」がオンの人にだけ、今までどおり止める */
+@media (prefers-reduced-motion: reduce) {
+  body[data-sending] button[data-pressed]:disabled::after {
+    animation: none;
+  }
 }

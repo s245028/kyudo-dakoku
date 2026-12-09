@@ -18,5 +18,13 @@ export function reducedMotion(): boolean {
   return hasRoot() && document.documentElement.classList.contains('lite-reduce');
 }
 
+/**
+ * 数え上げ・グラフが伸びる・跳ねる・揺れる・点滅をやめるか。
+ * 設定で「少し軽く」以上を選んだとき、または端末の「視差効果を減らす」がオンのときに true
+ */
+export function calmMotion(): boolean {
+  return hasRoot() && document.documentElement.classList.contains('lite-calm');
+}
+
 /** 動きが要らない人には 0 を返す。消える動きを待つ時間に使う */
 export const motionMs = (ms: number): number => (reducedMotion() ? 0 : ms);
