@@ -1,14 +1,10 @@
 import {
-  frequentItems,
   isOverdue,
-  LEVEL_LABELS,
-  itemLevel,
-  TRACKING_LABELS,
   type InventoryItem,
   type InventorySnapshot,
   type InventoryUnit,
 } from '@kyudo/core';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { AddItemSheet } from './AddItemSheet.tsx';
 import { ItemDetail, LoanSheet } from './ItemDetail.tsx';
@@ -18,8 +14,10 @@ import { PageHead } from './PageHead.tsx';
 import { SegSwitch } from './SegSwitch.tsx';
 import { ShoppingList } from './ShoppingList.tsx';
 import { UnitNo } from './UnitNo.tsx';
+import { Frequent } from './Frequent.tsx';
+import { UseNoticeBar } from './QuickUse.tsx';
 import { UseSheet } from './UseSheet.tsx';
-import { dueText, stockSummary } from './inventoryView.ts';
+import { dueText, noticeOf, type UseNotice } from './inventoryView.ts';
 import { useInventory, useInventoryAction } from './useInventory.ts';
 
 type Act = ReturnType<typeof useInventoryAction>['act'];
@@ -45,6 +43,8 @@ export function InventoryTab({
   const [using, setUsing] = useState<InventoryItem | null>(null);
   const [loaning, setLoaning] = useState<{ item: InventoryItem; unit: InventoryUnit } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<UseNotice | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
   useEffect(() => {
     onDeep(view !== 'home');
     return () => onDeep(false);
@@ -69,15 +69,33 @@ export function InventoryTab({
     if (unit) setLoaning({ item, unit });
   };
 
+  /** 行の札を押したとき。個数の物は1つ、残量の物は「少ない」を報告して、知らせを出す */
+  const quickUse = (item: InventoryItem) => {
+    const report = item.tracking === 'count' ? { qty: 1 } : { level: 'low' as const };
+    void act('inventory-use', { itemId: item.id, ...report }, (reply) =>
+      setNotice(noticeOf(item, report, reply.usageId)),
+    );
+  };
+  const undoUse = (usageId: string) =>
+    void act('inventory-use-cancel', { usageId }, () => setNotice(null));
+
   return (
     <div className="inventory-layout">
       <p className="form-error" role="alert">
         {problem}
       </p>
+      <UseNoticeBar notice={notice} sending={sending} onUndo={undoUse} onClose={closeNotice} />
       {view === 'home' && (
         <>
           <MyLoans loans={mine} today={snapshot.today} sending={sending} act={act} />
-          <Frequent snapshot={snapshot} sending={sending} act={act} onUse={setUsing} />
+          <Frequent
+            snapshot={snapshot}
+            sending={sending}
+            canManage={canBuy}
+            act={act}
+            onUse={setUsing}
+            onQuick={quickUse}
+          />
           <div className="inventory-home-links">
             <button type="button" className="secondary" onClick={() => setView('browse')}>
               🔍 備品を探す・借りる
@@ -122,7 +140,7 @@ export function InventoryTab({
               <ItemList
                 snapshot={snapshot}
                 sending={sending}
-                act={act}
+                onQuick={quickUse}
                 onOpen={setDetailId}
                 onLoan={loanFirstFree}
               />
@@ -153,6 +171,7 @@ export function InventoryTab({
           snapshot={snapshot}
           sending={sending}
           act={act}
+          canManage={canBuy}
           onBack={() => setDetailId(null)}
           onLoan={(item, unit) => setLoaning({ item, unit })}
         />
@@ -172,6 +191,7 @@ export function InventoryTab({
         snapshot={snapshot}
         sending={sending}
         act={act}
+        onUsed={setNotice}
         onClose={() => setUsing(null)}
       />
       <LoanSheet
@@ -244,82 +264,5 @@ function MyLoans({
         })}
       </ul>
     </section>
-  );
-}
-
-/** よく使う消耗品。行の右端の小さな札を押す。個数の物は「使った」（数はシートで）、残量の物は「残り少ない」 */
-function Frequent({
-  snapshot,
-  sending,
-  act,
-  onUse,
-}: {
-  snapshot: InventorySnapshot;
-  sending: boolean;
-  act: Act;
-  onUse: (item: InventoryItem) => void;
-}) {
-  const items = frequentItems(snapshot.items, snapshot.usageCounts);
-  if (items.length === 0) {
-    return <p className="inventory-empty">消耗品は、棚卸のあとにここに並びます。</p>;
-  }
-  return (
-    <section className="inventory-frequent">
-      <p className="inventory-divider">よく使う消耗品（押すだけ）</p>
-      <ul className="inv-list inventory-face">
-        {items.map((item) => {
-          const level = itemLevel(item, snapshot);
-          return (
-            <li key={item.id} className="inv-row">
-              <button type="button" className="inv-row-main" onClick={() => onUse(item)}>
-                <span className="inv-name">
-                  <strong>{item.name}</strong>
-                  <span className="inventory-tag">{TRACKING_LABELS[item.tracking]}</span>
-                </span>
-                <span className="inv-where">
-                  {item.tracking === 'level' && level
-                    ? `いま ${LEVEL_LABELS[level]}`
-                    : `残り ${stockSummary(item, snapshot)}`}
-                </span>
-              </button>
-              <span className="inv-act is-always">
-                <QuickButton item={item} sending={sending} act={act} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** 行の右端の小さな札。個数の物は「−1 使った」（緑）、残量の物は「残り少ない」（黄の枠） */
-export function QuickButton({
-  item,
-  sending,
-  act,
-}: {
-  item: InventoryItem;
-  sending: boolean;
-  act: Act;
-}) {
-  return item.tracking === 'count' ? (
-    <button
-      type="button"
-      className="push-pill"
-      disabled={sending}
-      onClick={() => void act('inventory-use', { itemId: item.id, qty: 1 })}
-    >
-      −1 使った
-    </button>
-  ) : (
-    <button
-      type="button"
-      className="push-pill is-level-low"
-      disabled={sending}
-      onClick={() => void act('inventory-use', { itemId: item.id, level: 'low' })}
-    >
-      残り少ない
-    </button>
   );
 }
