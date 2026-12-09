@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LayoutRow } from './LayoutRow.tsx';
 import { NumberInput } from './NumberInput.tsx';
+import { placeShelvesView } from './placeShelves.ts';
 import { SegSwitch } from './SegSwitch.tsx';
 import type { useInventoryAction } from './useInventory.ts';
 
@@ -18,10 +19,13 @@ export function LayoutPanel({
   snapshot,
   sending,
   act,
+  problem = '',
 }: {
   snapshot: InventorySnapshot;
   sending: boolean;
   act: Act;
+  /** 直前の操作のエラー（棚あり／棚なしを断られた理由を、確かめのそばに出す） */
+  problem?: string;
 }) {
   const [placeName, setPlaceName] = useState('');
   const [hasShelves, setHasShelves] = useState(true);
@@ -39,38 +43,40 @@ export function LayoutPanel({
       {snapshot.places.length === 0 && (
         <p className="inventory-empty">まだ置き場所がありません。</p>
       )}
-      {snapshot.places.map((place) => (
-        <div key={place.id} className="inventory-place">
-          <LayoutRow
-            kind="place"
-            id={place.id}
-            name={place.name}
-            detail={
-              place.hasShelves
-                ? `棚 ${snapshot.shelves.filter((shelf) => shelf.placeId === place.id).length}つ`
-                : 'まるごと1区画'
-            }
-            sending={sending}
-            act={act}
-          />
-          <ul className="inventory-units">
-            {snapshot.shelves
-              .filter((shelf) => shelf.placeId === place.id)
-              .map((shelf) => (
-                <li key={shelf.id}>
-                  <LayoutRow
-                    kind="shelf"
-                    id={shelf.id}
-                    name={shelf.name}
-                    detail={`${shelf.rows}段×${shelf.cols}列＝${sectionNumbers(shelf.rows, shelf.cols).length}区画`}
-                    sending={sending}
-                    act={act}
-                  />
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
+      {snapshot.places.map((place) => {
+        const view = placeShelvesView(place, snapshot);
+        return (
+          <div key={place.id} className="inventory-place">
+            <LayoutRow
+              kind="place"
+              id={place.id}
+              name={place.name}
+              detail={view.detail}
+              flip={view}
+              problem={problem}
+              sending={sending}
+              act={act}
+              onShelved={setPlaceId}
+            />
+            <ul className="inventory-units">
+              {snapshot.shelves
+                .filter((shelf) => shelf.placeId === place.id)
+                .map((shelf) => (
+                  <li key={shelf.id}>
+                    <LayoutRow
+                      kind="shelf"
+                      id={shelf.id}
+                      name={shelf.name}
+                      detail={`${shelf.rows}段×${shelf.cols}列＝${sectionNumbers(shelf.rows, shelf.cols).length}区画`}
+                      sending={sending}
+                      act={act}
+                    />
+                  </li>
+                ))}
+            </ul>
+          </div>
+        );
+      })}
       <form
         className="inventory-form"
         onSubmit={(event) => {
@@ -97,7 +103,7 @@ export function LayoutPanel({
           ]}
         />
         <p className="inventory-hint">
-          棚がなければ「棚なし」。そのときは、場所まるごとが1つの区画になります。
+          棚がなければ「棚なし」。そのときは、場所まるごとが1つの区画になります。あとから変えるときは、中が空のときだけ変えられます。
         </p>
         <button type="submit" disabled={sending || placeName.trim() === ''}>
           置き場所を作る

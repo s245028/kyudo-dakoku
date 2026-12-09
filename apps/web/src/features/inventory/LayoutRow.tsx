@@ -11,17 +11,26 @@ export function LayoutRow({
   id,
   name,
   detail,
+  flip,
+  problem = '',
   sending,
   act,
+  onShelved,
 }: {
   kind: 'place' | 'shelf';
   id: string;
   name: string;
   detail: string;
+  /** 置き場所だけ。「棚なしにする」「棚ありにする」を出すか（出せる側だけ true） */
+  flip?: { canMakeFlat: boolean; canMakeShelved: boolean };
+  /** 直前の操作のエラー。断られた理由を、確かめのそばに出す */
+  problem?: string;
   sending: boolean;
   act: Act;
+  /** 棚なし → 棚ありにしたあと（すぐ棚を作れるよう、その場所を選ぶ） */
+  onShelved?: (placeId: string) => void;
 }) {
-  const [mode, setMode] = useState<'idle' | 'rename' | 'remove'>('idle');
+  const [mode, setMode] = useState<'idle' | 'rename' | 'remove' | 'flat' | 'shelved'>('idle');
   const [draft, setDraft] = useState(name);
   const noun = kind === 'place' ? '置き場所' : '棚';
   return (
@@ -54,7 +63,40 @@ export function LayoutRow({
             <strong>{name}</strong>
             <span className="inv-sub">{detail}</span>
           </span>
-          {mode === 'remove' ? (
+          {mode === 'flat' || mode === 'shelved' ? (
+            <span className="section-tools">
+              <span className="inv-sub">
+                {mode === 'flat'
+                  ? `「${name}」を棚なしにしますか？ 場所まるごとが1つの区画になります。`
+                  : `「${name}」を棚ありにしますか？ そのあと下の「棚を作る」で棚を作ってください。`}
+              </span>
+              <button
+                type="button"
+                className="inventory-link"
+                disabled={sending}
+                onClick={() =>
+                  void act(
+                    'inventory-place-shelves',
+                    { placeId: id, hasShelves: mode === 'shelved' },
+                    () => {
+                      setMode('idle');
+                      if (mode === 'shelved') onShelved?.(id);
+                    },
+                  )
+                }
+              >
+                {mode === 'flat' ? '棚なしにする' : '棚ありにする'}
+              </button>
+              <button type="button" className="inventory-link" onClick={() => setMode('idle')}>
+                やめる
+              </button>
+              {problem !== '' && (
+                <span className="form-error" role="alert">
+                  {problem}
+                </span>
+              )}
+            </span>
+          ) : mode === 'remove' ? (
             <span className="section-tools">
               <span className="inv-sub">「{name}」を消しますか？（中の区画もなくなります）</span>
               <button
@@ -83,6 +125,16 @@ export function LayoutRow({
               >
                 名前を変える
               </button>
+              {flip?.canMakeFlat && (
+                <button type="button" className="inventory-link" onClick={() => setMode('flat')}>
+                  棚なしにする
+                </button>
+              )}
+              {flip?.canMakeShelved && (
+                <button type="button" className="inventory-link" onClick={() => setMode('shelved')}>
+                  棚ありにする
+                </button>
+              )}
               <button type="button" className="inventory-link" onClick={() => setMode('remove')}>
                 消す
               </button>

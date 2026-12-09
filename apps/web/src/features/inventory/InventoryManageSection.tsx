@@ -70,7 +70,9 @@ export function InventoryManageSection({
         <p className="form-error" role="alert">
           {problem}
         </p>
-        {page === 'places' && <LayoutPanel snapshot={snapshot} sending={sending} act={act} />}
+        {page === 'places' && (
+          <LayoutPanel snapshot={snapshot} sending={sending} act={act} problem={problem} />
+        )}
         {page === 'items' && <ItemSettings snapshot={snapshot} sending={sending} act={act} />}
         {page === 'discards' && <DiscardPanel snapshot={snapshot} sending={sending} act={act} />}
         {page === 'usage' && <UsagePanel />}
