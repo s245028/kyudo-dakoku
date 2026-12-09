@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
+import { SwipeSide } from '../../components/SwipeSide.tsx';
 import { loadRoster } from '../../lib/queries.ts';
 import type { Home } from '../../lib/home.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -77,21 +78,27 @@ export function RosterSection({ viewerIsAdmin, onHome }: RosterSectionProps) {
         canNext={groupIndex < ROSTER_GROUPS.length - 1}
         enabled={!searching}
         onStep={(step) => setGroup(ROSTER_GROUPS[groupIndex + step] ?? group)}
-      >
-        <ul className="list roster-list">
-          {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
-          {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
-          {shown.map((member) => (
-            <MemberCard
-              key={member.id}
-              member={member}
-              viewerIsAdmin={viewerIsAdmin}
-              sending={action.sending}
-              run={run}
-            />
-          ))}
-        </ul>
-      </SwipePager>
+        neighbors="onDrag"
+        renderFace={(offset) => {
+          const neighbor = ROSTER_GROUPS[groupIndex + offset];
+          if (offset !== 0) return neighbor && <SwipeSide title={labels[neighbor]} />;
+          return (
+            <ul className="list roster-list">
+              {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
+              {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
+              {shown.map((member) => (
+                <MemberCard
+                  key={member.id}
+                  member={member}
+                  viewerIsAdmin={viewerIsAdmin}
+                  sending={action.sending}
+                  run={run}
+                />
+              ))}
+            </ul>
+          );
+        }}
+      />
     </>
   );
 }

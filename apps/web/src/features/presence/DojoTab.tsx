@@ -2,6 +2,7 @@ import type { PracticeRule } from '@kyudo/core';
 import { useRef, useState } from 'react';
 import { useRevealSelected } from '../../lib/useRevealSelected.ts';
 import { SwipePager } from '../../components/SwipePager.tsx';
+import { SwipeSide } from '../../components/SwipeSide.tsx';
 import { InventoryTab } from '../inventory/InventoryTab.tsx';
 import { PresenceTab } from './PresenceTab.tsx';
 
@@ -57,13 +58,17 @@ export function DojoTab({
         canNext={page === 'presence'}
         enabled={!(page === 'inventory' && deep)}
         onStep={(step) => setPage(step === 1 ? 'inventory' : 'presence')}
-      >
-        {page === 'presence' ? (
-          <PresenceTab selfId={selfId} rules={rules} />
-        ) : (
-          <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
-        )}
-      </SwipePager>
+        neighbors="onDrag"
+        renderFace={(offset) =>
+          offset !== 0 ? (
+            <SwipeSide title={page === 'presence' ? '備品' : '在室'} />
+          ) : page === 'presence' ? (
+            <PresenceTab selfId={selfId} rules={rules} />
+          ) : (
+            <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
+          )
+        }
+      />
     </div>
   );
 }
