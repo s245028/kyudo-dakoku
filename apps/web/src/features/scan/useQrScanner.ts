@@ -3,7 +3,13 @@ import { createQrDecoder } from './decodeQr.ts';
 
 const CAMERA_ERROR = 'カメラを使えません。カメラの利用を許可してください。';
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** 「いちばん軽く」のときの読み取りの間隔（ミリ秒）。毎フレームではなく間引く */
+const LITE_SCAN_INTERVAL_MS = 150;
+
+const nextFrame = () =>
+  document.documentElement.classList.contains('lite-instant')
+    ? new Promise((resolve) => setTimeout(resolve, LITE_SCAN_INTERVAL_MS))
+    : new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** `active` の間カメラを動かし、QR を1つ読んだら `onDetected` を呼んで止める。 */
 export function useQrScanner(
