@@ -7,6 +7,14 @@ export type LiteLevel = 0 | 1 | 2 | 3;
 
 export const LITE_LEVELS: readonly LiteLevel[] = [0, 1, 2, 3];
 
+/** 度合いの名前（設定の画面と一覧に出す） */
+export const LITE_LABELS: Record<LiteLevel, string> = {
+  0: 'オフ',
+  1: '少し軽く',
+  2: '軽く',
+  3: 'いちばん軽く',
+};
+
 const LITE_LEVEL_KEY = 'kyudo.liteLevel';
 const DEFAULT_LITE_LEVEL: LiteLevel = 0;
 

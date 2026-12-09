@@ -51,3 +51,82 @@ button.back-button {
   padding-top: 0;
   border-top: 0;
 }
+
+/* 設定「アプリの軽量化」：度合いを縦に4つ。選んだ行がうすい緑の地 */
+.lite-options {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.lite-option {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.lite-option:last-child {
+  border-bottom: 0;
+}
+
+.lite-option[aria-checked='true'] {
+  background: var(--green-soft);
+}
+
+.lite-radio {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid var(--control-line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.lite-option[aria-checked='true'] .lite-radio {
+  border-color: var(--green);
+  background: radial-gradient(circle, var(--green) 0 4px, var(--surface) 5px);
+}
+
+.lite-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lite-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.lite-first {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lite-note {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
