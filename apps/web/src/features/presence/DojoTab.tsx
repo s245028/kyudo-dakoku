@@ -1,5 +1,6 @@
 import type { PracticeRule } from '@kyudo/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRevealSelected } from '../../lib/useRevealSelected.ts';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { InventoryTab } from '../inventory/InventoryTab.tsx';
 import { PresenceTab } from './PresenceTab.tsx';
@@ -22,12 +23,14 @@ export function DojoTab({
 }) {
   const [page, setPage] = useState<Page>('presence');
   const [deep, setDeep] = useState(false);
+  const switchRow = useRef<HTMLDivElement>(null);
+  useRevealSelected(switchRow, page);
   return (
     <div className="dojo-tab">
       {!(page === 'inventory' && deep) && (
         <>
           <h2 className="inventory-title">道場</h2>
-          <div className="dojo-switch" role="tablist" aria-label="道場の表示">
+          <div ref={switchRow} className="dojo-switch" role="tablist" aria-label="道場の表示">
             {(
               [
                 ['presence', '在室'],
