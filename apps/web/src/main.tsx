@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App.tsx';
+import { installLiteMode } from './lib/liteMode.ts';
 import { installPressedMark } from './lib/pressedButton.ts';
 import { isConfigured } from './lib/supabase.ts';
 import './styles/base.css';
@@ -34,6 +35,8 @@ import './styles/swipe.css';
 // アプリ本体を端末に保存して、2回目から速く開く
 registerSW({ immediate: true });
 installPressedMark();
+// 描画の前に、軽量化のクラスを付ける（最初の一瞬だけ動きが出ないように）
+installLiteMode();
 
 const container = document.getElementById('root');
 if (!container) {
