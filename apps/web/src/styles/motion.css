@@ -403,3 +403,18 @@ body[data-sending] button[data-pressed]:disabled::after {
     animation: none;
   }
 }
+
+/* いちばん軽く：うすく出す動きもやめて、すぐ出す */
+:root.lite-instant *,
+:root.lite-instant *::before,
+:root.lite-instant *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* 送信中のくるくるだけは、どの度合いでも回す */
+:root.lite-instant body[data-sending] button[data-pressed]:disabled::after {
+  animation-duration: 0.8s !important;
+}

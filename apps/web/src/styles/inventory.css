@@ -1472,7 +1472,7 @@ button.inventory-menu-row {
   margin-left: -16px;
   border-top: 1px solid var(--divider);
   background: var(--surface);
-  box-shadow: 0 -4px 10px -4px rgb(20 50 35 / 16%);
+  box-shadow: var(--shadow-sheet-up);
 }
 
 .section-footer .inventory-hint {
@@ -1826,7 +1826,7 @@ button.push-pill.is-level-low {
   border: 1px solid var(--green);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 4px 12px -4px rgb(20 50 35 / 24%);
+  box-shadow: var(--shadow-menu);
   font-size: 13px;
   font-weight: 600;
 }
