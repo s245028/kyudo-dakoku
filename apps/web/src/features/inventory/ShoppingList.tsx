@@ -2,6 +2,7 @@ import {
   itemLevel,
   itemTotal,
   nameCandidates,
+  sectionPathLabels,
   LEVEL_LABELS,
   type InventoryItem,
   type InventoryShopping,
@@ -9,14 +10,12 @@ import {
 } from '@kyudo/core';
 import { useMemo, useState } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
-import { NumberInput } from './NumberInput.tsx';
+import { BuySheet } from './BuySheet.tsx';
 import { PageHead } from './PageHead.tsx';
-import { SectionPicker } from './SectionPicker.tsx';
 import { itemPlaces, shortDate } from './inventoryView.ts';
 import type { useInventoryAction } from './useInventory.ts';
 
 type Act = ReturnType<typeof useInventoryAction>['act'];
-const PURCHASE_UNITS = ['袋', '大袋', '個', '本', '巻'] as const;
 
 /** 買い出しリスト。だれでも見て、書き足せる。「買った」は副務だけ。買い足した記録は消えずに残る */
 export function ShoppingList({
@@ -38,6 +37,7 @@ export function ShoppingList({
   const [writing, setWriting] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const labels = useMemo(() => sectionPathLabels(snapshot), [snapshot]);
   const waiting = snapshot.shopping.filter((entry) => entry.boughtAt === null);
   const bought = snapshot.shopping.filter((entry) => entry.boughtAt !== null);
 
@@ -96,19 +96,38 @@ export function ShoppingList({
         <section>
           <h3 className="inventory-group-title">買い足した記録</h3>
           <ul className="inv-list inventory-face">
-            {bought.map((entry) => (
-              <li key={entry.id} className="inv-unit">
-                <span className="inv-unit-main">
-                  <strong>{entry.name}</strong>
-                  <span className="inv-sub">
-                    {entry.boughtAt ? shortDate(entry.boughtAt) : ''}
-                    {entry.boughtMemo !== '' && `・${entry.boughtMemo}`}
+            {bought.map((entry) => {
+              const item = entry.itemId
+                ? snapshot.items.find((row) => row.id === entry.itemId)
+                : undefined;
+              const place = entry.boughtSectionId ? labels.get(entry.boughtSectionId) : undefined;
+              return (
+                <li key={entry.id} className="inv-unit">
+                  <span className="inv-unit-main">
+                    <strong>{entry.name}</strong>
+                    <span className="inv-sub">
+                      {entry.boughtAt ? shortDate(entry.boughtAt) : ''}
+                      {place && `・${place}`}
+                      {entry.boughtMemo !== '' && `・${entry.boughtMemo}`}
+                    </span>
+                    {entry.boughtCleared.length > 0 && (
+                      <span className="inv-sub">
+                        使い切り：
+                        {entry.boughtCleared.map((id) => labels.get(id) ?? '').join('、')}
+                      </span>
+                    )}
                   </span>
-                </span>
-                <span className="inv-qty">{entry.boughtAmount}</span>
-                <span className="inv-sub">{entry.boughtBy ?? ''}</span>
-              </li>
-            ))}
+                  <span className="inv-qty">
+                    {entry.boughtAmount !== ''
+                      ? entry.boughtAmount
+                      : item?.tracking === 'level'
+                        ? '残量を「ある」に'
+                        : ''}
+                  </span>
+                  <span className="inv-sub">{entry.boughtBy ?? ''}</span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -287,95 +306,6 @@ function WriteSheet({
           書き足す
         </button>
       </div>
-    </Sheet>
-  );
-}
-
-/** 「買った」のシート（副務）。どれくらい買ったか・置いた場所・メモを残してリストから消す */
-function BuySheet({
-  entryId,
-  snapshot,
-  sending,
-  act,
-  onClose,
-}: {
-  entryId: string | null;
-  snapshot: InventorySnapshot;
-  sending: boolean;
-  act: Act;
-  onClose: () => void;
-}) {
-  const [qty, setQty] = useState(1);
-  const [unit, setUnit] = useState('');
-  const [sectionId, setSectionId] = useState<string | null>(null);
-  const [memo, setMemo] = useState('');
-  const entry = snapshot.shopping.find((row) => row.id === entryId);
-  const item = entry?.itemId ? snapshot.items.find((row) => row.id === entry.itemId) : undefined;
-  const suggested = item
-    ? snapshot.sections
-        .map((section) => section.id)
-        .filter((id) => snapshot.stocks.some((s) => s.itemId === item.id && s.sectionId === id))
-    : [];
-  const unitName = unit || item?.unit || '';
-  return (
-    <Sheet open={entryId !== null} label="買った記録" onClose={onClose}>
-      {entry && (
-        <div className="inventory-sheet">
-          <h3>{entry.name}を買った</h3>
-          <p className="inventory-label">どれくらい買った</p>
-          <div className="inventory-amount">
-            <NumberInput label="買った数" value={qty} min={1} onChange={setQty} />
-            <div className="inventory-chips" role="group" aria-label="単位">
-              {PURCHASE_UNITS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={unitName === value ? 'chip chip-small is-picked' : 'chip chip-small'}
-                  onClick={() => setUnit(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="inventory-label">置いた場所（なくてよい）</p>
-          <SectionPicker
-            layout={snapshot}
-            value={sectionId}
-            onChange={setSectionId}
-            suggested={suggested}
-          />
-          <label className="inventory-field">
-            メモ（なくてよい）
-            <input
-              type="text"
-              maxLength={200}
-              value={memo}
-              placeholder="例：ホームセンター・1,580円"
-              onChange={(event) => setMemo(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() =>
-              void act(
-                'inventory-bought',
-                { id: entry.id, amount: `${qty}${unitName}`, sectionId, memo },
-                () => {
-                  setQty(1);
-                  setUnit('');
-                  setSectionId(null);
-                  setMemo('');
-                  onClose();
-                },
-              )
-            }
-          >
-            記録してリストから消す
-          </button>
-        </div>
-      )}
     </Sheet>
   );
 }
