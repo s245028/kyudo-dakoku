@@ -6,6 +6,9 @@ import {
   defaultDueDate,
   duplicateNameGroups,
   frequentItems,
+  frequentSwitchNotice,
+  itemDeleteBlock,
+  type FrequentMode,
   isLockStale,
   isOverdue,
   lockState,
@@ -243,6 +246,7 @@ describe('よく使う消耗品', () => {
     id: string,
     sort: number,
     tracking: InventoryItem['tracking'] = 'count',
+    frequentRank: number | null = null,
   ): InventoryItem => ({
     id,
     name: id,
@@ -255,16 +259,102 @@ describe('よく使う消耗品', () => {
     addedBy: null,
     addedAt: '',
     sort,
+    frequentRank,
+  });
+  const ids = (list: InventoryItem[]) => list.map((entry) => entry.id);
+
+  it('自動：使った報告の多い順。なければ並び順。1点物は出さない', () => {
+    const items = [item('a', 2), item('b', 1), item('c', 3), item('d', 0, 'single')];
+    expect(ids(frequentItems(items, [{ itemId: 'c', count: 4 }], 'auto'))).toEqual(['c', 'b', 'a']);
+    expect(ids(frequentItems(items, [], 'auto', 2))).toEqual(['b', 'a']);
   });
 
-  it('使った報告の多い順。なければ副務が並べた順。1点物は出さない', () => {
-    const items = [item('a', 2), item('b', 1), item('c', 3), item('d', 0, 'single')];
-    expect(frequentItems(items, [{ itemId: 'c', count: 4 }]).map((entry) => entry.id)).toEqual([
-      'c',
+  it('手動：選んだ順のまま。報告の数では動かない', () => {
+    const items = [item('a', 1, 'count', 2), item('b', 2, 'count', 1), item('c', 3)];
+    const counts = [
+      { itemId: 'a', count: 50 },
+      { itemId: 'c', count: 99 },
+    ];
+    expect(ids(frequentItems(items, counts, 'manual'))).toEqual(['b', 'a']);
+  });
+
+  it('手動：選んだ物が0なら並び順の数の順。報告があっても動かない', () => {
+    const items = [item('a', 2), item('b', 1), item('c', 3)];
+    expect(ids(frequentItems(items, [{ itemId: 'c', count: 9 }], 'manual'))).toEqual([
       'b',
       'a',
+      'c',
     ]);
-    expect(frequentItems(items, [], 2).map((entry) => entry.id)).toEqual(['b', 'a']);
+  });
+
+  it('手動：1点物は出さない。外れた物（消えた物）は詰める', () => {
+    const items = [item('a', 1, 'count', 1), item('s', 2, 'single', 2), item('c', 3, 'level', 4)];
+    expect(ids(frequentItems(items, [], 'manual'))).toEqual(['a', 'c']);
+  });
+
+  describe('自動に切り替える知らせ', () => {
+    const items = [item('a', 1, 'count', 1), item('b', 2, 'count', 2), item('c', 3, 'level', 3)];
+    const base = {
+      items,
+      usageCounts: [
+        { itemId: 'c', count: 6 },
+        { itemId: 'b', count: 3 },
+        { itemId: 'a', count: 1 },
+      ],
+    };
+    const at = (usageTotal: number, snoozeCount = 0, mode: FrequentMode = 'manual') =>
+      frequentSwitchNotice({ ...base, usageTotal, frequent: { mode, snoozeCount } });
+
+    it('9件で出ない・10件で出る', () => {
+      expect(at(9)).toBeNull();
+      expect(at(10)).not.toBeNull();
+    });
+
+    it('自動のときは出さない', () => {
+      expect(at(30, 0, 'auto')).toBeNull();
+    });
+
+    it('「まだ手動で」（10件のとき）のあと、19件で出ない・20件で出る', () => {
+      expect(at(19, 10)).toBeNull();
+      expect(at(20, 10)).not.toBeNull();
+    });
+
+    it('自動にしたときの上位と、いまの順位', () => {
+      const notice = at(10);
+      expect(notice?.top.map((entry) => [entry.item.id, entry.count, entry.nowRank])).toEqual([
+        ['c', 6, 3],
+        ['b', 3, 2],
+        ['a', 1, 1],
+      ]);
+      expect(notice?.more).toBe(0);
+    });
+  });
+});
+
+describe('備品の登録を消せるか', () => {
+  const stock = (qty: number | null, level: 'ok' | 'low' | 'out' | null) => ({
+    stocks: [{ itemId: 'i', sectionId: 's', qty, level }],
+    units: [],
+    recordedItemIds: [],
+  });
+  it('記録が何もなければ消せる（0個・「ない」だけの在庫は記録に数えない）', () => {
+    const item = { id: 'i', tracking: 'count' as const };
+    expect(itemDeleteBlock(item, { stocks: [], units: [], recordedItemIds: [] })).toBeNull();
+    expect(itemDeleteBlock(item, stock(0, null))).toBeNull();
+    expect(itemDeleteBlock({ id: 'i', tracking: 'level' }, stock(null, 'out'))).toBeNull();
+  });
+  it('在庫・1点物・使った報告などがあれば消せない', () => {
+    const item = { id: 'i', tracking: 'count' as const };
+    expect(itemDeleteBlock(item, stock(3, null))).not.toBeNull();
+    expect(itemDeleteBlock({ id: 'i', tracking: 'level' }, stock(null, 'low'))).not.toBeNull();
+    expect(
+      itemDeleteBlock(item, {
+        stocks: [],
+        units: [{ itemId: 'i' } as never],
+        recordedItemIds: [],
+      }),
+    ).not.toBeNull();
+    expect(itemDeleteBlock(item, { stocks: [], units: [], recordedItemIds: ['i'] })).not.toBeNull();
   });
 });
 
@@ -333,6 +423,7 @@ describe('CSV', () => {
         addedBy: null,
         addedAt: '',
         sort: 0,
+        frequentRank: null,
       },
       {
         id: 'i2',
@@ -346,6 +437,7 @@ describe('CSV', () => {
         addedBy: null,
         addedAt: '',
         sort: 1,
+        frequentRank: null,
       },
     ],
     units: [
@@ -375,6 +467,9 @@ describe('CSV', () => {
     myUsage: [],
     myLoans: [],
     usageCounts: [],
+    usageTotal: 0,
+    frequent: { mode: 'manual', snoozeCount: 0 },
+    recordedItemIds: [],
     today: '2026-12-09',
   };
 
@@ -453,6 +548,7 @@ describe('棚卸：前回と違う物', () => {
     addedBy: null,
     addedAt: '2026-12-01T00:00:00Z',
     sort: 0,
+    frequentRank: null,
     ...extra,
   });
   const stock = (
