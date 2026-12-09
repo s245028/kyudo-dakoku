@@ -44,6 +44,8 @@
   --shadow-danger: 0 2px 4px rgb(161 41 31 / 25%), 0 8px 18px rgb(161 41 31 / 28%);
   --radius-card: 14px;
   --radius-control: 12px;
+  /* 文字欄（padding 12px・文字 16px）の高さ。日付欄もこれにそろえる */
+  --field-height: 50px;
   --control-line: #b8bdb9;
 }
 

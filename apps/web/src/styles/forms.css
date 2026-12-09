@@ -85,6 +85,25 @@ textarea {
   font-size: 16px;
 }
 
+/* iPhone Safari の日付入力は、ブラウザの最小幅で枠の右へはみ出す。
+   ほかの欄と同じく、枠の幅に収め、左寄せ・同じ高さにする。
+   時刻は TimeField のダイヤルで選ぶので、ここでは扱わない */
+input[type='date'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--field-height);
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: left;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+
 textarea {
   min-height: 70px;
   resize: vertical;
