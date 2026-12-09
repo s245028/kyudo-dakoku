@@ -1130,3 +1130,10 @@ button.sent-button-red-fill {
 .next-card-training span:last-child {
   text-align: right;
 }
+
+/* スワイプで見える隣の月の見出し */
+.cal-face-title {
+  margin: 10px 0 8px;
+  font-size: 17px;
+  text-align: center;
+}

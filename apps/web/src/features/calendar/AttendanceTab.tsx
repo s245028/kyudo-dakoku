@@ -12,15 +12,23 @@ import {
   selectionsForGender,
   type ClubMarks,
   type Month,
+  type Selection,
+  type WeekStart,
 } from '@kyudo/core';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { monthNumber } from '../../lib/faceOrder.ts';
 import { useRevealSelected } from '../../lib/useRevealSelected.ts';
 import { MOTION_MS } from '../../lib/motion.ts';
-import { loadFirstRecordDate, loadMonthRecords } from '../../lib/calendarQueries.ts';
+import {
+  loadFirstRecordDate,
+  loadMonthRecords,
+  type MonthRecords,
+} from '../../lib/calendarQueries.ts';
+import { forget, usePrefetched } from '../../lib/prefetch.ts';
 import { saveLayers, toggleLayer, useAttendanceLayers } from '../../lib/attendanceLayers.ts';
-import { loadClubMonth } from '../../lib/clubMonthQueries.ts';
+import { loadSelections } from '../../lib/clubTachiQueries.ts';
+import { loadClubMonth, type ClubMonthData } from '../../lib/clubMonthQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
 import { useWideScreen } from '../../lib/useWideScreen.ts';
 import type { Home, HomeData, HomeView } from '../../lib/home.ts';
@@ -36,79 +44,73 @@ import { NextTournamentCard } from './NextTournamentCard.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { ClubSchedulePanel } from '../schedule/ClubSchedulePanel.tsx';
 
-type Mode = 'calendar' | 'list';
-const MODES: Mode[] = ['calendar', 'list'];
-const MODE_LABELS: Record<Mode, string> = {
-  calendar: 'カレンダー',
-  list: '一覧',
-};
-
-type AttendanceTabProps = {
+/** 1か月ぶんの、カレンダーに出すもの（自分の出欠・部の予定の点と帯）。今の月と、隣の月で同じものを作る */
+function useMonthView({
+  home,
+  view,
+  month,
+  weekStart,
+  selections,
+  enabled,
+}: {
   home: HomeData;
   view: HomeView;
-  onHome: (home: Home) => void;
-};
-
-/** 出欠タブ。自分の出欠と部の予定を1つのカレンダーに重ねて見て、連絡を出す。「一覧」は、これからの連絡の一覧 */
-export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
+  month: Month;
+  weekStart: WeekStart;
+  selections: Selection[];
+  /** 読み込みを始めてよいか（隣の月は、今の月を読み終えてから） */
+  enabled: boolean;
+}) {
   const { member } = home;
   const { today } = view;
-  const [mode, setMode] = useState<Mode>('calendar');
-  const layers = useAttendanceLayers();
-  const [month, setMonth] = useState<Month>(monthOf(today));
-  /** 下の欄に中身を出している日。はじめは今日 */
-  const [selected, setSelected] = useState<string | null>(today);
-  /** 月や表示を切り替えるとき、新しい中身が入ってくる向き */
-  const [slide, setSlide] = useState<'right' | 'left' | null>(null);
-  /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
-  const [popDate, setPopDate] = useState<string | null>(null);
-  const weekStart = useWeekStart();
-  const wide = useWideScreen();
-
-  const first = useRemote(useCallback(() => loadFirstRecordDate(member.id), [member.id]));
-  const records = useRemote(
+  const records = usePrefetched<MonthRecords>(
+    `attendance|${member.id}|${month}`,
     useCallback(() => loadMonthRecords(member.id, month), [member.id, month]),
+    enabled,
   );
-  const club = useRemote(
+  const club = usePrefetched<ClubMonthData | null>(
+    `club|${month}`,
     useCallback(
       () => (member.approved ? loadClubMonth(month) : Promise.resolve(null)),
       [member.approved, month],
     ),
+    enabled,
   );
-  const bounds = calendarMonthBounds({ today, firstRecordDate: first.data });
-  // 月を移した直後は、前の月の記録を使わない
-  const loaded = records.data?.month === month ? records.data : null;
-  const clubLoaded = club.data?.month === month ? club.data : null;
-  const selections = useMemo(
-    () => selectionsForGender(clubLoaded?.selections ?? [], member.gender),
-    [clubLoaded, member.gender],
+  const loaded = records.data;
+  const clubLoaded = club.data;
+
+  const days = useMemo(
+    () =>
+      loaded
+        ? buildCalendarMonth(
+            {
+              today,
+              member,
+              rules: home.rules,
+              koma: home.koma,
+              exceptions: loaded.exceptions,
+              attendance: loaded.attendance,
+              penalties: loaded.penalties,
+              noticeDays: view.noticeDays,
+              komaDays: view.komaDays,
+              joinDays: view.joinDays,
+              squadDays: loaded.squadDays,
+            },
+            month,
+          )
+        : [],
+    [
+      loaded,
+      today,
+      member,
+      home.rules,
+      home.koma,
+      view.noticeDays,
+      view.komaDays,
+      view.joinDays,
+      month,
+    ],
   );
-
-  // 次の大会は、見ている月に関わらず、全部の選考から探す（チップで部の予定を消していても出す）
-  const next = useMemo(
-    () => nextTournament(selectionsForGender(club.data?.selections ?? [], member.gender), today),
-    [club.data, member.gender, today],
-  );
-
-  const days = loaded
-    ? buildCalendarMonth(
-        {
-          today,
-          member,
-          rules: home.rules,
-          koma: home.koma,
-          exceptions: loaded.exceptions,
-          attendance: loaded.attendance,
-          penalties: loaded.penalties,
-          noticeDays: view.noticeDays,
-          komaDays: view.komaDays,
-          joinDays: view.joinDays,
-          squadDays: loaded.squadDays,
-        },
-        month,
-      )
-    : [];
-
   // 部の予定を重ねるときの、日ごとの点・札と、週のあいだの期間の帯
   const clubDays = useMemo(
     () =>
@@ -134,13 +136,89 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
       marks.set(clubDay.date, clubMarksOf(clubDay, mine));
     }
     return marks;
-    // days は loaded から作り直されるので、loaded を見れば足りる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clubDays, loaded]);
+  }, [clubDays, days]);
   const weekBands = useMemo(
     () => periodBands(month, weekStart, selections),
     [month, weekStart, selections],
   );
+  return { records, club, loaded, clubLoaded, days, clubDays, clubMarks, weekBands };
+}
+
+const noop = () => undefined;
+
+type Mode = 'calendar' | 'list';
+const MODES: Mode[] = ['calendar', 'list'];
+const MODE_LABELS: Record<Mode, string> = {
+  calendar: 'カレンダー',
+  list: '一覧',
+};
+
+type AttendanceTabProps = {
+  home: HomeData;
+  view: HomeView;
+  onHome: (home: Home) => void;
+};
+
+/** 出欠タブ。自分の出欠と部の予定を1つのカレンダーに重ねて見て、連絡を出す。「一覧」は、これからの連絡の一覧 */
+export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
+  const { member } = home;
+  const { today } = view;
+  const [mode, setMode] = useState<Mode>('calendar');
+  const layers = useAttendanceLayers();
+  const [month, setMonth] = useState<Month>(monthOf(today));
+  /** 下の欄に中身を出している日。はじめは今日 */
+  const [selected, setSelected] = useState<string | null>(today);
+  /** 月や表示を切り替えるとき、新しい中身が入ってくる向き（一覧とのあいだ） */
+  const [slide, setSlide] = useState<'right' | 'left' | null>(null);
+  /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
+  const [popDate, setPopDate] = useState<string | null>(null);
+  const weekStart = useWeekStart();
+  const wide = useWideScreen();
+
+  const first = useRemote(useCallback(() => loadFirstRecordDate(member.id), [member.id]));
+  const bounds = calendarMonthBounds({ today, firstRecordDate: first.data });
+  const canPrev = month > bounds.first;
+  const canNext = month < bounds.last;
+
+  // 選考は月に関わらない。本人の性別に合うものだけを使う
+  const allSelections = usePrefetched<Selection[]>(
+    'selections',
+    useCallback(
+      () => (member.approved ? loadSelections() : Promise.resolve([])),
+      [member.approved],
+    ),
+  );
+  const selections = useMemo(
+    () => selectionsForGender(allSelections.data ?? [], member.gender),
+    [allSelections.data, member.gender],
+  );
+  // 次の大会は、見ている月に関わらず出す（チップで部の予定を消していても出す）
+  const next = useMemo(() => nextTournament(selections, today), [selections, today]);
+
+  // 今の月を読み終えてから、前後の月も裏で読んでおく
+  const center = useMonthView({ home, view, month, weekStart, selections, enabled: true });
+  const ready = center.loaded !== null;
+  const before = useMonthView({
+    home,
+    view,
+    month: addMonths(month, -1),
+    weekStart,
+    selections,
+    enabled: ready && canPrev,
+  });
+  const after = useMonthView({
+    home,
+    view,
+    month: addMonths(month, 1),
+    weekStart,
+    selections,
+    enabled: ready && canNext,
+  });
+  const { records, loaded, clubLoaded, days, clubDays } = center;
+
+  // 画面を閉じたら、覚えた月は捨てる
+  useEffect(() => () => forget(`attendance|${member.id}|`), [member.id]);
+  useEffect(() => () => forget('club|'), []);
 
   const day = days.find((candidate) => candidate.date === selected);
   const slideClass = slide ? `slide-in-${slide}` : undefined;
@@ -149,20 +227,21 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   function changed(next: Home) {
     onHome(next);
     void records.reload();
+    // 隣の月のキャッシュも、読み直しておく
+    if (canPrev) void before.records.reload();
+    if (canNext) void after.records.reload();
     setPopDate(selected);
     setTimeout(() => setPopDate(null), MOTION_MS.reward);
   }
 
   function moveMonth(delta: number) {
     const next = addMonths(month, delta);
-    setSlide(delta > 0 ? 'right' : 'left');
     setMonth(next);
     setSelected(next === monthOf(today) ? today : null);
   }
 
   /** 次の大会のカードから、その日のある月を開いて、その日を選ぶ */
   function openDate(date: string) {
-    setSlide(date > `${month}-31` ? 'right' : 'left');
     setMonth(monthOf(date));
     setSelected(date);
   }
@@ -201,28 +280,44 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
       </p>
       <SwipePager
         index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
-        canPrev={month > bounds.first}
-        canNext={month < bounds.last}
-        entry="none"
+        canPrev={canPrev}
+        canNext={canNext}
         onStep={moveMonth}
-      >
-        {loaded ? (
-          <div key={month} className={slideClass}>
-            <MonthCalendar
-              month={month}
-              days={days}
-              weekStart={weekStart}
-              popDate={popDate}
-              selectedDate={selected}
-              clubMarks={overlay ? clubMarks : undefined}
-              weekBands={overlay ? weekBands : undefined}
-              onSelect={setSelected}
-            />
-          </div>
-        ) : (
-          !records.error && <Skeleton shape="blocks" count={3} />
-        )}
-      </SwipePager>
+        renderFace={(offset) => {
+          const shownMonth = addMonths(month, offset);
+          const monthView = offset < 0 ? before : offset > 0 ? after : center;
+          const title = (
+            <h3 className="cal-face-title">
+              {shownMonth.slice(0, 4)}年{Number(shownMonth.slice(5))}月
+            </h3>
+          );
+          if (!monthView.loaded) {
+            return offset === 0 ? (
+              !records.error && <Skeleton shape="blocks" count={3} />
+            ) : (
+              <>
+                {title}
+                <Skeleton shape="blocks" count={3} />
+              </>
+            );
+          }
+          return (
+            <>
+              {offset !== 0 && title}
+              <MonthCalendar
+                month={shownMonth}
+                days={monthView.days}
+                weekStart={weekStart}
+                popDate={offset === 0 ? popDate : null}
+                selectedDate={offset === 0 ? selected : null}
+                clubMarks={overlay ? monthView.clubMarks : undefined}
+                weekBands={overlay ? monthView.weekBands : undefined}
+                onSelect={offset === 0 ? setSelected : noop}
+              />
+            </>
+          );
+        }}
+      />
       <CalendarLegend club={overlay} />
     </div>
   );

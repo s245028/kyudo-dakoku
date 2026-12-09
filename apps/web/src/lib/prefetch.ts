@@ -100,17 +100,21 @@ export type Prefetched<T> = {
 
 /**
  * キャッシュにある値を使う。なければ読み始める。
- * `load` は、キーが同じなら同じ読み込みを表すものにする
+ * `load` は、キーが同じなら同じ読み込みを表すものにする。`enabled` が false のあいだは読まない（隣の面を、今の面のあとに読むため）
  */
-export function usePrefetched<T>(key: string, load: () => Promise<T>): Prefetched<T> {
+export function usePrefetched<T>(
+  key: string,
+  load: () => Promise<T>,
+  enabled = true,
+): Prefetched<T> {
   const latest = useRef(load);
   useEffect(() => {
     latest.current = load;
   });
   const entry = useSyncExternalStore(subscribe, () => entries.get(key) ?? NONE);
   useEffect(() => {
-    void prefetch(key, () => latest.current());
-  }, [key]);
+    if (enabled) void prefetch(key, () => latest.current());
+  }, [key, enabled]);
   const reload = useCallback(() => refresh(key, () => latest.current()), [key]);
   return { data: (entry.data as T | undefined) ?? null, error: entry.error, reload };
 }
