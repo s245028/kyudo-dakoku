@@ -95,5 +95,7 @@ export function blockedByHorizontalScroll(
 
 /** 下から出るシート・役職メニュー・設定の画面が開いているあいだは、スワイプしない */
 export function overlayIsOpen(doc: Document = document): boolean {
-  return doc.querySelector('.sheet-backdrop, .drawer-layer.is-open, .slide-screen.is-open') !== null;
+  return (
+    doc.querySelector('.sheet-backdrop, .drawer-layer.is-open, .slide-screen.is-open') !== null
+  );
 }
