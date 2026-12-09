@@ -1,11 +1,10 @@
 import { countRows, HIT_CATEGORIES, type HitCategory, type HitTally } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
-import { loadHitRecords } from '../../../lib/hitQueries.ts';
+import { loadHitRecords, type StoredHitRecord } from '../../../lib/hitQueries.ts';
 import { draftKey, subscribeSaved, type SaveReply } from '../../../lib/hitSync.ts';
-import { forget } from '../../../lib/prefetch.ts';
+import { store, usePrefetched } from '../../../lib/prefetch.ts';
 import { useAction } from '../../../lib/useAction.ts';
 import { useHitDrafts } from '../../../lib/useHitDrafts.ts';
-import { useRemote } from '../../../lib/useRemote.ts';
 import { BulkForm } from './BulkForm.tsx';
 import { CategoryCards } from './CategoryCards.tsx';
 import { CARD_ORDER } from './hitOrder.ts';
@@ -23,6 +22,7 @@ export function DayEditor({
   date,
   own,
   changes,
+  preview = false,
 }: {
   memberId: string;
   date: string;
@@ -30,9 +30,14 @@ export function DayEditor({
   own: boolean;
   /** ほかで記録が変わるたびに増える数 */
   changes: number;
+  /** スワイプで隣に見える日の、見るだけの版。読み直し・購読は、真ん中の面だけが持つ */
+  preview?: boolean;
 }) {
   const load = useCallback(() => loadHitRecords(memberId, date), [memberId, date]);
-  const { data: records, error, reload, setData } = useRemote(load);
+  // 先に読んでおいた記録があれば、スケルトンなしですぐ描き、裏で読み直す
+  const key = `hits|${memberId}|${date}`;
+  const { data: records, error, reload } = usePrefetched<StoredHitRecord[]>(key, load);
+  const setData = useCallback((next: StoredHitRecord[]) => store(key, next), [key]);
   const drafts = useHitDrafts();
   const action = useAction();
   const [selected, setSelected] = useState<HitCategory | null>(null);
@@ -43,19 +48,18 @@ export function DayEditor({
   const [replacing, setReplacing] = useState<HitCategory | null>(null);
   const [message, setMessage] = useState('');
 
-  // この日を離れるとき、隣に見える版（スワイプ用に覚えたもの）は、直した内容と合わなくなるので捨てる
-  useEffect(() => () => forget(`hits|${memberId}|${date}`), [memberId, date]);
-
   useEffect(() => {
-    if (changes > 0) void reload();
-  }, [changes, reload]);
+    if (!preview && changes > 0) void reload();
+  }, [changes, reload, preview]);
 
   useEffect(
     () =>
-      subscribeSaved((target, saved) => {
-        if (target.memberId === memberId && target.date === date) setData(saved);
-      }),
-    [memberId, date, setData],
+      preview
+        ? undefined
+        : subscribeSaved((target, saved) => {
+            if (target.memberId === memberId && target.date === date) setData(saved);
+          }),
+    [memberId, date, setData, preview],
   );
 
   if (!records) {
