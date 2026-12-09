@@ -2228,3 +2228,251 @@ button.chip.is-picked .chip-note {
 .elsewhere-actions .inventory-link {
   justify-self: center;
 }
+
+/* 備品のくわしい画面の、置き場所：番地ラベル・言葉の位置・小さな棚の表（飾りなし） */
+.location-picker {
+  margin: 0 0 10px;
+}
+
+.location-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.address-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.address-where {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 84px;
+  padding: 8px 12px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.address-where small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.address-where strong {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.address-no {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 16px;
+}
+
+.address-no b {
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.address-no small {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.address-none {
+  align-self: center;
+  padding: 8px 16px;
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.location-words {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.location-words dt {
+  color: var(--sub);
+}
+
+.location-words dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.loc-no {
+  margin-right: 2px;
+}
+
+.loc-loaned {
+  display: block;
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.shelf-mini-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: flex-end;
+}
+
+.shelf-mini {
+  display: grid;
+  max-width: 100%;
+  border: 1px solid var(--control-line);
+}
+
+.shelf-mini-cell {
+  display: block;
+  min-height: 20px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--sub);
+}
+
+.shelf-mini-cell small {
+  display: block;
+  padding: 1px 0 0 2px;
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-mini-cell.is-here {
+  background: var(--green);
+  color: #fff;
+}
+
+.shelf-mini-cell.is-zero {
+  background: var(--control-line);
+  color: var(--ink);
+}
+
+.shelf-mini-cell.is-missing {
+  background: transparent;
+}
+
+.shelf-mini-note {
+  color: var(--sub);
+  font-size: 11px;
+}
+
+/* 棚の列の数ごとの、小さな表の列（1マスは 26px まで、入らなければ 12px まで小さくする） */
+.shelf-mini-cols-1 {
+  grid-template-columns: repeat(1, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-2 {
+  grid-template-columns: repeat(2, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-3 {
+  grid-template-columns: repeat(3, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-4 {
+  grid-template-columns: repeat(4, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-5 {
+  grid-template-columns: repeat(5, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-6 {
+  grid-template-columns: repeat(6, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-7 {
+  grid-template-columns: repeat(7, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-8 {
+  grid-template-columns: repeat(8, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-9 {
+  grid-template-columns: repeat(9, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-10 {
+  grid-template-columns: repeat(10, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-11 {
+  grid-template-columns: repeat(11, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-12 {
+  grid-template-columns: repeat(12, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-13 {
+  grid-template-columns: repeat(13, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-14 {
+  grid-template-columns: repeat(14, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-15 {
+  grid-template-columns: repeat(15, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-16 {
+  grid-template-columns: repeat(16, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-17 {
+  grid-template-columns: repeat(17, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-18 {
+  grid-template-columns: repeat(18, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-19 {
+  grid-template-columns: repeat(19, minmax(12px, 26px));
+}
+
+.shelf-mini-cols-20 {
+  grid-template-columns: repeat(20, minmax(12px, 26px));
+}
+
+/* 1点物の行：押すと、その物がある区画の図に切り替わる */
+button.inv-locate {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+button.inv-locate:disabled {
+  opacity: 1;
+}
+
+/* 探す一覧の場所の行：番号は等幅の数字 */
+.inv-where {
+  font-variant-numeric: tabular-nums;
+}

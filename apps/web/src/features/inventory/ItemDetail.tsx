@@ -13,6 +13,8 @@ import { useRemote } from '../../lib/useRemote.ts';
 import { Sheet } from '../../components/Sheet.tsx';
 import { DiscardSheet } from './DiscardSheet.tsx';
 import { ItemSettingsSheet } from './ItemForm.tsx';
+import { LocationCard } from './LocationCard.tsx';
+import { itemLocations, locationChips } from './locate.ts';
 import { PageHead } from './PageHead.tsx';
 import { UnitNo } from './UnitNo.tsx';
 import {
@@ -78,6 +80,11 @@ export function ItemDetail({
     .sort((a, b) => b.at.localeCompare(a.at));
   const stats = unitStats(item, snapshot);
   const units = snapshot.units.filter((unit) => unit.itemId === item.id);
+  // 置き場所の図。区画が2つ以上なら、札で切り替える（はじめは先頭）
+  const locations = useMemo(() => itemLocations(item, snapshot), [item, snapshot]);
+  const chips = locationChips(locations);
+  const [pickedSection, setPickedSection] = useState<string | null>(null);
+  const location = locations.find((entry) => entry.sectionId === pickedSection) ?? locations[0];
   return (
     <div className="inventory-view inventory-detail">
       <PageHead back="備品" onBack={onBack} title="備品のくわしいこと" />
@@ -93,6 +100,34 @@ export function ItemDetail({
               : stockSummary(item, snapshot)}
           </span>
         </div>
+        {location && (
+          <>
+            {locations.length > 1 && (
+              <div
+                className="inventory-chips location-picker"
+                role="group"
+                aria-label="置いてある場所"
+              >
+                {locations.map((entry, index) => (
+                  <button
+                    key={entry.sectionId}
+                    type="button"
+                    className={
+                      entry.sectionId === location.sectionId
+                        ? 'chip chip-small is-picked'
+                        : 'chip chip-small'
+                    }
+                    aria-pressed={entry.sectionId === location.sectionId}
+                    onClick={() => setPickedSection(entry.sectionId)}
+                  >
+                    {chips[index]}
+                  </button>
+                ))}
+              </div>
+            )}
+            <LocationCard item={item} location={location} />
+          </>
+        )}
         {item.tracking === 'single' ? (
           <ul className="inv-list">
             {units.map((unit) => {
@@ -100,16 +135,23 @@ export function ItemDetail({
               return (
                 <li key={unit.id} className="inv-unit">
                   <span className="inv-unit-main">
-                    <span className="inv-name">
-                      <UnitNo no={unit.no} />
-                      <span className="inv-where">
-                        {unit.status === 'missing'
-                          ? '見つからない'
-                          : unit.sectionId
-                            ? (labels.get(unit.sectionId) ?? '')
-                            : ''}
+                    <button
+                      type="button"
+                      className="inv-locate"
+                      disabled={!unit.sectionId || unit.status !== 'present'}
+                      onClick={() => setPickedSection(unit.sectionId)}
+                    >
+                      <span className="inv-name">
+                        <UnitNo no={unit.no} />
+                        <span className="inv-where">
+                          {unit.status === 'missing'
+                            ? '見つからない'
+                            : unit.sectionId
+                              ? (labels.get(unit.sectionId) ?? '')
+                              : ''}
+                        </span>
                       </span>
-                    </span>
+                    </button>
                     {unit.loan && (
                       <span className="inv-loaned">
                         <span className="inventory-badge">貸出中</span>
