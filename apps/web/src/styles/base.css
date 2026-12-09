@@ -18,9 +18,16 @@
   --gold-ink: #5c4400;
   --blue: #234f94;
   --blue-soft: #eaf0fb;
-  --fill-present: #2f7a55;
-  --fill-late: #f0cf5e;
   --fill-absent: #bfb9ad;
+  /* 出欠カレンダー：終わった日の淡い塗り（地・枠）と、遅刻△・欠席ーの印の色 */
+  --cal-present-bg: #e3efe7;
+  --cal-present-line: #c9e0d1;
+  --cal-late-bg: #faf0c9;
+  --cal-late-line: #ecd98f;
+  --cal-late-mark: #8a6a00;
+  --cal-absent-bg: #ebe8e1;
+  --cal-absent-line: #d6d1c6;
+  --cal-absent-mark: #6b665c;
   --band-high: #7fb79a;
   --content-width: 520px;
   --club-content-width: 1280px;

@@ -98,7 +98,7 @@ export function MonthCalendar({
                   {band.label}
                 </span>
               ))}
-              {day.fill && (
+              {day.fill && FILL_MARKS[day.fill] && (
                 <span className="cal-mark" aria-hidden="true">
                   {FILL_MARKS[day.fill]}
                 </span>

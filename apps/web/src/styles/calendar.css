@@ -115,22 +115,18 @@ button.cal-cell:not(.cal-tappable) {
 }
 
 .cal-cell.cal-fill-present {
-  border-color: var(--fill-present);
-  background: var(--fill-present);
-  color: #fff;
-  opacity: 1;
+  border-color: var(--cal-present-line);
+  background: var(--cal-present-bg);
 }
 
 .cal-cell.cal-fill-late {
-  border-color: #d3b13f;
-  background: var(--fill-late);
-  opacity: 1;
+  border-color: var(--cal-late-line);
+  background: var(--cal-late-bg);
 }
 
 .cal-cell.cal-fill-absent {
-  border-color: #a39d92;
-  background: var(--fill-absent);
-  opacity: 1;
+  border-color: var(--cal-absent-line);
+  background: var(--cal-absent-bg);
 }
 
 .cal-date {
@@ -153,9 +149,17 @@ button.cal-cell:not(.cal-tappable) {
   position: absolute;
   right: 5px;
   bottom: 3px;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   line-height: 1;
+}
+
+.cal-fill-late .cal-mark {
+  color: var(--cal-late-mark);
+}
+
+.cal-fill-absent .cal-mark {
+  color: var(--cal-absent-mark);
 }
 
 /* 罰の印はこの1種類だけ */
@@ -266,18 +270,20 @@ button.cal-cell:not(.cal-tappable) {
 }
 
 .cal-legend-fill.cal-fill-present {
-  background: var(--fill-present);
-  color: #fff;
+  border: 1px solid var(--cal-present-line);
+  background: var(--cal-present-bg);
 }
 
 .cal-legend-fill.cal-fill-late {
-  background: var(--fill-late);
-  color: var(--ink);
+  border: 1px solid var(--cal-late-line);
+  background: var(--cal-late-bg);
+  color: var(--cal-late-mark);
 }
 
 .cal-legend-fill.cal-fill-absent {
-  background: var(--fill-absent);
-  color: var(--ink);
+  border: 1px solid var(--cal-absent-line);
+  background: var(--cal-absent-bg);
+  color: var(--cal-absent-mark);
 }
 
 /* 日付を押したときのシートの中身（外枠は overlay.css） */

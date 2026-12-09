@@ -73,9 +73,9 @@ export function calendarMonthBounds(input: {
 /** マスを塗る色。出席・遅刻・欠席 */
 export type CalendarFill = 'present' | 'late' | 'absent';
 
-/** 色だけで分からない人のために、塗ったマスに必ず出す印 */
+/** 色だけで分からない人のために、塗ったマスに出す印。出席は、何もない＝ふつうに出た日なので印なし */
 export const FILL_MARKS: Record<CalendarFill, string> = {
-  present: '○',
+  present: '',
   late: '△',
   absent: 'ー',
 };
