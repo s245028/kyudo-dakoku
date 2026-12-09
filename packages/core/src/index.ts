@@ -48,3 +48,4 @@ export * from './yearly.ts';
 export * from './entered-notice.ts';
 export * from './inventory.ts';
 export * from './inventory-csv.ts';
+export * from './merged-calendar.ts';
