@@ -25,10 +25,13 @@ import { AppError } from '../errors.ts';
 import { stringParam, uuidParam, type Params } from '../params.ts';
 import {
   autoShopping,
+  clearOtherLevels,
   intParam,
   itemById,
   lockInventory,
   noteParam,
+  othersActionParam,
+  putStock,
   sectionExists,
   textParam,
 } from './inventory-store.ts';
@@ -205,22 +208,62 @@ export async function addShopping({ sql, userId, now }: RequestContext, params: 
   return {};
 }
 
-/** 「買った」は副務だけ。どれくらい・置いた区画・メモを残す。記録は消さない */
+/**
+ * 「買った」は副務と管理者だけ。記録（どれくらい・置いた場所・メモ）を残すのに加えて、登録している備品は在庫にも足す。
+ * 個数の物は選んだ区画の数に足し、残量の物は選んだ区画を「ある」にし（数は聞かない）、1点物は番号を続けて振る。
+ * 別の区画の「使い切った」（others: 'clear'）は残量の物だけ。登録していない物は記録だけで、在庫には入らない。
+ * 記録と在庫は同じトランザクションで書く（どちらかが失敗したら両方取り消す）
+ */
 export async function markBought({ sql, userId, now }: RequestContext, params: Params) {
   const id = uuidParam(params, 'id');
   const amount = textParam(params, 'amount', PURCHASE_AMOUNT_MAX);
   const memo = noteParam(params, 'memo');
   const sectionId = typeof params['sectionId'] === 'string' ? uuidParam(params, 'sectionId') : null;
+  const others = othersActionParam(params);
   await inTransaction(sql, async (tx) => {
     const actor = await requireInventoryManager(tx, userId);
     await lockInventory(tx);
+    const [row] = await tx<{ item_id: string | null }[]>`
+      select item_id from public.inventory_shopping where id = ${id} and bought_at is null`;
+    if (!row) throw new AppError('すでに「買った」になっています。');
     if (sectionId) await sectionExists(tx, sectionId);
-    const rows = await tx`
+    let cleared: string[] = [];
+    if (row.item_id) {
+      if (!sectionId) throw new AppError('置いた場所を選んでください。');
+      const item = await itemById(tx, row.item_id);
+      const qty = intParam(params, 'qty', 1, 99999);
+      if (item.tracking !== 'level' && qty === null)
+        throw new AppError('買った数を入れてください。');
+      await putStock(
+        tx,
+        item,
+        sectionId,
+        {
+          itemId: item.id,
+          name: item.name,
+          tracking: item.tracking,
+          category: '',
+          unit: '',
+          threshold: null,
+          qty: item.tracking === 'count' ? qty : null,
+          level: item.tracking === 'level' ? 'ok' : null,
+          count: item.tracking === 'single' ? qty : null,
+          unitNos: null,
+        },
+        'add',
+      );
+      if (item.tracking === 'level' && others === 'clear') {
+        cleared = await clearOtherLevels(tx, item.id, sectionId);
+      }
+    }
+    await tx`
       update public.inventory_shopping
       set bought_at = ${now}, bought_by = ${actor.id}, bought_amount = ${amount},
-        bought_section_id = ${sectionId}, bought_memo = ${memo}
-      where id = ${id} and bought_at is null returning id`;
-    if (rows.length === 0) throw new AppError('すでに「買った」になっています。');
+        bought_section_id = ${sectionId}, bought_memo = ${memo},
+        bought_cleared_sections = ${cleared}::uuid[]
+      where id = ${id}`;
+    // まだ目安を下回っていれば（買った数が少なかったなど）、またリストに入る
+    if (row.item_id) await autoShopping(tx, row.item_id, now);
   });
   return {};
 }

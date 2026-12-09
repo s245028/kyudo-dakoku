@@ -27,10 +27,12 @@ import { AppError } from '../errors.ts';
 import { stringParam, uuidParam, type Params } from '../params.ts';
 import {
   autoShopping,
+  clearOtherLevels,
   intParam,
   itemById,
   loadItems,
   lockInventory,
+  othersActionParam,
   putStock,
   resolveItem,
   sectionExists,
@@ -339,6 +341,7 @@ export async function addItemStock({ sql, userId, now }: RequestContext, params:
     throw new AppError('足す理由を選んでください。');
   }
   const entry = stockEntryParam(params['entry']);
+  const others = othersActionParam(params);
   await inTransaction(sql, async (tx) => {
     const actor = await requireInventoryUser(tx, userId);
     await lockInventory(tx);
@@ -348,6 +351,10 @@ export async function addItemStock({ sql, userId, now }: RequestContext, params:
     await sectionExists(tx, sectionId);
     const { item } = await resolveItem(tx, entry, actor.id, reason, 'confirmed', now);
     await putStock(tx, item, sectionId, entry, 'add');
+    // 残量の物を別の区画に置いて、前の場所は「使い切った」とき。前の場所を「ない」にする（行は残す）
+    if (item.tracking === 'level' && others === 'clear') {
+      await clearOtherLevels(tx, item.id, sectionId);
+    }
     await autoShopping(tx, item.id, now);
   });
   return {};
