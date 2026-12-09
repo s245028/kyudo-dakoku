@@ -1,7 +1,9 @@
 /* 出欠タブ：カレンダーと、日付を押したときのシート */
 .seg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* ボタンの数だけ横に並べる（2つでも3つでも1列） */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-control);
