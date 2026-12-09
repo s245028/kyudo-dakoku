@@ -1,11 +1,13 @@
 import { sectionNumbers, sectionPathLabels, type InventorySnapshot } from '@kyudo/core';
 import { useMemo, useState } from 'react';
+import { pickerView } from './pickerState.ts';
 
 type Layout = Pick<InventorySnapshot, 'places' | 'shelves' | 'sections'>;
 
 /**
  * 置く場所を丸い札で選ぶ。よく使う場所（suggested）が先に出て、「ほかの場所」で
- * 置き場所 → 棚 → 番号の順に選べる。棚のない場所は、場所を選ぶだけ
+ * 場所 → 棚 → 番号の順に選べる（棚のない場所は、場所を選ぶだけ）。緑の札は、実際に選んだ物だけ。
+ * 決まった場所は、札の下に「置く場所：…」と1行で出す
  */
 export function SectionPicker({
   layout,
@@ -15,32 +17,37 @@ export function SectionPicker({
 }: {
   layout: Layout;
   value: string | null;
-  onChange: (sectionId: string) => void;
+  /** 決まったら区画の id。場所や棚を押し直して、まだ決まらないときは null */
+  onChange: (sectionId: string | null) => void;
   /** 先に出す区画（いまその備品がある場所など） */
   suggested?: readonly string[];
 }) {
   const labels = useMemo(() => sectionPathLabels(layout), [layout]);
   const current = layout.sections.find((section) => section.id === value) ?? null;
   const [more, setMore] = useState(suggested.length === 0);
-  const [placeId, setPlaceId] = useState(current?.placeId ?? layout.places[0]?.id ?? '');
+  const [placeId, setPlaceId] = useState(current?.placeId ?? '');
   const [shelfId, setShelfId] = useState(current?.shelfId ?? '');
-  const place = layout.places.find((entry) => entry.id === placeId);
-  const shelves = layout.shelves.filter((shelf) => shelf.placeId === placeId);
-  const shelf = shelves.find((entry) => entry.id === shelfId) ?? shelves[0];
+  const view = pickerView(layout, value, placeId, shelfId);
 
   if (layout.places.length === 0) {
     return (
       <p className="inventory-empty">置き場所がまだありません。副務に作ってもらってください。</p>
     );
   }
-  const choose = (nextPlaceId: string) => {
+  const choosePlace = (nextPlaceId: string) => {
     setPlaceId(nextPlaceId);
     setShelfId('');
     const next = layout.places.find((entry) => entry.id === nextPlaceId);
-    if (next && !next.hasShelves) {
-      const whole = layout.sections.find((section) => section.placeId === nextPlaceId);
-      if (whole) onChange(whole.id);
-    }
+    const whole = next?.hasShelves
+      ? undefined
+      : layout.sections.find((section) => section.placeId === nextPlaceId);
+    onChange(whole?.id ?? null);
+  };
+  const chooseSuggested = (id: string) => {
+    const section = layout.sections.find((entry) => entry.id === id);
+    setPlaceId(section?.placeId ?? '');
+    setShelfId(section?.shelfId ?? '');
+    onChange(id);
   };
   return (
     <div className="section-picker">
@@ -50,7 +57,7 @@ export function SectionPicker({
             key={id}
             type="button"
             className={value === id ? 'chip is-picked' : 'chip'}
-            onClick={() => onChange(id)}
+            onClick={() => chooseSuggested(id)}
           >
             {labels.get(id)}
           </button>
@@ -67,60 +74,76 @@ export function SectionPicker({
       </div>
       {more && (
         <>
+          <p className="inventory-label">場所</p>
           <div className="inventory-chips" role="group" aria-label="置き場所">
             {layout.places.map((entry) => (
               <button
                 key={entry.id}
                 type="button"
-                className={
-                  entry.id === placeId && (value === null || current?.placeId === entry.id)
-                    ? 'chip is-picked'
-                    : 'chip'
-                }
-                onClick={() => choose(entry.id)}
+                className={entry.id === view.place?.id ? 'chip is-picked' : 'chip'}
+                onClick={() => choosePlace(entry.id)}
               >
                 {entry.name}
+                {!entry.hasShelves && <span className="chip-note">棚なし</span>}
               </button>
             ))}
           </div>
-          {place?.hasShelves && shelves.length > 0 && (
-            <div className="inventory-chips" role="group" aria-label="棚">
-              {shelves.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={entry.id === shelf?.id ? 'chip is-picked' : 'chip'}
-                  onClick={() => setShelfId(entry.id)}
-                >
-                  {entry.name}
-                </button>
-              ))}
-            </div>
+          {view.noShelves && (
+            <p className="inventory-hint" role="status">
+              この場所には棚がまだありません。副務が「備品の管理 ›
+              置き場所」で棚を作るか、「棚なし」にしてください。
+            </p>
           )}
-          {place?.hasShelves && shelf && (
-            <div className="inventory-chips" role="group" aria-label="区画の番号">
-              {sectionNumbers(shelf.rows, shelf.cols).map(({ no }) => {
-                const section = layout.sections.find(
-                  (entry) => entry.shelfId === shelf.id && entry.no === no,
-                );
-                return (
+          {view.showShelves && (
+            <>
+              <p className="inventory-label">棚</p>
+              <div className="inventory-chips" role="group" aria-label="棚">
+                {view.shelves.map((entry) => (
                   <button
-                    key={no}
+                    key={entry.id}
                     type="button"
-                    className={
-                      section && section.id === value ? 'chip chip-no is-picked' : 'chip chip-no'
-                    }
-                    disabled={!section}
-                    onClick={() => section && onChange(section.id)}
+                    className={entry.id === view.shelf?.id ? 'chip is-picked' : 'chip'}
+                    onClick={() => {
+                      setShelfId(entry.id);
+                      onChange(null);
+                    }}
                   >
-                    {no}番
+                    {entry.name}
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            </>
+          )}
+          {view.showNumbers && view.shelf && (
+            <>
+              <p className="inventory-label">番号</p>
+              <div className="inventory-chips" role="group" aria-label="区画の番号">
+                {sectionNumbers(view.shelf.rows, view.shelf.cols).map(({ no }) => {
+                  const section = layout.sections.find(
+                    (entry) => entry.shelfId === view.shelf?.id && entry.no === no,
+                  );
+                  return (
+                    <button
+                      key={no}
+                      type="button"
+                      className={
+                        section && section.id === value ? 'chip chip-no is-picked' : 'chip chip-no'
+                      }
+                      disabled={!section}
+                      onClick={() => section && onChange(section.id)}
+                    >
+                      {no}番
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
         </>
       )}
+      <p className="picker-current">
+        置く場所：<strong>{view.path ?? 'まだ選んでいません'}</strong>
+      </p>
     </div>
   );
 }

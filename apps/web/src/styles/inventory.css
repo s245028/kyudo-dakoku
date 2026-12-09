@@ -2191,3 +2191,25 @@ button.item-more.is-open {
 .item-menu > .section-tools {
   padding: 6px 14px;
 }
+
+/* 置く場所の選び方：決まった場所の1行と、札の小さな添え書き */
+.picker-current {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.picker-current strong {
+  color: var(--ink);
+}
+
+button.chip .chip-note {
+  margin-left: 6px;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+button.chip.is-picked .chip-note {
+  color: inherit;
+  opacity: 0.8;
+}
