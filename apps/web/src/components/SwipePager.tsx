@@ -34,6 +34,7 @@ export function SwipePager({
   canNext,
   onStep,
   enabled = true,
+  entry = 'slide',
   className,
   children,
 }: {
@@ -43,6 +44,8 @@ export function SwipePager({
   /** -1 は前の面、1 は次の面 */
   onStep: (step: -1 | 1) => void;
   enabled?: boolean;
+  /** 面が変わったときの入り方。slide はここでスライドさせる。none は、中身が自分で動かすとき（抜けるところだけ動かし、入るときは位置を戻すだけ） */
+  entry?: 'slide' | 'none';
   className?: string;
   children: ReactNode;
 }) {
@@ -62,7 +65,14 @@ export function SwipePager({
     const el = face.current;
     const before = shownIndex.current;
     shownIndex.current = index;
-    if (!el || before === null || before === index || prefersReducedMotion()) return;
+    if (!el || before === null || before === index) return;
+    if (entry === 'none' || prefersReducedMotion()) {
+      el.classList.add('is-held');
+      el.style.transform = '';
+      void el.getBoundingClientRect();
+      el.classList.remove('is-held');
+      return;
+    }
     const from = index > before ? 100 : -100;
     window.clearTimeout(settle.current);
     el.classList.add('is-held');
@@ -70,7 +80,7 @@ export function SwipePager({
     void el.getBoundingClientRect();
     el.classList.remove('is-held');
     el.style.transform = '';
-  }, [index]);
+  }, [index, entry]);
 
   useEffect(() => {
     const area = root.current;
