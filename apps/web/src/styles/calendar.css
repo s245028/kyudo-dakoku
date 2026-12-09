@@ -623,3 +623,189 @@ button.sent-button-red-fill {
   display: grid;
   gap: 1px;
 }
+
+/* 週ごとの行。期間の帯は、その週のマスの上に出す */
+.cal-week + .cal-week {
+  margin-top: 4px;
+}
+
+.cal-periods {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 4px;
+}
+
+.cal-period-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-period {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.cal-period b {
+  font-weight: 800;
+}
+
+.cal-period-dates {
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-period-selection {
+  background: linear-gradient(90deg, var(--cal-selection-from), var(--cal-selection-to));
+  color: var(--cal-selection-ink);
+}
+
+.cal-period-training {
+  background: linear-gradient(90deg, var(--cal-training-from), var(--cal-training-to));
+  color: var(--cal-training-ink);
+}
+
+/* 期間の始まりの端だけ、濃くする */
+.cal-period-selection:not(.cal-open-left) {
+  border-left: 4px solid var(--cal-selection-edge);
+}
+
+.cal-period-training:not(.cal-open-left) {
+  border-left: 4px solid var(--cal-training-edge);
+}
+
+/* 前の週・次の週へ続く端は、四角にして、ふわっと消す */
+.cal-open-left {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 20px);
+}
+
+.cal-open-right {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  mask-image: linear-gradient(270deg, transparent, #000 20px);
+}
+
+.cal-open-left.cal-open-right {
+  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+.cal-period-more {
+  justify-self: end;
+  color: var(--sub);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cal-from-0 {
+  grid-column-start: 1;
+}
+
+.cal-to-0 {
+  grid-column-end: 2;
+}
+
+.cal-from-1 {
+  grid-column-start: 2;
+}
+
+.cal-to-1 {
+  grid-column-end: 3;
+}
+
+.cal-from-2 {
+  grid-column-start: 3;
+}
+
+.cal-to-2 {
+  grid-column-end: 4;
+}
+
+.cal-from-3 {
+  grid-column-start: 4;
+}
+
+.cal-to-3 {
+  grid-column-end: 5;
+}
+
+.cal-from-4 {
+  grid-column-start: 5;
+}
+
+.cal-to-4 {
+  grid-column-end: 6;
+}
+
+.cal-from-5 {
+  grid-column-start: 6;
+}
+
+.cal-to-5 {
+  grid-column-end: 7;
+}
+
+.cal-from-6 {
+  grid-column-start: 7;
+}
+
+.cal-to-6 {
+  grid-column-end: 8;
+}
+
+/* 部の予定：マスの左下の小さな点と、大会の札 */
+.cal-dots {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  display: flex;
+  gap: 3px;
+}
+
+.cal-dot {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+}
+
+.cal-dot-event {
+  background: var(--cal-dot-event);
+}
+
+.cal-dot-squad {
+  border-color: var(--cal-dot-squad-line);
+  background: var(--cal-dot-squad-bg);
+}
+
+.cal-dot-rest {
+  border-color: var(--cal-dot-rest-line);
+  background: var(--surface);
+}
+
+.cal-tournament {
+  overflow: hidden;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--cal-tournament-bg);
+  color: var(--cal-tournament-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 下の欄に中身を出している日 */
+.cal-cell.cal-selected {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+}

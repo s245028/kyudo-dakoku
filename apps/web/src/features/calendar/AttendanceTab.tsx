@@ -180,6 +180,8 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
               {loaded ? (
                 <div key={month} className={slideClass}>
                   <MonthCalendar
+                    month={month}
+                    selectedDate={sheet?.date ?? null}
                     days={days}
                     weekStart={weekStart}
                     popDate={popDate}

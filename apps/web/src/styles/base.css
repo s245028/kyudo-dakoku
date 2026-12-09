@@ -28,6 +28,21 @@
   --cal-absent-bg: #ebe8e1;
   --cal-absent-line: #d6d1c6;
   --cal-absent-mark: #6b665c;
+  /* 出欠カレンダーに重ねる部の予定：左下の点、大会の札、週のあいだの期間の帯 */
+  --cal-dot-event: #d4a017;
+  --cal-dot-squad-bg: #f6e9b4;
+  --cal-dot-squad-line: #d4a017;
+  --cal-dot-rest-line: #8b918c;
+  --cal-tournament-bg: #8a6a1c;
+  --cal-tournament-ink: #fff;
+  --cal-selection-from: #ddd0f1;
+  --cal-selection-to: #e8def6;
+  --cal-selection-ink: #4e3378;
+  --cal-selection-edge: #7a5aa8;
+  --cal-training-from: #efe3c4;
+  --cal-training-to: #f5ecd6;
+  --cal-training-ink: #5e4210;
+  --cal-training-edge: #a8832c;
   --band-high: #7fb79a;
   --content-width: 520px;
   --club-content-width: 1280px;
