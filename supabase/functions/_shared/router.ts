@@ -41,6 +41,7 @@ import {
   releaseSection,
   renameLayout,
   setItem,
+  setPlaceShelves,
   setSectionStock,
   startStocktake,
 } from './actions/inventory.ts';
@@ -114,6 +115,7 @@ export const ACTIONS = {
   // 備品：副務と管理者
   'inventory-place-add': addPlace,
   'inventory-shelf-add': addShelf,
+  'inventory-place-shelves': setPlaceShelves,
   'inventory-rename': renameLayout,
   'inventory-layout-remove': removeLayout,
   'inventory-item-set': setItem,
