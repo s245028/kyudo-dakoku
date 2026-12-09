@@ -7,7 +7,10 @@ import {
   monthOf,
   type Month,
 } from '@kyudo/core';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { SwipePager } from '../../components/SwipePager.tsx';
+import { monthNumber } from '../../lib/faceOrder.ts';
+import { useRevealSelected } from '../../lib/useRevealSelected.ts';
 import { MOTION_MS } from '../../lib/motion.ts';
 import { loadFirstRecordDate, loadMonthRecords } from '../../lib/calendarQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
@@ -41,6 +44,8 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   const { member } = home;
   const { today } = view;
   const [mode, setMode] = useState<Mode>('calendar');
+  const segRow = useRef<HTMLDivElement>(null);
+  useRevealSelected(segRow, mode);
   const [month, setMonth] = useState<Month>(monthOf(today));
   /** 開いている日付のシート。閉じる動きの間も、中身を残す。`id` は開くたびに増やして、入力を初期化する */
   const [sheet, setSheet] = useState<{ date: string; id: number; open: boolean } | null>(null);
@@ -104,7 +109,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   return (
     <>
       {!member.approved && <SignupSteps komaSaved={home.koma !== null} />}
-      <div className="seg" role="group" aria-label="表示の切り替え">
+      <div ref={segRow} className="seg" role="group" aria-label="表示の切り替え">
         {modes.map((id) => (
           <button
             key={id}
@@ -165,20 +170,28 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
             <p className="form-error" role="alert">
               {records.error}
             </p>
-            {loaded ? (
-              <div key={month} className={slideClass}>
-                <MonthCalendar
-                  days={days}
-                  weekStart={weekStart}
-                  popDate={popDate}
-                  onSelect={(date) =>
-                    setSheet((previous) => ({ date, id: (previous?.id ?? 0) + 1, open: true }))
-                  }
-                />
-              </div>
-            ) : (
-              !records.error && <Skeleton shape="blocks" count={3} />
-            )}
+            <SwipePager
+              index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
+              canPrev={month > bounds.first}
+              canNext={month < bounds.last}
+              entry="none"
+              onStep={moveMonth}
+            >
+              {loaded ? (
+                <div key={month} className={slideClass}>
+                  <MonthCalendar
+                    days={days}
+                    weekStart={weekStart}
+                    popDate={popDate}
+                    onSelect={(date) =>
+                      setSheet((previous) => ({ date, id: (previous?.id ?? 0) + 1, open: true }))
+                    }
+                  />
+                </div>
+              ) : (
+                !records.error && <Skeleton shape="blocks" count={3} />
+              )}
+            </SwipePager>
             <CalendarLegend />
           </div>
           {wide && member.approved && (

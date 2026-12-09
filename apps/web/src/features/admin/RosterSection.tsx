@@ -7,6 +7,7 @@ import {
 } from '@kyudo/core';
 import { useState } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadRoster } from '../../lib/queries.ts';
 import type { Home } from '../../lib/home.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -30,6 +31,7 @@ export function RosterSection({ viewerIsAdmin, onHome }: RosterSectionProps) {
   const [group, setGroup] = useState<RosterGroup>('active');
   const [query, setQuery] = useState('');
   const groups = groupRoster(approved);
+  const groupIndex = ROSTER_GROUPS.indexOf(group);
   const searching = query.trim() !== '';
   // 検索するときは、分け方に関係なく探す
   const shown = searching
@@ -69,19 +71,27 @@ export function RosterSection({ viewerIsAdmin, onHome }: RosterSectionProps) {
       {!searching && (
         <ChoiceRow label="表示する部員" options={labels} value={group} onChange={setGroup} />
       )}
-      <ul className="list roster-list">
-        {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
-        {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
-        {shown.map((member) => (
-          <MemberCard
-            key={member.id}
-            member={member}
-            viewerIsAdmin={viewerIsAdmin}
-            sending={action.sending}
-            run={run}
-          />
-        ))}
-      </ul>
+      <SwipePager
+        index={groupIndex}
+        canPrev={groupIndex > 0}
+        canNext={groupIndex < ROSTER_GROUPS.length - 1}
+        enabled={!searching}
+        onStep={(step) => setGroup(ROSTER_GROUPS[groupIndex + step] ?? group)}
+      >
+        <ul className="list roster-list">
+          {!roster.data && !roster.error && <Skeleton shape="rows" as="li" count={6} />}
+          {roster.data && shown.length === 0 && <li className="empty">該当する人はいません</li>}
+          {shown.map((member) => (
+            <MemberCard
+              key={member.id}
+              member={member}
+              viewerIsAdmin={viewerIsAdmin}
+              sending={action.sending}
+              run={run}
+            />
+          ))}
+        </ul>
+      </SwipePager>
     </>
   );
 }

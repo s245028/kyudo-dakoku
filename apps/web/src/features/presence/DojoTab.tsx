@@ -1,5 +1,7 @@
 import type { PracticeRule } from '@kyudo/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRevealSelected } from '../../lib/useRevealSelected.ts';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { InventoryTab } from '../inventory/InventoryTab.tsx';
 import { PresenceTab } from './PresenceTab.tsx';
 
@@ -21,12 +23,14 @@ export function DojoTab({
 }) {
   const [page, setPage] = useState<Page>('presence');
   const [deep, setDeep] = useState(false);
+  const switchRow = useRef<HTMLDivElement>(null);
+  useRevealSelected(switchRow, page);
   return (
     <div className="dojo-tab">
       {!(page === 'inventory' && deep) && (
         <>
           <h2 className="inventory-title">道場</h2>
-          <div className="dojo-switch" role="tablist" aria-label="道場の表示">
+          <div ref={switchRow} className="dojo-switch" role="tablist" aria-label="道場の表示">
             {(
               [
                 ['presence', '在室'],
@@ -47,11 +51,19 @@ export function DojoTab({
           </div>
         </>
       )}
-      {page === 'presence' ? (
-        <PresenceTab selfId={selfId} rules={rules} />
-      ) : (
-        <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
-      )}
+      <SwipePager
+        index={page === 'presence' ? 0 : 1}
+        canPrev={page === 'inventory'}
+        canNext={page === 'presence'}
+        enabled={!(page === 'inventory' && deep)}
+        onStep={(step) => setPage(step === 1 ? 'inventory' : 'presence')}
+      >
+        {page === 'presence' ? (
+          <PresenceTab selfId={selfId} rules={rules} />
+        ) : (
+          <InventoryTab canBuy={canBuy} selfName={selfName} onDeep={setDeep} />
+        )}
+      </SwipePager>
     </div>
   );
 }

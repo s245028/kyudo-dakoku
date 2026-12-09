@@ -1,0 +1,25 @@
+/* 左右スワイプで切り替える面（components/SwipePager.tsx） */
+.swipe-pager {
+  /* 縦のスクロールはブラウザに任せ、横だけを自分で扱う。横にはみ出す分は見せない */
+  overflow-x: clip;
+
+  /* 中身が短くても、画面の下のほうの空白で払える広さにする */
+  min-height: 50dvh;
+  outline: none;
+  touch-action: pan-y;
+}
+
+.swipe-face {
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+
+/* 指に合わせて動かすあいだと、入る前に端へ置くあいだは、動きをつけない */
+.swipe-face.is-held {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-face {
+    transition: none;
+  }
+}

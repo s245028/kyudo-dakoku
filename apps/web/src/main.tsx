@@ -29,6 +29,7 @@ import './styles/switch.css';
 import './styles/time-field.css';
 import './styles/club-schedule.css';
 import './styles/poster.css';
+import './styles/swipe.css';
 
 // アプリ本体を端末に保存して、2回目から速く開く
 registerSW({ immediate: true });

@@ -1,6 +1,7 @@
 import { previousPenaltyAmounts, summarizePenaltyStats, type StatsPeriod } from '@kyudo/core';
 import { useState } from 'react';
 import { ChoiceRow } from '../../../components/ChoiceRow.tsx';
+import { SwipePager } from '../../../components/SwipePager.tsx';
 import { loadPenaltyRows, loadTaskRows, toPenaltyRecord } from '../../../lib/penaltyQueries.ts';
 import { loadDirectory, loadSettings } from '../../../lib/queries.ts';
 import { useRemote } from '../../../lib/useRemote.ts';
@@ -39,6 +40,7 @@ export function PenaltyStatsView({
 }) {
   const { data, error, reload } = useRemote(loadPenaltyData);
   const [view, setView] = useState<keyof typeof VIEWS>('trend');
+  const viewKeys = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
   const stats =
     data &&
     summarizePenaltyStats({
@@ -63,9 +65,16 @@ export function PenaltyStatsView({
             before={previousPenaltyAmounts(data.records, previous)}
           />
           <ChoiceRow label="表示する内容" options={VIEWS} value={view} onChange={setView} />
-          {view === 'trend' && <PenaltyTrend trend={stats.trend} unit={stats.unit} />}
-          {view === 'reason' && <ReasonTable reasons={stats.byReason} />}
-          {view === 'member' && <MemberTable byMember={stats.byMember} members={data.members} />}
+          <SwipePager
+            index={viewKeys.indexOf(view)}
+            canPrev={viewKeys.indexOf(view) > 0}
+            canNext={viewKeys.indexOf(view) < viewKeys.length - 1}
+            onStep={(step) => setView(viewKeys[viewKeys.indexOf(view) + step] ?? view)}
+          >
+            {view === 'trend' && <PenaltyTrend trend={stats.trend} unit={stats.unit} />}
+            {view === 'reason' && <ReasonTable reasons={stats.byReason} />}
+            {view === 'member' && <MemberTable byMember={stats.byMember} members={data.members} />}
+          </SwipePager>
           <ol className="stats-notes">
             <li>つけた数は、期間内の日付の罰の基本の数。取り消した罰は含まない。</li>
             <li>消化した数は、期間より前の罰の分も含む。</li>

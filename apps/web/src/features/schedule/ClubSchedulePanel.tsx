@@ -20,7 +20,9 @@ import { useCallback, useState } from 'react';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadSelections } from '../../lib/clubTachiQueries.ts';
+import { monthNumber } from '../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadEvents, loadSchedule } from '../../lib/queries.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -198,71 +200,80 @@ export function ClubSchedulePanel({
       </p>
       {data && <PeriodLine selections={data.selections} />}
       <Legend squadOnly={squadOnly} />
-      {!data && !error && <Skeleton shape="blocks" count={3} />}
-      {data && (
-        <div className="cal club-cal">
-          <div className="cal-grid cal-weekdays" aria-hidden="true">
-            {weekHeaders(weekStart).map(({ label, weekday }) => (
-              <span
-                key={label}
-                className={
-                  weekday === SATURDAY ? 'cal-sat' : weekday === SUNDAY ? 'cal-sun' : undefined
-                }
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-          <div className="cal-grid">
-            {Array.from({ length: blanks }, (_, index) => (
-              <span key={`blank-${index}`} />
-            ))}
-            {days.map((day) => {
-              const isPicked = picked.includes(day.date);
-              return (
-                <button
-                  key={day.date}
-                  type="button"
-                  className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
-                  data-training={day.items.some((item) => item.kind === 'training')}
-                  aria-pressed={selecting !== null ? isPicked : undefined}
-                  aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
-                  disabled={selecting !== null && !selectable(day.date)}
-                  onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
+      <SwipePager
+        index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
+        canPrev={month > monthOf(addDays(today, -MONTH_RANGE * 31))}
+        canNext={month < monthOf(addDays(today, MONTH_RANGE * 31))}
+        onStep={(step) => setMonth(addMonths(month, step))}
+      >
+        {!data && !error && <Skeleton shape="blocks" count={3} />}
+        {data && (
+          <div className="cal club-cal">
+            <div className="cal-grid cal-weekdays" aria-hidden="true">
+              {weekHeaders(weekStart).map(({ label, weekday }) => (
+                <span
+                  key={label}
+                  className={
+                    weekday === SATURDAY ? 'cal-sat' : weekday === SUNDAY ? 'cal-sun' : undefined
+                  }
                 >
-                  <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
-                    {Number(day.date.slice(8))}
-                  </span>
-                  {add?.dates.includes(day.date) && (
-                    <span className="club-item club-item-preview">{ADD_KIND_LABELS[add.kind]}</span>
-                  )}
-                  {day.items
-                    .filter((item) => item.kind !== 'training')
-                    .slice(0, ITEM_SHOWN)
-                    .map((item, index) => (
-                      <span
-                        key={`${item.kind}-${index}`}
-                        className={`club-item club-item-${item.kind} club-span-${item.span}`}
-                      >
-                        {itemText(item, day.date, weekStartDay)}
+                  {label}
+                </span>
+              ))}
+            </div>
+            <div className="cal-grid">
+              {Array.from({ length: blanks }, (_, index) => (
+                <span key={`blank-${index}`} />
+              ))}
+              {days.map((day) => {
+                const isPicked = picked.includes(day.date);
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
+                    data-training={day.items.some((item) => item.kind === 'training')}
+                    aria-pressed={selecting !== null ? isPicked : undefined}
+                    aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
+                    disabled={selecting !== null && !selectable(day.date)}
+                    onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
+                  >
+                    <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
+                      {Number(day.date.slice(8))}
+                    </span>
+                    {add?.dates.includes(day.date) && (
+                      <span className="club-item club-item-preview">
+                        {ADD_KIND_LABELS[add.kind]}
                       </span>
-                    ))}
-                </button>
-              );
-            })}
+                    )}
+                    {day.items
+                      .filter((item) => item.kind !== 'training')
+                      .slice(0, ITEM_SHOWN)
+                      .map((item, index) => (
+                        <span
+                          key={`${item.kind}-${index}`}
+                          className={`club-item club-item-${item.kind} club-span-${item.span}`}
+                        >
+                          {itemText(item, day.date, weekStartDay)}
+                        </span>
+                      ))}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
-      {data && (
-        <MonthList
-          days={days}
-          events={data.events}
-          sending={action.sending}
-          canEdit={canEdit}
-          onCancel={(ids) => void run('schedule-delete', { ids })}
-          onRetime={setRetime}
-        />
-      )}
+        )}
+        {data && (
+          <MonthList
+            days={days}
+            events={data.events}
+            sending={action.sending}
+            canEdit={canEdit}
+            onCancel={(ids) => void run('schedule-delete', { ids })}
+            onRetime={setRetime}
+          />
+        )}
+      </SwipePager>
       {selecting && (
         <div className="club-select-bar" role="region" aria-label="選んだ日">
           <p>

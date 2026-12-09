@@ -75,7 +75,7 @@ export function FrequentSorter({
 
   const shift = (index: number, to: number) => setIds((current) => moveItem(current, index, to));
   return (
-    <section className="frequent-sorter">
+    <section className="frequent-sorter" data-no-swipe>
       <p className="frequent-band" role="status">
         <strong>並べ替え中</strong>（副務だけ）。⋮⋮
         をつかんで動かす。部員には『できた』を押すまで今の並びのまま。

@@ -103,6 +103,7 @@ function Wheel({
     <div
       ref={ref}
       className="time-wheel"
+      data-no-swipe
       role="spinbutton"
       tabIndex={0}
       aria-label={label}
@@ -285,7 +286,13 @@ export function TimeField({
   // PC は、キーボードで時と分を直接入れる（Tab で移動、上下キーで増減、Enter で確定）
   if (direct) {
     return (
-      <div ref={root} className="time-field" data-direct="true" data-invalid={invalid}>
+      <div
+        ref={root}
+        className="time-field"
+        data-direct="true"
+        data-invalid={invalid}
+        data-no-swipe
+      >
         <span id={labelId} className="time-field-label">
           {label}
         </span>

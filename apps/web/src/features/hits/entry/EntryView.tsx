@@ -1,5 +1,7 @@
 import { addDays } from '@kyudo/core';
 import { useState } from 'react';
+import { SwipePager } from '../../../components/SwipePager.tsx';
+import { dayNumber } from '../../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../../lib/format.ts';
 import { DayEditor } from './DayEditor.tsx';
 
@@ -42,7 +44,14 @@ export function EntryView({
           ›
         </button>
       </div>
-      <DayEditor key={date} memberId={memberId} date={date} own changes={changes} />
+      <SwipePager
+        index={dayNumber(date)}
+        canPrev={date > startDate}
+        canNext={date < today}
+        onStep={(step) => move(step)}
+      >
+        <DayEditor key={date} memberId={memberId} date={date} own changes={changes} />
+      </SwipePager>
     </>
   );
 }

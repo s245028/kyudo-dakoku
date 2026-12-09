@@ -104,7 +104,9 @@ button.pending-item {
   bottom: 0;
   left: 0;
   width: var(--drawer-width);
-  overflow: hidden;
+
+  /* clip は、フォーカスなどによる横スクロールも起こさない（hidden だと、外の2段目を見せようと動く） */
+  overflow: clip;
   background: var(--bg);
   transform: translateX(-100%);
   transition: transform var(--motion-slow) var(--ease-out);
