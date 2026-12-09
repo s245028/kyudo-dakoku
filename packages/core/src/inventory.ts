@@ -372,6 +372,8 @@ export type InventoryShopping = {
   boughtAmount: string;
   boughtSectionId: string | null;
   boughtMemo: string;
+  /** 「使い切った」として「ない」にした前の区画の id（残量の物） */
+  boughtCleared: string[];
 };
 export type InventoryDiscard = {
   id: string;
