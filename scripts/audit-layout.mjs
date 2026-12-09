@@ -240,23 +240,28 @@ for (const width of WIDTHS) {
           await page.getByRole('tab', { name: '在室', exact: true }).click();
         }
       }
-      for (const mode of ['部の予定', '一覧', '自分の出欠と部の予定']) {
+      for (const mode of ['一覧', 'カレンダー']) {
         const button = page.getByRole('button', { name: mode, exact: true });
         if ((await button.count()) === 0) continue;
         await button.click();
         await page.waitForTimeout(SETTLE_MS);
         await check(page, `${who} 出欠 ${mode}`, width);
       }
-      // 出欠の日付のシート
-      await page.getByRole('button', { name: '自分の出欠', exact: false }).first().click();
-      await page.waitForTimeout(800);
-      const day = page.locator('button.cal-cell.cal-tappable').first();
+      // 部の予定だけ（チップ「自分の出欠」を消す）。見たあと、元に戻す
+      const selfChip = page.getByRole('button', { name: /自分の出欠/ }).first();
+      if ((await selfChip.count()) > 0) {
+        await selfChip.click();
+        await page.waitForTimeout(SETTLE_MS);
+        await check(page, `${who} 出欠 部の予定だけ`, width);
+        await selfChip.click();
+        await page.waitForTimeout(800);
+      }
+      // 出欠の押した日の欄（カレンダーの下）
+      const day = page.locator('button.cal-cell').first();
       if ((await day.count()) > 0) {
         await day.click();
         await page.waitForTimeout(800);
-        await check(page, `${who} 出欠 日付のシート`, width);
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(500);
+        await check(page, `${who} 出欠 押した日の欄`, width);
       }
       // 設定（右上の歯車）
       await page.getByRole('button', { name: /設定/ }).first().click();
