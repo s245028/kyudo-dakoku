@@ -6,6 +6,7 @@ import {
 } from '@kyudo/core';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { LayoutRow } from './LayoutRow.tsx';
 import { NumberInput } from './NumberInput.tsx';
 import { SegSwitch } from './SegSwitch.tsx';
 import type { useInventoryAction } from './useInventory.ts';
@@ -40,19 +41,31 @@ export function LayoutPanel({
       )}
       {snapshot.places.map((place) => (
         <div key={place.id} className="inventory-place">
-          <strong>{place.name}</strong>
-          <span className="inventory-due">
-            {place.hasShelves
-              ? `棚 ${snapshot.shelves.filter((shelf) => shelf.placeId === place.id).length}つ`
-              : 'まるごと1区画'}
-          </span>
+          <LayoutRow
+            kind="place"
+            id={place.id}
+            name={place.name}
+            detail={
+              place.hasShelves
+                ? `棚 ${snapshot.shelves.filter((shelf) => shelf.placeId === place.id).length}つ`
+                : 'まるごと1区画'
+            }
+            sending={sending}
+            act={act}
+          />
           <ul className="inventory-units">
             {snapshot.shelves
               .filter((shelf) => shelf.placeId === place.id)
               .map((shelf) => (
                 <li key={shelf.id}>
-                  {shelf.name}（{shelf.rows}段×{shelf.cols}列＝
-                  {sectionNumbers(shelf.rows, shelf.cols).length}区画）
+                  <LayoutRow
+                    kind="shelf"
+                    id={shelf.id}
+                    name={shelf.name}
+                    detail={`${shelf.rows}段×${shelf.cols}列＝${sectionNumbers(shelf.rows, shelf.cols).length}区画`}
+                    sending={sending}
+                    act={act}
+                  />
                 </li>
               ))}
           </ul>

@@ -1,17 +1,18 @@
 import {
   LEVEL_LABELS,
-  nextUnitNo,
+  normalizeItemName,
   STOCK_LEVELS,
   TRACKING_LABELS,
   type InventoryBaseline,
   type InventorySection,
   type InventorySnapshot,
   type InventoryTracking,
-  type StockLevel,
 } from '@kyudo/core';
 import { useEffect, useRef, useState } from 'react';
 import { NumberInput } from './NumberInput.tsx';
 import { SectionAddSheet, type AddedEntry } from './SectionAddSheet.tsx';
+import { SectionRowTools } from './SectionRowTools.tsx';
+import { addToRows, initialRows, nextNoIn, retrackRow, type Row } from './sectionRows.ts';
 import { UnitNo } from './UnitNo.tsx';
 import type { useInventoryAction } from './useInventory.ts';
 
@@ -22,90 +23,6 @@ const LOCK_REFRESH_MS = 5 * 60 * 1000;
 /** 押してから、この間なにも押さなければ、その場で保存する（ms） */
 const AUTOSAVE_MS = 600;
 
-type UnitRow = { no: number; on: boolean; loanedBy: string | null };
-type Row = {
-  key: string;
-  itemId: string | null;
-  name: string;
-  tracking: InventoryTracking;
-  unit: string;
-  qty: number;
-  level: StockLevel;
-  units: UnitRow[];
-  /** 前回の数・残量（棚卸を始めた時点）。なければ null */
-  prev: string | null;
-  isNew: boolean;
-  dirty: boolean;
-  rev: number;
-};
-
-function prevText(
-  baseline: InventoryBaseline | null,
-  itemId: string,
-  sectionId: string,
-  tracking: InventoryTracking,
-  unit: string,
-): string | null {
-  if (!baseline) return null;
-  if (tracking === 'single') {
-    const count = baseline.units.filter(
-      (entry) => entry.itemId === itemId && entry.sectionId === sectionId,
-    ).length;
-    return count === 0 ? null : `${count}点`;
-  }
-  const stock = baseline.stocks.find(
-    (entry) => entry.itemId === itemId && entry.sectionId === sectionId,
-  );
-  if (!stock) return null;
-  if (tracking === 'count') return `${stock.qty ?? 0}${unit}`;
-  return stock.level ? LEVEL_LABELS[stock.level] : null;
-}
-
-function initialRows(
-  snapshot: InventorySnapshot,
-  section: InventorySection,
-  baseline: InventoryBaseline | null,
-): Row[] {
-  const rows: Row[] = [];
-  for (const item of snapshot.items) {
-    const stock = snapshot.stocks.find(
-      (entry) => entry.itemId === item.id && entry.sectionId === section.id,
-    );
-    const wasHere = (no: number) =>
-      baseline?.units.some(
-        (entry) => entry.itemId === item.id && entry.no === no && entry.sectionId === section.id,
-      ) ?? false;
-    const units = snapshot.units
-      .filter(
-        (unit) =>
-          unit.itemId === item.id &&
-          ((unit.sectionId === section.id && unit.status === 'present') ||
-            (unit.status === 'missing' && wasHere(unit.no))),
-      )
-      .map((unit) => ({
-        no: unit.no,
-        on: unit.status === 'present',
-        loanedBy: unit.loan?.memberName ?? null,
-      }));
-    if (!stock && units.length === 0) continue;
-    rows.push({
-      key: item.id,
-      itemId: item.id,
-      name: item.name,
-      tracking: item.tracking,
-      unit: item.unit,
-      qty: stock?.qty ?? 0,
-      level: stock?.level ?? 'ok',
-      units,
-      prev: prevText(baseline, item.id, section.id, item.tracking, item.unit),
-      isNew: item.status === 'provisional' && (baseline?.stocks.length ?? 0) > 0,
-      dirty: false,
-      rev: 0,
-    });
-  }
-  return rows;
-}
-
 /** 区画の中。名前＋種類の札＋前回、右端に操作。押したらその場で保存。足すときはシート */
 export function SectionEditor({
   snapshot,
@@ -113,6 +30,7 @@ export function SectionEditor({
   section,
   title,
   readOnly,
+  doneNote,
   busyName,
   sending,
   problem,
@@ -125,6 +43,8 @@ export function SectionEditor({
   section: InventorySection;
   title: string;
   readOnly: boolean;
+  /** 済にしていた区画を直しているときの案内（済にした日） */
+  doneNote: string | null;
   busyName: string | null;
   sending: boolean;
   problem: string;
@@ -196,67 +116,67 @@ export function SectionEditor({
     onBack();
   }
 
-  const nextNoFor = (itemId: string | null) => {
-    const local = rows.find((row) => row.itemId === itemId && itemId !== null)?.units ?? [];
-    const known = snapshot.units.filter((unit) => unit.itemId === itemId).map((unit) => unit.no);
-    return nextUnitNo([...known, ...local.map((unit) => unit.no)]);
-  };
+  const nextNoFor = (itemId: string | null) => nextNoIn(snapshot, rows, itemId);
 
-  function addEntry(entry: AddedEntry) {
-    const key = entry.item?.id ?? `new:${entry.name}`;
-    setRows((current) => {
-      const existing = current.find((row) => row.key === key);
-      if (!existing) {
-        const first = nextNoFor(entry.item?.id ?? null);
-        return [
-          ...current,
-          {
-            key,
-            itemId: entry.item?.id ?? null,
-            name: entry.name,
-            tracking: entry.tracking,
-            unit: entry.unit,
-            qty: entry.amount,
-            level: entry.level,
-            units: Array.from(
-              { length: entry.tracking === 'single' ? entry.amount : 0 },
-              (_, i) => ({
-                no: first + i,
-                on: true,
-                loanedBy: null,
-              }),
-            ),
-            prev: null,
-            isNew: entry.item === null,
-            dirty: true,
-            rev: 1,
-          },
-        ];
-      }
-      return current.map((row) => {
-        if (row.key !== key) return row;
-        const first = nextNoFor(row.itemId);
-        return {
-          ...row,
-          qty: row.tracking === 'count' ? row.qty + entry.amount : row.qty,
-          level: row.tracking === 'level' ? entry.level : row.level,
-          units:
-            row.tracking === 'single'
-              ? [
-                  ...row.units,
-                  ...Array.from({ length: entry.amount }, (_, i) => ({
-                    no: first + i,
-                    on: true,
-                    loanedBy: null,
-                  })),
-                ]
-              : row.units,
-          dirty: true,
-          rev: row.rev + 1,
-        };
-      });
-    });
+  /** サーバーが知っている備品の id（保存のあとで id のついた、この画面の行も同じ物と見る） */
+  const serverId = (row: Row) =>
+    row.itemId ??
+    snapshot.items.find((item) => normalizeItemName(item.name) === normalizeItemName(row.name))
+      ?.id ??
+    null;
+
+  /** この区画から消す。1点物は番号を渡せば、その1つだけ */
+  async function removeRow(row: Row, no?: number) {
+    const itemId = serverId(row);
+    if (itemId !== null) {
+      if (!(await save())) return;
+      const params =
+        no === undefined
+          ? { sectionId: section.id, itemId }
+          : { sectionId: section.id, itemId, no };
+      if (!(await act('inventory-stock-remove', params))) return;
+    }
+    setRows((current) =>
+      current.flatMap((entry) => {
+        if (entry.key !== row.key) return [entry];
+        if (no === undefined) return [];
+        const units = entry.units.filter((unit) => unit.no !== no);
+        return units.length === 0 ? [] : [{ ...entry, units }];
+      }),
+    );
   }
+
+  /** 数え方を変える。サーバーで数を引き継いでから、この画面の行も同じに直す */
+  async function retrack(row: Row, tracking: InventoryTracking) {
+    const itemId = serverId(row);
+    if (itemId === null) {
+      setRows((current) =>
+        current.map((entry) =>
+          entry.key === row.key
+            ? { ...retrackRow(entry, tracking), dirty: true, rev: entry.rev + 1 }
+            : entry,
+        ),
+      );
+      return;
+    }
+    if (!(await save())) return;
+    const changed = retrackRow(row, tracking);
+    const done = await act('inventory-stock-retrack', {
+      sectionId: section.id,
+      itemId,
+      tracking,
+      unit: changed.unit,
+    });
+    if (!done) return;
+    setRows((current) =>
+      current.map((entry) =>
+        entry.key === row.key ? { ...retrackRow(entry, tracking), itemId } : entry,
+      ),
+    );
+  }
+
+  const addEntry = (entry: AddedEntry) =>
+    setRows((current) => addToRows(current, entry, snapshot, section, baseline));
 
   const count = rows.reduce(
     (sum, row) => sum + (row.tracking === 'single' ? row.units.length : 1),
@@ -281,6 +201,11 @@ export function SectionEditor({
           </button>
         )}
       </div>
+      {doneNote && !readOnly && (
+        <p className="inventory-note">
+          {doneNote}に済にした区画です。直したら、もう一度「済にする」を押します。
+        </p>
+      )}
       {readOnly && busyName && (
         <p className="inventory-note">{busyName}さんが作業中です。見るだけにしています。</p>
       )}
@@ -312,6 +237,16 @@ export function SectionEditor({
                           ? `前回 ${row.prev}`
                           : ''}
                     </span>
+                    {!readOnly && !unit.loanedBy && (
+                      <SectionRowTools
+                        tracking={row.tracking}
+                        canRetrack={row.provisional && row.units[0]?.no === unit.no}
+                        removeLabel={`${row.name}${unit.no}番`}
+                        disabled={!locked || sending}
+                        onRemove={() => void removeRow(row, unit.no)}
+                        onRetrack={(tracking) => void retrack(row, tracking)}
+                      />
+                    )}
                   </span>
                   {unit.loanedBy ? (
                     <span className="inventory-badge">貸出中</span>
@@ -362,6 +297,16 @@ export function SectionEditor({
                     <span className="inv-sub">
                       {row.prev ? `前回 ${row.prev}` : row.dirty ? 'いま足した' : ''}
                     </span>
+                    {!readOnly && (
+                      <SectionRowTools
+                        tracking={row.tracking}
+                        canRetrack={row.provisional}
+                        removeLabel={row.name}
+                        disabled={!locked || sending}
+                        onRemove={() => void removeRow(row)}
+                        onRetrack={(tracking) => void retrack(row, tracking)}
+                      />
+                    )}
                   </span>
                   {row.tracking === 'level' ? (
                     <div className="level-switch" role="group" aria-label={`${row.name}の残量`}>
