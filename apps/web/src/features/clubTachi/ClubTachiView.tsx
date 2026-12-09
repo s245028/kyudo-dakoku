@@ -14,7 +14,9 @@ import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { FilterPanel } from '../../components/FilterPanel.tsx';
 import { Collapse } from '../../components/Collapse.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadClubRounds, loadSelections } from '../../lib/clubTachiQueries.ts';
+import { dayNumber } from '../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
@@ -224,79 +226,87 @@ export function ClubTachiView({ today, selfId }: { today: string; selfId: string
           )}
         </FilterPanel>
       )}
-      {error && <p className="form-error">{error}</p>}
-      {!data && !error && <Skeleton shape="blocks" />}
-      {data &&
-        view === 'tachi' &&
-        (partsOfDay.length ? (
-          partsOfDay.flatMap((part) =>
-            [
-              ...new Set(
-                dayRounds.filter((round) => round.part === part).map((round) => round.tachi),
-              ),
-            ]
-              .sort((a, b) => a - b)
-              .flatMap((number) =>
-                [false, true].flatMap((supplemental) => {
-                  const rounds = dayRounds.filter(
-                    (round) =>
-                      round.part === part &&
-                      round.tachi === number &&
-                      round.supplemental === supplemental,
-                  );
-                  return rounds.length
-                    ? [
-                        <TachiGroup
-                          key={`${date}:${part}:${number}:${supplemental}`}
-                          number={number}
-                          {...(partsOfDay.length > 1 && { part })}
-                          rounds={rounds}
-                          selfId={selfId}
-                          supplemental={supplemental}
-                        />,
-                      ]
-                    : [];
-                }),
-              ),
-          )
-        ) : (
-          <p className="empty">この日の立ちの記録はありません</p>
-        ))}
-      {data && view === 'member' && (
-        <div className="club-summary-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>順位</th>
-                <th>氏名</th>
-                <th>立数</th>
-                <th>射数</th>
-                <th>的中</th>
-                <th>率</th>
-                <th>
-                  皆中
-                  <br />
-                  （回）
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {summaries(memberRows).map((row) => (
-                <tr key={row.id} className={row.id === selfId ? 'club-self' : ''}>
-                  <td>{row.rank}</td>
-                  <th scope="row">{row.name}</th>
-                  <td>{row.rounds}</td>
-                  <td>{row.shots}</td>
-                  <td>{row.hits}</td>
-                  <td>{row.shots ? `${((row.hits / row.shots) * 100).toFixed(1)}%` : '—'}</td>
-                  <td>{row.kaichu}</td>
+      <SwipePager
+        index={dayNumber(date)}
+        canPrev
+        canNext={date < today}
+        enabled={view === 'tachi'}
+        onStep={(step) => setDate(addDays(date, step))}
+      >
+        {error && <p className="form-error">{error}</p>}
+        {!data && !error && <Skeleton shape="blocks" />}
+        {data &&
+          view === 'tachi' &&
+          (partsOfDay.length ? (
+            partsOfDay.flatMap((part) =>
+              [
+                ...new Set(
+                  dayRounds.filter((round) => round.part === part).map((round) => round.tachi),
+                ),
+              ]
+                .sort((a, b) => a - b)
+                .flatMap((number) =>
+                  [false, true].flatMap((supplemental) => {
+                    const rounds = dayRounds.filter(
+                      (round) =>
+                        round.part === part &&
+                        round.tachi === number &&
+                        round.supplemental === supplemental,
+                    );
+                    return rounds.length
+                      ? [
+                          <TachiGroup
+                            key={`${date}:${part}:${number}:${supplemental}`}
+                            number={number}
+                            {...(partsOfDay.length > 1 && { part })}
+                            rounds={rounds}
+                            selfId={selfId}
+                            supplemental={supplemental}
+                          />,
+                        ]
+                      : [];
+                  }),
+                ),
+            )
+          ) : (
+            <p className="empty">この日の立ちの記録はありません</p>
+          ))}
+        {data && view === 'member' && (
+          <div className="club-summary-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>順位</th>
+                  <th>氏名</th>
+                  <th>立数</th>
+                  <th>射数</th>
+                  <th>的中</th>
+                  <th>率</th>
+                  <th>
+                    皆中
+                    <br />
+                    （回）
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {memberRows.length === 0 && <p className="empty">この期間の記録はありません</p>}
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {summaries(memberRows).map((row) => (
+                  <tr key={row.id} className={row.id === selfId ? 'club-self' : ''}>
+                    <td>{row.rank}</td>
+                    <th scope="row">{row.name}</th>
+                    <td>{row.rounds}</td>
+                    <td>{row.shots}</td>
+                    <td>{row.hits}</td>
+                    <td>{row.shots ? `${((row.hits / row.shots) * 100).toFixed(1)}%` : '—'}</td>
+                    <td>{row.kaichu}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {memberRows.length === 0 && <p className="empty">この期間の記録はありません</p>}
+          </div>
+        )}
+      </SwipePager>
     </div>
   );
 }
