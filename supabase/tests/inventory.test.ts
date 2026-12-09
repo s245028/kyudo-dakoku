@@ -1032,3 +1032,120 @@ describe('「買った」で在庫に足す', () => {
     expect(row?.add_reason).toBe('stocktake');
   });
 });
+
+describe('置き場所の棚あり／棚なしを変える', () => {
+  const makePlace = async (name: string, hasShelves: boolean) => {
+    await ok(vice, 'inventory-place-add', { name, hasShelves });
+    const [row] = await sql<{ id: string }[]>`
+      select id from public.inventory_places where name = ${name}`;
+    return row!.id;
+  };
+  const wholeSections = async (placeId: string) =>
+    sql<{ id: string }[]>`
+      select id from public.inventory_sections where place_id = ${placeId} and shelf_id is null`;
+  const hasShelvesOf = async (placeId: string) =>
+    (
+      await sql<{ has_shelves: boolean }[]>`
+      select has_shelves from public.inventory_places where id = ${placeId}`
+    )[0]?.has_shelves;
+  const message = async (who: Person, name: string, params: object) =>
+    JSON.stringify(await act(who, name, params));
+  const refusedWith = async (placeId: string, text: string) => {
+    const result = await message(vice, 'inventory-place-shelves', { placeId, hasShelves: true });
+    expect(result).toContain('"ok":false');
+    expect(result).toContain(text);
+  };
+  const newItem = async () =>
+    (
+      await sql<{ id: string }[]>`
+        insert into public.inventory_items (name, tracking, unit, status)
+        values ('弦', 'count', '本', 'confirmed') returning id`
+    )[0]!.id;
+
+  it('棚あり・棚0の場所は、棚なしにできる。区画が1つできて、もう一度送っても1つのまま', async () => {
+    const id = await makePlace('女子部室', true);
+    await ok(vice, 'inventory-place-shelves', { placeId: id, hasShelves: false });
+    expect(await hasShelvesOf(id)).toBe(false);
+    expect(await wholeSections(id)).toHaveLength(1);
+    await ok(vice, 'inventory-place-shelves', { placeId: id, hasShelves: false });
+    expect(await wholeSections(id)).toHaveLength(1);
+    const places = (await snapshot(vice)) as unknown as {
+      places: { id: string; hasShelves: boolean }[];
+    };
+    expect(places.places.find((place) => place.id === id)?.hasShelves).toBe(false);
+  });
+
+  it('棚がある場所は棚なしにできない。棚の名前が理由に出る', async () => {
+    const result = await message(vice, 'inventory-place-shelves', { placeId, hasShelves: false });
+    expect(result).toContain('"ok":false');
+    expect(result).toContain('棚A');
+    expect(await hasShelvesOf(placeId)).toBe(true);
+  });
+
+  it('何もない棚なしの場所は、棚ありにできる。区画が消え、そのあと棚を作れる', async () => {
+    const id = await makePlace('倉庫', false);
+    expect(await wholeSections(id)).toHaveLength(1);
+    await ok(vice, 'inventory-place-shelves', { placeId: id, hasShelves: true });
+    expect(await hasShelvesOf(id)).toBe(true);
+    expect(await wholeSections(id)).toHaveLength(0);
+    await ok(vice, 'inventory-shelf-add', { placeId: id, name: '棚X', rows: 1, cols: 2 });
+  });
+
+  it('棚なしの場所に、個数0の行だけ・残量「ない」だけでも、断られる（0の行も数える）', async () => {
+    const id = await makePlace('倉庫', false);
+    const [section] = await wholeSections(id);
+    const item = await newItem();
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty) values (${item}, ${section!.id}, 0)`;
+    await refusedWith(id, '在庫の行が1品（0の行も含む）');
+    await sql`delete from public.inventory_stocks`;
+    await sql`insert into public.inventory_stocks (item_id, section_id, level) values (${item}, ${section!.id}, 'out')`;
+    await refusedWith(id, '在庫の行が1品');
+    expect(await hasShelvesOf(id)).toBe(false);
+  });
+
+  it('棚なしの場所に1点物があると断られる', async () => {
+    const id = await makePlace('倉庫', false);
+    const [section] = await wholeSections(id);
+    const [glove] = await sql<{ id: string }[]>`
+      insert into public.inventory_items (name, tracking, status)
+      values ('ゆがけ', 'single', 'confirmed') returning id`;
+    await sql`insert into public.inventory_units (item_id, no, section_id)
+      values (${glove!.id}, 1, ${section!.id})`;
+    await refusedWith(id, '1点物が1つ');
+  });
+
+  it('棚卸で鍵のかかった棚なしの場所は断られる', async () => {
+    const id = await makePlace('倉庫', false);
+    const [section] = await wholeSections(id);
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: section!.id });
+    await refusedWith(id, '棚卸で作業中・済の印');
+  });
+
+  it('買い足した記録・廃棄・使った報告が、その区画を指していると断られ、記録の種類が出る', async () => {
+    const id = await makePlace('倉庫', false);
+    const [section] = await wholeSections(id);
+    const item = await newItem();
+    await sql`insert into public.inventory_shopping (item_id, bought_at, bought_section_id)
+      values (${item}, now(), ${section!.id})`;
+    await refusedWith(id, '買い足した記録');
+    await sql`delete from public.inventory_shopping`;
+    await sql`insert into public.inventory_discards (item_id, section_id, qty, reason)
+      values (${item}, ${section!.id}, 1, 'lost')`;
+    await refusedWith(id, '廃棄');
+    await sql`delete from public.inventory_discards`;
+    await sql`insert into public.inventory_usage (item_id, member_id, practice_date, qty, effect)
+      values (${item}, ${member.id}, '2026-12-09', 1, ${sql.json([{ sectionId: section!.id, qty: 1 }])})`;
+    await refusedWith(id, '使った報告');
+    await sql`delete from public.inventory_usage`;
+    await ok(vice, 'inventory-place-shelves', { placeId: id, hasShelves: true });
+  });
+
+  it('副務・管理者以外は断られる（役職持ちの会計も）', async () => {
+    const id = await makePlace('女子部室', true);
+    await refused(member, 'inventory-place-shelves', { placeId: id, hasShelves: false });
+    await refused(treasurer, 'inventory-place-shelves', { placeId: id, hasShelves: false });
+    await refused(vice, 'inventory-place-shelves', { placeId: id, hasShelves: 'no' });
+    expect(await hasShelvesOf(id)).toBe(true);
+  });
+});
