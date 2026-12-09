@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { Sheet } from '../../components/Sheet.tsx';
+import { DiscardSheet } from './DiscardSheet.tsx';
+import { ItemSettingsSheet } from './ItemForm.tsx';
 import { PageHead } from './PageHead.tsx';
 import { UnitNo } from './UnitNo.tsx';
 import {
@@ -44,6 +46,7 @@ export function ItemDetail({
   snapshot,
   sending,
   act,
+  canManage,
   onBack,
   onLoan,
 }: {
@@ -51,11 +54,15 @@ export function ItemDetail({
   snapshot: InventorySnapshot;
   sending: boolean;
   act: Act;
+  /** 副務と管理者。設定を直す・廃棄するの枠を出す */
+  canManage: boolean;
   onBack: () => void;
   onLoan: (item: InventoryItem, unit: InventoryUnit) => void;
 }) {
   const labels = useMemo(() => sectionPathLabels(snapshot), [snapshot]);
   const [reporting, setReporting] = useState<InventoryUnit | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const { data: log, reload: reloadLog } = useRemote(loadLog);
   useEffect(() => {
     void reloadLog();
@@ -150,8 +157,25 @@ export function ItemDetail({
           </ul>
         )}
       </section>
+      {canManage && (
+        <section className="inventory-manager-box" aria-label="副務だけ">
+          <p className="inventory-label">副務だけ</p>
+          <div className="inventory-manager-actions">
+            <button type="button" className="secondary" onClick={() => setEditing(true)}>
+              設定を直す
+            </button>
+            <button
+              type="button"
+              className="secondary is-danger"
+              onClick={() => setDiscarding(true)}
+            >
+              廃棄する
+            </button>
+          </div>
+        </section>
+      )}
       <section className="inventory-block">
-        <h3 className="inventory-group-title">最近の動き（返した記録は2週間で消える）</h3>
+        <h3 className="inventory-group-title">履歴</h3>
         {moves.length === 0 ? (
           <p className="inventory-empty">まだありません。</p>
         ) : (
@@ -168,6 +192,24 @@ export function ItemDetail({
           </ul>
         )}
       </section>
+      {canManage && (
+        <>
+          <ItemSettingsSheet
+            item={editing ? item : null}
+            snapshot={snapshot}
+            sending={sending}
+            act={act}
+            onClose={() => setEditing(false)}
+          />
+          <DiscardSheet
+            target={discarding ? { item } : null}
+            snapshot={snapshot}
+            sending={sending}
+            act={act}
+            onClose={() => setDiscarding(false)}
+          />
+        </>
+      )}
       <BrokenSheet
         item={item}
         unit={reporting}

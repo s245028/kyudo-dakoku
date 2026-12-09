@@ -5,6 +5,9 @@ import { useAction } from '../../lib/useAction.ts';
 import { useChanges } from '../../lib/useChanges.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 
+/** 書き込みの返事。使った報告のときは、取り消しに使う報告の id が入る */
+export type ActionReply = { usageId?: string | null };
+
 const loadSnapshot = () => callFunction<InventorySnapshot | null>('inventory_snapshot');
 
 /** 備品の全体を読む。ほかの人が変えたときは、通知で読み直す */
@@ -21,10 +24,10 @@ export function useInventory() {
 export function useInventoryAction(reload: () => Promise<void>) {
   const { sending, error, run } = useAction();
   const act = useCallback(
-    (action: string, params: object = {}, done?: () => void) =>
-      run(action, params, async () => {
+    (action: string, params: object = {}, done?: (reply: ActionReply) => void) =>
+      run<ActionReply>(action, params, async (reply) => {
         await reload();
-        done?.();
+        done?.(reply);
       }),
     [run, reload],
   );

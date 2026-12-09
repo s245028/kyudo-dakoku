@@ -63,6 +63,15 @@ export const ITEM_UNIT_MAX = 10;
 export const NOTE_MAX = 200;
 /** 「よく使う消耗品」に並べる数 */
 export const FREQUENT_ITEM_COUNT = 6;
+/** 使った報告がこの件数たまったら、副務に「報告の多い順にしますか」と知らせる */
+export const FREQUENT_SWITCH_REPORTS = 10;
+/** 並び方：副務が選んだ順（manual）／報告の多い順（auto） */
+export const FREQUENT_MODES = ['manual', 'auto'] as const;
+export type FrequentMode = (typeof FREQUENT_MODES)[number];
+export const FREQUENT_MODE_LABELS: Record<FrequentMode, string> = {
+  manual: '副務が選んだ順',
+  auto: '報告の多い順',
+};
 
 const MINUTE_MS = 60 * 1000;
 
@@ -318,6 +327,8 @@ export type InventoryItem = {
   addedBy: string | null;
   addedAt: string;
   sort: number;
+  /** 「よく使う消耗品」の手動の順位（1〜）。選ばれていなければ null */
+  frequentRank: number | null;
 };
 export type InventoryLoan = {
   id: string;
@@ -361,6 +372,8 @@ export type InventoryShopping = {
   boughtAmount: string;
   boughtSectionId: string | null;
   boughtMemo: string;
+  /** 「使い切った」として「ない」にした前の区画の id（残量の物） */
+  boughtCleared: string[];
 };
 export type InventoryDiscard = {
   id: string;
@@ -372,6 +385,8 @@ export type InventoryDiscard = {
   qty: number | null;
   reason: DiscardReason;
   note: string;
+  /** 残量の物を廃棄したときの残量（戻すときに同じ残量で戻す）。ほかは null */
+  level: StockLevel | null;
   by: string | null;
   at: string;
   restoredAt: string | null;
@@ -425,6 +440,11 @@ export type InventorySnapshot = {
   myUsage: InventoryUsage[];
   myLoans: InventoryMyLoan[];
   usageCounts: { itemId: string; count: number }[];
+  /** 過去90日の使った報告の合計（取り消しを除く。全品） */
+  usageTotal: number;
+  frequent: { mode: FrequentMode; snoozeCount: number };
+  /** 使った報告・貸出・廃棄・買い出し・壊れた知らせのどれかがある備品の id */
+  recordedItemIds: string[];
   today: string;
 };
 
@@ -460,6 +480,49 @@ export function itemTotal(
     .reduce((sum, stock) => sum + (stock.qty ?? 0), 0);
 }
 
+/** 在庫がゼロの区画（個数0・残量「ない」）。行は消さずに残す（次に買うときの「なくなった場所に戻す」初期値に使う） */
+export function isEmptyStock(stock: Pick<InventoryStock, 'qty' | 'level'>): boolean {
+  return stock.qty === 0 || stock.level === 'out';
+}
+
+/**
+ * 表示する在庫の行。同じ備品で、ほかに在庫がある区画（個数1以上・残量「ある／少ない」）があるときは、
+ * ゼロの区画を隠す。全部ゼロのときは、どこでなくなったかがわかるよう、そのまま出す。
+ * 棚卸の画面（区画の中の一覧）では使わない（数え直しに要るため）
+ */
+export function visibleStocks<T extends Pick<InventoryStock, 'itemId' | 'qty' | 'level'>>(
+  stocks: readonly T[],
+): T[] {
+  const stocked = new Set(
+    stocks.filter((stock) => !isEmptyStock(stock)).map((stock) => stock.itemId),
+  );
+  return stocks.filter((stock) => !isEmptyStock(stock) || !stocked.has(stock.itemId));
+}
+
+/** ある区画に置くときの、ほかの区画の在庫。在庫があるもの（stocked）と、ゼロのもの（empty） */
+export function stocksElsewhere<
+  T extends Pick<InventoryStock, 'itemId' | 'sectionId' | 'qty' | 'level'>,
+>(stocks: readonly T[], itemId: string, sectionId: string | null): { stocked: T[]; empty: T[] } {
+  const others = stocks.filter((stock) => stock.itemId === itemId && stock.sectionId !== sectionId);
+  return {
+    stocked: others.filter((stock) => !isEmptyStock(stock)),
+    empty: others.filter((stock) => isEmptyStock(stock)),
+  };
+}
+
+/**
+ * 置き場所の初期値。いまある区画が1つならそこ。いくつもあるなら、在庫がゼロの区画を先に
+ * （なくなった物は、なくなった場所に戻すのが基本）。決められなければ null
+ */
+export function defaultSectionFor(
+  stocks: readonly Pick<InventoryStock, 'itemId' | 'sectionId' | 'qty' | 'level'>[],
+  itemId: string,
+): string | null {
+  const mine = stocks.filter((stock) => stock.itemId === itemId);
+  if (mine.length === 1) return mine[0]?.sectionId ?? null;
+  return mine.find((stock) => isEmptyStock(stock))?.sectionId ?? null;
+}
+
 /** 残量の物のいまの段階（区画をまたぐときはいちばんよいもの）。在庫の記録がなければ null */
 export function itemLevel(
   item: Pick<InventoryItem, 'id'>,
@@ -471,19 +534,92 @@ export function itemLevel(
   return levels.length === 0 ? null : bestLevel(levels);
 }
 
-/** 使った報告の多い順（なければ副務が並べた順）の「よく使う消耗品」 */
+/** 並びの候補：1点物は選べない。並び順の数、同じなら元の順 */
+function bySort(items: readonly InventoryItem[]): InventoryItem[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .filter((entry) => entry.item.tracking !== 'single')
+    .sort((a, b) => a.item.sort - b.item.sort || a.index - b.index)
+    .map((entry) => entry.item);
+}
+
+/**
+ * 「よく使う消耗品」。手動は副務が選んだ順（報告の数では動かさない。消えた物・1点物になった物は詰める。
+ * 1つも選ばれていなければ並び順の数の順）。自動は過去90日の使った報告の多い順（同数なら並び順）
+ */
 export function frequentItems(
   items: readonly InventoryItem[],
   counts: readonly { itemId: string; count: number }[],
+  mode: FrequentMode = 'auto',
   limit = FREQUENT_ITEM_COUNT,
 ): InventoryItem[] {
+  if (mode === 'manual') {
+    const chosen = items
+      .filter((item) => item.tracking !== 'single' && item.frequentRank !== null)
+      .sort((a, b) => (a.frequentRank ?? 0) - (b.frequentRank ?? 0));
+    if (chosen.length > 0) return chosen.slice(0, limit);
+    return bySort(items).slice(0, limit);
+  }
   const countOf = new Map(counts.map((entry) => [entry.itemId, entry.count]));
-  return items
-    .filter((item) => item.tracking !== 'single')
+  return bySort(items)
     .map((item, index) => ({ item, index, count: countOf.get(item.id) ?? 0 }))
-    .sort((a, b) => b.count - a.count || a.item.sort - b.item.sort || a.index - b.index)
+    .sort((a, b) => b.count - a.count || a.index - b.index)
     .slice(0, limit)
     .map((entry) => entry.item);
+}
+
+/** 報告の多い順にしたときの上位の見せ方（知らせのカード用） */
+export type FrequentSwitchNotice = {
+  total: number;
+  top: { item: InventoryItem; count: number; nowRank: number | null }[];
+  /** 上位に出さなかった分の数（「あと n つ」） */
+  more: number;
+};
+
+/**
+ * 手動のとき、使った報告が（「まだ手動で」を押した件数から）10件たまったら出す知らせ。出さないときは null。
+ * 勝手には切り替えない（切り替えは副務が押したときだけ）
+ */
+export function frequentSwitchNotice(
+  snapshot: Pick<InventorySnapshot, 'items' | 'usageCounts' | 'usageTotal' | 'frequent'>,
+  topCount = 3,
+): FrequentSwitchNotice | null {
+  const { mode, snoozeCount } = snapshot.frequent;
+  if (mode !== 'manual') return null;
+  if (snapshot.usageTotal < snoozeCount + FREQUENT_SWITCH_REPORTS) return null;
+  const countOf = new Map(snapshot.usageCounts.map((entry) => [entry.itemId, entry.count]));
+  const nowOrder = frequentItems(snapshot.items, snapshot.usageCounts, 'manual');
+  const autoOrder = frequentItems(snapshot.items, snapshot.usageCounts, 'auto');
+  const rankOf = (id: string) => {
+    const at = nowOrder.findIndex((item) => item.id === id);
+    return at < 0 ? null : at + 1;
+  };
+  return {
+    total: snapshot.usageTotal,
+    top: autoOrder.slice(0, topCount).map((item) => ({
+      item,
+      count: countOf.get(item.id) ?? 0,
+      nowRank: rankOf(item.id),
+    })),
+    more: Math.max(0, autoOrder.length - topCount),
+  };
+}
+
+/** 備品の登録を消せない理由。消せるなら null（記録が何もない物だけ。最後の確認はサーバーがする） */
+export function itemDeleteBlock(
+  item: Pick<InventoryItem, 'id' | 'tracking'>,
+  snapshot: Pick<InventorySnapshot, 'stocks' | 'units' | 'recordedItemIds'>,
+): string | null {
+  const stocked = snapshot.stocks.some(
+    (stock) =>
+      stock.itemId === item.id &&
+      ((stock.qty ?? 0) > 0 || stock.level === 'ok' || stock.level === 'low'),
+  );
+  const hasUnits = snapshot.units.some((unit) => unit.itemId === item.id);
+  if (stocked || hasUnits || snapshot.recordedItemIds.includes(item.id)) {
+    return '在庫や記録がある物は消せません。廃棄を使ってください。';
+  }
+  return null;
 }
 
 /** 区画 id から、画面に出す名前（場所 > 棚 > 番号）を引く */

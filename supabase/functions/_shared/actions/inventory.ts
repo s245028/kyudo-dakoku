@@ -27,10 +27,12 @@ import { AppError } from '../errors.ts';
 import { stringParam, uuidParam, type Params } from '../params.ts';
 import {
   autoShopping,
+  clearOtherLevels,
   intParam,
   itemById,
   loadItems,
   lockInventory,
+  othersActionParam,
   putStock,
   resolveItem,
   sectionExists,
@@ -68,10 +70,107 @@ async function createPlace(tx: Sql, name: string, hasShelves: boolean, now: Date
     insert into public.inventory_places (name, has_shelves, sort, created_at)
     values (${name}, ${hasShelves}, ${next}, ${now}) returning id`;
   // 棚のない場所は、場所まるごとが1区画
-  if (!hasShelves) {
-    await tx`insert into public.inventory_sections (place_id, no) values (${place!.id}, 1)`;
-  }
+  if (!hasShelves) await ensureWholeSection(tx, place!.id);
   return place!.id;
+}
+
+/** 棚のない場所の、場所まるごとの区画（shelf_id が null、番号 1）。すでにあれば重ねて作らない */
+async function ensureWholeSection(tx: Sql, placeId: string) {
+  const [has] = await tx`
+    select 1 from public.inventory_sections where place_id = ${placeId} and shelf_id is null`;
+  if (!has) await tx`insert into public.inventory_sections (place_id, no) values (${placeId}, 1)`;
+}
+
+/**
+ * 置き場所の「棚あり／棚なし」を変える（副務と管理者）。変えられるのは、棚も在庫も記録も何もないときだけ。
+ * 棚あり → 棚なし：棚が1つでもあれば断る。なければ、場所まるごとの区画を1つ作る。
+ * 棚なし → 棚あり：区画に在庫の行（0の行も含む）・1点物・棚卸の印・過去の記録のどれかがあれば、あった物を出して断る。
+ * なければ、その区画を消す。過去の記録の区画を消すと、履歴の場所が消えたり、使った報告を取り消せなくなったりするため
+ */
+export async function setPlaceShelves({ sql, userId }: RequestContext, params: Params) {
+  const placeId = uuidParam(params, 'placeId');
+  const hasShelves = params['hasShelves'];
+  if (typeof hasShelves !== 'boolean') throw new AppError('棚の有無が正しくありません。');
+  await inTransaction(sql, async (tx) => {
+    await requireInventoryManager(tx, userId);
+    await lockInventory(tx);
+    const [place] = await tx<{ name: string; has_shelves: boolean }[]>`
+      select name, has_shelves from public.inventory_places where id = ${placeId}`;
+    if (!place) throw new AppError('見つかりません。画面を開き直してください。');
+    if (place.has_shelves === hasShelves) return;
+    if (!hasShelves) {
+      const shelves = await tx<{ name: string }[]>`
+        select name from public.inventory_shelves where place_id = ${placeId} order by sort, created_at`;
+      if (shelves.length > 0) {
+        const names = shelves.map((shelf) => shelf.name).join('、');
+        throw new AppError(
+          `棚があるので「棚なし」にできません。先に棚を消してください（棚：${names}）。`,
+        );
+      }
+      await tx`update public.inventory_places set has_shelves = false where id = ${placeId}`;
+      await ensureWholeSection(tx, placeId);
+      return;
+    }
+    const reasons = await whySectionsBusy(tx, placeId, place.name);
+    if (reasons.length > 0) throw new AppError(reasons.join(''));
+    await tx`delete from public.inventory_sections where place_id = ${placeId}`;
+    await tx`update public.inventory_places set has_shelves = true where id = ${placeId}`;
+  });
+  return {};
+}
+
+/** 棚なしの場所の区画を消せない理由（なければ空）。どこに何があるか、どの記録に残っているかを文で返す */
+async function whySectionsBusy(tx: Sql, placeId: string, name: string): Promise<string[]> {
+  const sections = (
+    await tx<{ id: string }[]>`select id from public.inventory_sections where place_id = ${placeId}`
+  ).map((row) => row.id);
+  if (sections.length === 0) return [];
+  const [counts] = await tx<{ stocks: number; units: number; work: number; open_work: number }[]>`
+    select
+      (select count(*)::int from public.inventory_stocks where section_id in ${tx(sections)}) as stocks,
+      (select count(*)::int from public.inventory_units where section_id in ${tx(sections)}) as units,
+      (select count(*)::int from public.inventory_section_work where section_id in ${tx(sections)}) as work,
+      (select count(*)::int from public.inventory_section_work w
+        join public.inventory_stocktakes t on t.id = w.stocktake_id and t.confirmed_at is null
+        where w.section_id in ${tx(sections)}) as open_work`;
+  const reasons: string[] = [];
+  const held: string[] = [];
+  if (counts && counts.stocks > 0) held.push(`在庫の行が${counts.stocks}品（0の行も含む）`);
+  if (counts && counts.units > 0) held.push(`1点物が${counts.units}つ`);
+  if (held.length > 0) {
+    reasons.push(
+      `「${name}」には、${held.join('、')}あるので「棚あり」にできません。中の備品を別の場所へ移すか、0の行を消してから変えてください。`,
+    );
+  }
+  if (counts && counts.open_work > 0) {
+    reasons.push(`「${name}」は、棚卸で作業中・済の印があるので「棚あり」にできません。`);
+  }
+  const kinds: string[] = [];
+  for (const id of sections) {
+    const [found] = await tx<
+      { shopping: boolean; discard: boolean; usage: boolean; stocktake: boolean }[]
+    >`
+      select
+        exists (select 1 from public.inventory_shopping
+          where bought_section_id = ${id} or ${id}::uuid = any(bought_cleared_sections)) as shopping,
+        exists (select 1 from public.inventory_discards where section_id = ${id}) as discard,
+        exists (select 1 from public.inventory_usage where effect::text like ${`%${id}%`}) as usage,
+        (exists (select 1 from public.inventory_stocktakes where baseline::text like ${`%${id}%`})
+          or exists (select 1 from public.inventory_section_work w
+            join public.inventory_stocktakes t on t.id = w.stocktake_id and t.confirmed_at is not null
+            where w.section_id = ${id})) as stocktake`;
+    if (found?.shopping) kinds.push('買い足した記録');
+    if (found?.discard) kinds.push('廃棄');
+    if (found?.usage) kinds.push('使った報告');
+    if (found?.stocktake) kinds.push('棚卸');
+  }
+  const unique = [...new Set(kinds)];
+  if (unique.length > 0) {
+    reasons.push(
+      `「${name}」は、過去の記録（${unique.join('・')}）にこの場所が残っているので「棚あり」にできません。`,
+    );
+  }
+  return reasons;
 }
 
 async function createShelf(
@@ -223,14 +322,14 @@ export async function confirmStocktake({ sql, userId, now }: RequestContext, par
   return {};
 }
 
-async function openStocktakeId(tx: Sql): Promise<string> {
+export async function openStocktakeId(tx: Sql): Promise<string> {
   const [open] = await tx<{ id: string }[]>`
     select id from public.inventory_stocktakes where confirmed_at is null`;
   if (!open) throw new AppError('いま作業中の棚卸はありません。');
   return open.id;
 }
 
-/** 区画の鍵を取る。ほかの人が作業中なら断る。動きがなく15分すぎていれば、takeOver で代われる */
+/** 区画の鍵を取る（済の区画も、鍵を取って直せる。済の記録は「済にする」で直した人と時刻に変わる）。ほかの人が作業中なら断る。動きがなく15分すぎていれば、takeOver で代われる */
 export async function lockSection({ sql, userId, now }: RequestContext, params: Params) {
   const sectionId = uuidParam(params, 'sectionId');
   const takeOver = params['takeOver'] === true;
@@ -257,13 +356,12 @@ export async function lockSection({ sql, userId, now }: RequestContext, params: 
       insert into public.inventory_section_work (stocktake_id, section_id, locked_by, active_at)
       values (${stocktakeId}, ${sectionId}, ${actor.id}, ${now})
       on conflict (stocktake_id, section_id) do update
-        set locked_by = excluded.locked_by, active_at = excluded.active_at,
-          done_by = null, done_at = null`;
+        set locked_by = excluded.locked_by, active_at = excluded.active_at`;
   });
   return {};
 }
 
-async function requireLock(
+export async function requireLock(
   tx: Sql,
   stocktakeId: string,
   sectionId: string,
@@ -340,6 +438,7 @@ export async function addItemStock({ sql, userId, now }: RequestContext, params:
     throw new AppError('足す理由を選んでください。');
   }
   const entry = stockEntryParam(params['entry']);
+  const others = othersActionParam(params);
   await inTransaction(sql, async (tx) => {
     const actor = await requireInventoryUser(tx, userId);
     await lockInventory(tx);
@@ -349,6 +448,10 @@ export async function addItemStock({ sql, userId, now }: RequestContext, params:
     await sectionExists(tx, sectionId);
     const { item } = await resolveItem(tx, entry, actor.id, reason, 'confirmed', now);
     await putStock(tx, item, sectionId, entry, 'add');
+    // 残量の物を別の区画に置いて、前の場所は「使い切った」とき。前の場所を「ない」にする（行は残す）
+    if (item.tracking === 'level' && others === 'clear') {
+      await clearOtherLevels(tx, item.id, sectionId);
+    }
     await autoShopping(tx, item.id, now);
   });
   return {};

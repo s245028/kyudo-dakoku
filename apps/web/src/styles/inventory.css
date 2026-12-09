@@ -783,7 +783,7 @@ button.level-item.is-picked.is-level-out {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
+  padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
   background: var(--surface);
 }
 
@@ -1072,7 +1072,7 @@ span.inv-row-main {
   display: none;
   flex: none;
   justify-content: flex-end;
-  width: 96px;
+  min-width: 96px;
 }
 
 .inv-act.is-always {
@@ -1579,7 +1579,7 @@ button.stocktake-cell.is-dim {
     display: grid;
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 16px;
     gap: 8px;
-    padding: 8px 128px 8px 12px;
+    padding: 8px 180px 8px 12px;
     color: var(--sub);
     font-size: 12px;
   }
@@ -1592,6 +1592,7 @@ button.stocktake-cell.is-dim {
 
   .inv-act {
     display: flex;
+    width: 148px;
   }
 
   .inv-state {
@@ -1810,4 +1811,420 @@ button.push-pill.is-level-low {
   .inventory-layout > .inventory-loans {
     grid-column: 1 / -1;
   }
+}
+
+/* 使った報告のあとの知らせ（上に貼りつく） */
+.inventory-notice {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--green);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 12px -4px rgb(20 50 35 / 24%);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.inventory-notice span {
+  min-width: 0;
+}
+
+.inventory-notice button {
+  flex: none;
+}
+
+button.push-pill.is-quiet {
+  background: transparent;
+  color: var(--green);
+}
+
+button.push-pill.is-done {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  opacity: 1;
+}
+
+/* 区画の中の1行の「消す」「数え方を変える」 */
+.section-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 2px;
+}
+
+.inventory-link.is-danger {
+  color: var(--red, #b3261e);
+}
+
+/* 置き場所・棚の1行（名前を変える・消す） */
+.layout-row {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.layout-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.layout-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.layout-edit input {
+  flex: 1;
+  min-width: 140px;
+  margin: 0;
+}
+
+/* よく使う消耗品：見出しの右の「並べ替え」と、いまの並び方の札 */
+.frequent-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.frequent-head .inventory-divider {
+  flex: 1;
+}
+
+.frequent-mode {
+  justify-self: start;
+  margin-bottom: 6px;
+}
+
+.inventory-frequent {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.inventory-frequent > .inv-list,
+.inventory-frequent > .frequent-head {
+  width: 100%;
+}
+
+/* 並べ替え中 */
+.frequent-sorter {
+  display: grid;
+  gap: var(--stack-gap);
+}
+
+.frequent-band {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius-small);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  font-size: 13px;
+}
+
+.sorter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 4px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--surface);
+}
+
+.sorter-row.is-dragging {
+  background: var(--green-soft);
+  box-shadow: var(--shadow-2);
+}
+
+button.sorter-handle {
+  flex: none;
+  width: 32px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+  font-size: 16px;
+  letter-spacing: -2px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sorter-no {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sorter-no.is-more {
+  background: var(--surface-sunken);
+  color: var(--sub);
+}
+
+.sorter-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.sorter-moves {
+  display: grid;
+  flex: none;
+  gap: 2px;
+}
+
+button.sorter-step,
+button.sorter-remove {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--green);
+  font-size: 11px;
+  line-height: 1;
+}
+
+button.sorter-step {
+  width: 32px;
+  height: 22px;
+}
+
+button.sorter-step:disabled {
+  color: var(--control-line);
+}
+
+button.sorter-remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border-color: var(--red);
+  color: var(--red);
+  font-size: 14px;
+}
+
+.sorter-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sorter-mode .switch {
+  flex: 1;
+}
+
+.sorter-actions {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.sorter-actions > button:first-child {
+  width: 100%;
+}
+
+/* 使った報告が10件たまったときの知らせ */
+.frequent-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+}
+
+.frequent-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.frequent-preview {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frequent-preview li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.frequent-preview li .inv-sub {
+  margin-left: auto;
+}
+
+.frequent-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.frequent-card-actions button {
+  margin: 0;
+}
+
+/* 備品のくわしい画面の「副務だけ」の枠 */
+.inventory-manager-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--control-line);
+  border-radius: var(--radius);
+}
+
+.inventory-manager-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inventory-manager-actions button {
+  margin: 0;
+}
+
+button.secondary.is-danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* 備品の登録：行ごとの「…」とそのメニュー */
+.item-row {
+  display: grid;
+  border-bottom: 1px solid var(--divider);
+}
+
+.item-row-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.item-row-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+button.item-more {
+  flex: none;
+  width: 44px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+button.item-more.is-open {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.item-menu {
+  display: grid;
+  margin: 0 12px 10px;
+  padding: 4px 0;
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.item-menu > button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.item-menu > button.is-danger {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.item-menu > button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.item-menu > p {
+  margin: 0;
+  padding: 6px 14px 8px;
+}
+
+.item-menu > .inv-sub,
+.item-menu > .section-tools {
+  padding: 6px 14px;
+}
+
+/* 置く場所の選び方：決まった場所の1行と、札の小さな添え書き */
+.picker-current {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.picker-current strong {
+  color: var(--ink);
+}
+
+button.chip .chip-note {
+  margin-left: 6px;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+button.chip.is-picked .chip-note {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* 別の場所にも在庫があるときの確かめ */
+.elsewhere-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+
+.elsewhere-actions button {
+  margin: 0;
+}
+
+.elsewhere-actions .inventory-link {
+  justify-self: center;
 }

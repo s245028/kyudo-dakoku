@@ -11,6 +11,7 @@ import {
   type CountEffect,
   type DiscardReason,
   type LevelEffect,
+  type StockLevel,
   type UsageLevel,
 } from '../../../../packages/core/src/index.ts';
 import {
@@ -24,10 +25,13 @@ import { AppError } from '../errors.ts';
 import { stringParam, uuidParam, type Params } from '../params.ts';
 import {
   autoShopping,
+  clearOtherLevels,
   intParam,
   itemById,
   lockInventory,
   noteParam,
+  othersActionParam,
+  putStock,
   sectionExists,
   textParam,
 } from './inventory-store.ts';
@@ -91,7 +95,7 @@ export async function returnUnit({ sql, userId, now }: RequestContext, params: P
 export async function reportUsage({ sql, userId, now }: RequestContext, params: Params) {
   const itemId = uuidParam(params, 'itemId');
   const today = toPracticeDate(now);
-  await inTransaction(sql, async (tx) => {
+  const usageId = await inTransaction(sql, async (tx) => {
     const memberId = memberOnly(await requireInventoryUser(tx, userId));
     await lockInventory(tx);
     const item = await itemById(tx, itemId);
@@ -119,6 +123,9 @@ export async function reportUsage({ sql, userId, now }: RequestContext, params: 
         select section_id as "sectionId", level from public.inventory_stocks
         where item_id = ${itemId} and level is not null`;
       const plan = planLevelUsage(stocks, reported);
+      if (stocks.length > 0 && plan.effect.length === 0) {
+        throw new AppError('もう、その残量か、それより少なくなっています。');
+      }
       effect = plan.effect;
       for (const part of plan.effect) {
         await tx`update public.inventory_stocks set level = ${reported}
@@ -127,12 +134,14 @@ export async function reportUsage({ sql, userId, now }: RequestContext, params: 
     } else {
       throw new AppError('1点ずつ管理する備品は、借りるで使います。');
     }
-    await tx`insert into public.inventory_usage
+    const [usage] = await tx<{ id: string }[]>`insert into public.inventory_usage
       (item_id, member_id, used_at, practice_date, qty, level, effect)
-      values (${itemId}, ${memberId}, ${now}, ${today}, ${qty}, ${level}, ${tx.json(effect)})`;
+      values (${itemId}, ${memberId}, ${now}, ${today}, ${qty}, ${level}, ${tx.json(effect)})
+      returning id`;
     await autoShopping(tx, itemId, now);
+    return usage?.id ?? null;
   });
-  return {};
+  return { usageId };
 }
 
 /** 使った報告の取り消し。その日のうちの、本人だけ。減らした分は元に戻す */
@@ -199,29 +208,69 @@ export async function addShopping({ sql, userId, now }: RequestContext, params: 
   return {};
 }
 
-/** 「買った」は副務だけ。どれくらい・置いた区画・メモを残す。記録は消さない */
+/**
+ * 「買った」は副務と管理者だけ。記録（どれくらい・置いた場所・メモ）を残すのに加えて、登録している備品は在庫にも足す。
+ * 個数の物は選んだ区画の数に足し、残量の物は選んだ区画を「ある」にし（数は聞かない）、1点物は番号を続けて振る。
+ * 別の区画の「使い切った」（others: 'clear'）は残量の物だけ。登録していない物は記録だけで、在庫には入らない。
+ * 記録と在庫は同じトランザクションで書く（どちらかが失敗したら両方取り消す）
+ */
 export async function markBought({ sql, userId, now }: RequestContext, params: Params) {
   const id = uuidParam(params, 'id');
   const amount = textParam(params, 'amount', PURCHASE_AMOUNT_MAX);
   const memo = noteParam(params, 'memo');
   const sectionId = typeof params['sectionId'] === 'string' ? uuidParam(params, 'sectionId') : null;
+  const others = othersActionParam(params);
   await inTransaction(sql, async (tx) => {
     const actor = await requireInventoryManager(tx, userId);
     await lockInventory(tx);
+    const [row] = await tx<{ item_id: string | null }[]>`
+      select item_id from public.inventory_shopping where id = ${id} and bought_at is null`;
+    if (!row) throw new AppError('すでに「買った」になっています。');
     if (sectionId) await sectionExists(tx, sectionId);
-    const rows = await tx`
+    let cleared: string[] = [];
+    if (row.item_id) {
+      if (!sectionId) throw new AppError('置いた場所を選んでください。');
+      const item = await itemById(tx, row.item_id);
+      const qty = intParam(params, 'qty', 1, 99999);
+      if (item.tracking !== 'level' && qty === null)
+        throw new AppError('買った数を入れてください。');
+      await putStock(
+        tx,
+        item,
+        sectionId,
+        {
+          itemId: item.id,
+          name: item.name,
+          tracking: item.tracking,
+          category: '',
+          unit: '',
+          threshold: null,
+          qty: item.tracking === 'count' ? qty : null,
+          level: item.tracking === 'level' ? 'ok' : null,
+          count: item.tracking === 'single' ? qty : null,
+          unitNos: null,
+        },
+        'add',
+      );
+      if (item.tracking === 'level' && others === 'clear') {
+        cleared = await clearOtherLevels(tx, item.id, sectionId);
+      }
+    }
+    await tx`
       update public.inventory_shopping
       set bought_at = ${now}, bought_by = ${actor.id}, bought_amount = ${amount},
-        bought_section_id = ${sectionId}, bought_memo = ${memo}
-      where id = ${id} and bought_at is null returning id`;
-    if (rows.length === 0) throw new AppError('すでに「買った」になっています。');
+        bought_section_id = ${sectionId}, bought_memo = ${memo},
+        bought_cleared_sections = ${cleared}::uuid[]
+      where id = ${id}`;
+    // まだ目安を下回っていれば（買った数が少なかったなど）、またリストに入る
+    if (row.item_id) await autoShopping(tx, row.item_id, now);
   });
   return {};
 }
 
 // ---- 廃棄と戻す ----
 
-/** 廃棄は副務と管理者。1点物の1つか、数の物の数を、理由つきで外す。履歴は消えず、戻せる */
+/** 廃棄は副務と管理者。1点物の1つか、数の物の数か、残量の物の区画の分を、理由つきで外す。履歴は消えず、戻せる */
 export async function discard({ sql, userId, now }: RequestContext, params: Params) {
   const reason = stringParam(params, 'reason') as DiscardReason;
   if (!(DISCARD_REASONS as readonly string[]).includes(reason)) {
@@ -248,17 +297,32 @@ export async function discard({ sql, userId, now }: RequestContext, params: Para
     } else {
       itemId = uuidParam(params, 'itemId');
       const sectionId = uuidParam(params, 'sectionId');
-      const qty = intParam(params, 'qty', 1, 99999);
-      if (qty === null) throw new AppError('数を入れてください。');
       const item = await itemById(tx, itemId);
-      if (item.tracking !== 'count') throw new AppError('数で管理する備品だけ、数で廃棄できます。');
-      const rows = await tx`
-        update public.inventory_stocks set qty = qty - ${qty}
-        where item_id = ${itemId} and section_id = ${sectionId} and qty >= ${qty} returning item_id`;
-      if (rows.length === 0) throw new AppError('その区画の数が足りません。');
-      await tx`insert into public.inventory_discards
-        (item_id, section_id, qty, reason, note, discarded_by, discarded_at)
-        values (${itemId}, ${sectionId}, ${qty}, ${reason}, ${note}, ${actor.id}, ${now})`;
+      if (item.tracking === 'level') {
+        // 残量の物は、その区画の分をまるごと外す。そのときの残量を覚えておき、戻すときに同じ残量で戻す
+        const [stock] = await tx<{ level: string | null }[]>`
+          select level from public.inventory_stocks
+          where item_id = ${itemId} and section_id = ${sectionId}`;
+        if (!stock) throw new AppError('その区画には、この備品がありません。');
+        await tx`delete from public.inventory_stocks
+          where item_id = ${itemId} and section_id = ${sectionId}`;
+        await tx`insert into public.inventory_discards
+          (item_id, section_id, level, reason, note, discarded_by, discarded_at)
+          values (${itemId}, ${sectionId}, ${stock.level ?? 'ok'}, ${reason}, ${note}, ${actor.id}, ${now})`;
+      } else {
+        const qty = intParam(params, 'qty', 1, 99999);
+        if (qty === null) throw new AppError('数を入れてください。');
+        if (item.tracking !== 'count') {
+          throw new AppError('1点ずつの物は、どれかを選んで廃棄してください。');
+        }
+        const rows = await tx`
+          update public.inventory_stocks set qty = qty - ${qty}
+          where item_id = ${itemId} and section_id = ${sectionId} and qty >= ${qty} returning item_id`;
+        if (rows.length === 0) throw new AppError('その区画の数が足りません。');
+        await tx`insert into public.inventory_discards
+          (item_id, section_id, qty, reason, note, discarded_by, discarded_at)
+          values (${itemId}, ${sectionId}, ${qty}, ${reason}, ${note}, ${actor.id}, ${now})`;
+      }
     }
     if (params['addToShopping'] === true) {
       const [open] = await tx`
@@ -268,7 +332,20 @@ export async function discard({ sql, userId, now }: RequestContext, params: Para
           values (${itemId}, ${actor.id}, ${now})`;
       }
     }
-    await autoShopping(tx, itemId, now);
+    const [rest] = await tx`select 1 from public.inventory_stocks where item_id = ${itemId}`;
+    const [item] = await tx<{ tracking: string }[]>`
+      select tracking from public.inventory_items where id = ${itemId}`;
+    if (item?.tracking === 'level' && !rest) {
+      // 残量の物の、最後の区画を廃棄した。どこにも残っていないので「ない」と同じに扱い、買い出しへ
+      const [open] = await tx`
+        select 1 from public.inventory_shopping where item_id = ${itemId} and bought_at is null`;
+      if (!open) {
+        await tx`insert into public.inventory_shopping (item_id, auto, added_at)
+          values (${itemId}, true, ${now})`;
+      }
+    } else {
+      await autoShopping(tx, itemId, now);
+    }
   });
   return {};
 }
@@ -284,13 +361,18 @@ export async function restoreDiscard({ sql, userId, now }: RequestContext, param
         unit_id: string | null;
         section_id: string | null;
         qty: number | null;
+        level: StockLevel | null;
         restored_at: Date | null;
       }[]
-    >`select item_id, unit_id, section_id, qty, restored_at
+    >`select item_id, unit_id, section_id, qty, level, restored_at
       from public.inventory_discards where id = ${id}`;
     if (!row || row.restored_at) throw new AppError('すでに戻されています。');
     if (row.unit_id) {
       await tx`update public.inventory_units set status = 'present' where id = ${row.unit_id}`;
+    } else if (row.section_id && row.level) {
+      await tx`insert into public.inventory_stocks (item_id, section_id, level)
+        values (${row.item_id}, ${row.section_id}, ${row.level})
+        on conflict (item_id, section_id) do update set level = excluded.level`;
     } else if (row.section_id && row.qty) {
       await tx`insert into public.inventory_stocks (item_id, section_id, qty)
         values (${row.item_id}, ${row.section_id}, ${row.qty})

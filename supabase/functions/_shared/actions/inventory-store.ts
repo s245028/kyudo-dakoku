@@ -337,3 +337,40 @@ export async function autoShopping(tx: Sql, itemId: string, now: Date): Promise<
     values (${itemId}, true, ${now})`;
   return true;
 }
+
+/** 置く区画の指定のうち、ほかの区画の扱い。keep は残す、clear は「使い切った」（残量の物の前の場所を「ない」にする） */
+export function othersActionParam(params: Params): 'keep' | 'clear' {
+  const value = params['others'];
+  if (value === undefined || value === null || value === 'keep') return 'keep';
+  if (value === 'clear') return 'clear';
+  throw new AppError('前の場所の扱いが正しくありません。');
+}
+
+/**
+ * 残量の物を別の区画に置いたとき、前の場所（ある・少ない）を「使い切った」として「ない」にする。
+ * 行は消さない（次に買うときの初期値に使い、画面は表示だけ隠す）。棚卸で鍵のかかった区画は変えない。
+ * 「ない」にした区画の id を返す
+ */
+export async function clearOtherLevels(
+  tx: Sql,
+  itemId: string,
+  keepSectionId: string,
+): Promise<string[]> {
+  const rows = await tx<{ section_id: string }[]>`
+    select section_id from public.inventory_stocks
+    where item_id = ${itemId} and section_id <> ${keepSectionId} and level in ('ok', 'low')`;
+  const ids = rows.map((row) => row.section_id);
+  if (ids.length === 0) return [];
+  const [locked] = await tx`
+    select 1 from public.inventory_section_work w
+    join public.inventory_stocktakes t on t.id = w.stocktake_id and t.confirmed_at is null
+    where w.section_id in ${tx(ids)} and w.locked_by is not null`;
+  if (locked) {
+    throw new AppError(
+      '前の場所が棚卸で作業中なので、「ない」にできません。作業が終わってからにしてください。',
+    );
+  }
+  await tx`update public.inventory_stocks set level = 'out'
+    where item_id = ${itemId} and section_id in ${tx(ids)}`;
+  return ids;
+}

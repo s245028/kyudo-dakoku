@@ -13,7 +13,7 @@ import { useRemote } from '../../lib/useRemote.ts';
 import { PageHead } from './PageHead.tsx';
 import { SectionEditor } from './SectionEditor.tsx';
 import { SegSwitch } from './SegSwitch.tsx';
-import { dateWithWeekday } from './inventoryView.ts';
+import { dateWithWeekday, shortDate } from './inventoryView.ts';
 import { useInventory, useInventoryAction } from './useInventory.ts';
 
 type Cell = 'idle' | 'done' | 'mine' | 'busy' | 'stale' | 'provisional';
@@ -107,6 +107,7 @@ export function StocktakeSection({ onBack, backLabel }: { onBack: () => void; ba
 
   if (target) {
     const state = cellOf(target);
+    const doneAt = snapshot.work.find((entry) => entry.sectionId === target.id)?.doneAt ?? null;
     // 次の区画は、一覧に出ている順（場所 → 棚 → 番号）で、まだ手をつけていないもの
     const order = snapshot.places.flatMap((place) =>
       place.hasShelves
@@ -129,7 +130,8 @@ export function StocktakeSection({ onBack, backLabel }: { onBack: () => void; ba
         baseline={baseline}
         section={target}
         title={nameOf(target)}
-        readOnly={state === 'busy' || state === 'done'}
+        readOnly={state === 'busy'}
+        doneNote={doneAt && state !== 'busy' ? shortDate(doneAt) : null}
         sending={sending}
         problem={problem}
         act={act}
