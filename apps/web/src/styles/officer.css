@@ -172,21 +172,20 @@ button.pending-item {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drawer {
-    transform: none;
-    opacity: 0;
-    transition: opacity var(--motion-base) linear;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .drawer {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
 
-  .drawer-layer.is-open .drawer {
-    opacity: 1;
-  }
+:where(:root.lite-reduce) .drawer-layer.is-open .drawer {
+  opacity: 1;
+}
 
-  .drawer-pages,
-  .drawer-second {
-    transition: none;
-  }
+:where(:root.lite-reduce) .drawer-pages,
+:where(:root.lite-reduce) .drawer-second {
+  transition: none;
 }
 
 .drawer h2 {

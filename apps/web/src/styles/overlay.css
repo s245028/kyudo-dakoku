@@ -74,14 +74,13 @@ button.drawer-shade:active:not(:disabled) {
   transform: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sheet {
-    transform: none;
-    opacity: 0;
-    transition: opacity var(--motion-base) linear;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .sheet {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
 
-  .sheet-backdrop.is-open .sheet {
-    opacity: 1;
-  }
+:where(:root.lite-reduce) .sheet-backdrop.is-open .sheet {
+  opacity: 1;
 }

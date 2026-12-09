@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { MOTION_MS, motionMs, prefersReducedMotion } from '../lib/motion.ts';
+import { MOTION_MS, motionMs, reducedMotion } from '../lib/motion.ts';
 import {
   blockedByHorizontalScroll,
   decideAxis,
@@ -66,7 +66,7 @@ export function SwipePager({
     const before = shownIndex.current;
     shownIndex.current = index;
     if (!el || before === null || before === index) return;
-    if (entry === 'none' || prefersReducedMotion()) {
+    if (entry === 'none' || reducedMotion()) {
       el.classList.add('is-held');
       el.style.transform = '';
       void el.getBoundingClientRect();
@@ -131,7 +131,7 @@ export function SwipePager({
       }
       if (g.axis !== 'horizontal') return;
       g.dx = dx;
-      if (prefersReducedMotion()) return;
+      if (reducedMotion()) return;
       const state = live.current;
       el.classList.add('is-held');
       el.style.transform = `translateX(${dragOffset(dx, state.canPrev, state.canNext)}px)`;
@@ -154,7 +154,7 @@ export function SwipePager({
         return;
       }
       const step = decision === 'next' ? 1 : -1;
-      if (prefersReducedMotion()) {
+      if (reducedMotion()) {
         state.onStep(step);
         return;
       }

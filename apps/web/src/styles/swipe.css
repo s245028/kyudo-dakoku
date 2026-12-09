@@ -18,8 +18,7 @@
   transition: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .swipe-face {
-    transition: none;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .swipe-face {
+  transition: none;
 }

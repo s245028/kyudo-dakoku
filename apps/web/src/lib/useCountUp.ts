@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MOTION_MS, prefersReducedMotion } from './motion.ts';
+import { MOTION_MS, reducedMotion } from './motion.ts';
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -8,12 +8,12 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * 動きが要らない人には、はじめから目標の数を返す
  */
 export function useCountUp(target: number, durationMs: number = MOTION_MS.reward): number {
-  const [shown, setShown] = useState(() => (prefersReducedMotion() ? target : 0));
+  const [shown, setShown] = useState(() => (reducedMotion() ? target : 0));
   const played = useRef(false);
 
   useEffect(() => {
     let frame = 0;
-    if (played.current || prefersReducedMotion() || target === 0) {
+    if (played.current || reducedMotion() || target === 0) {
       frame = requestAnimationFrame(() => setShown(target));
       return () => cancelAnimationFrame(frame);
     }

@@ -582,14 +582,13 @@ button.text-button {
   font-size: 13px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .day-summary {
-    animation: none;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) .day-summary {
+  animation: none;
+}
 
-  .summary-tag {
-    transition: none;
-  }
+:where(:root.lite-reduce) .summary-tag {
+  transition: none;
 }
 
 button.import-button + .summary-card {

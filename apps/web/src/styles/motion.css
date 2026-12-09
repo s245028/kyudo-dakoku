@@ -350,53 +350,52 @@ body[data-sending] button[data-pressed]:disabled::after {
 }
 
 /* ---- 視差効果を減らす ---- */
-@media (prefers-reduced-motion: reduce) {
-  button:active:not(:disabled),
-  .cal-cell:active {
-    transform: none;
-  }
+/* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
+:where(:root.lite-reduce) button:active:not(:disabled),
+:where(:root.lite-reduce) .cal-cell:active {
+  transform: none;
+}
 
-  .slide-in-right,
-  .slide-in-left,
-  .pop-in {
-    animation-name: fade-in;
-  }
+:where(:root.lite-reduce) .slide-in-right,
+:where(:root.lite-reduce) .slide-in-left,
+:where(:root.lite-reduce) .pop-in {
+  animation-name: fade-in;
+}
 
-  .jump,
-  .shake,
-  .form-error:not(:empty),
-  .draw,
-  .grow-up,
-  .grow-right,
-  .done-check path,
-  .skeleton-item {
-    animation: none;
-  }
+:where(:root.lite-reduce) .jump,
+:where(:root.lite-reduce) .shake,
+:where(:root.lite-reduce) .form-error:not(:empty),
+:where(:root.lite-reduce) .draw,
+:where(:root.lite-reduce) .grow-up,
+:where(:root.lite-reduce) .grow-right,
+:where(:root.lite-reduce) .done-check path,
+:where(:root.lite-reduce) .skeleton-item {
+  animation: none;
+}
 
-  /* 動かさず、待ってから一度に出す */
-  .skeleton {
-    animation-duration: 0.01s;
-  }
+/* 動かさず、待ってから一度に出す */
+:where(:root.lite-reduce) .skeleton {
+  animation-duration: 0.01s;
+}
 
-  .collapse {
-    transition: opacity var(--motion-base) linear;
-  }
+:where(:root.lite-reduce) .collapse {
+  transition: opacity var(--motion-base) linear;
+}
 
-  .slide-screen {
-    transform: none;
-    opacity: 0;
-    transition: opacity var(--motion-base) linear;
-  }
+:where(:root.lite-reduce) .slide-screen {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
 
-  .slide-screen.is-open {
-    opacity: 1;
-  }
+:where(:root.lite-reduce) .slide-screen.is-open {
+  opacity: 1;
+}
 
-  .done-check path {
-    stroke-dasharray: none;
-  }
+:where(:root.lite-reduce) .done-check path {
+  stroke-dasharray: none;
+}
 
-  body[data-sending] button[data-pressed]:disabled::after {
-    animation: none;
-  }
+:where(:root.lite-reduce) body[data-sending] button[data-pressed]:disabled::after {
+  animation: none;
 }
