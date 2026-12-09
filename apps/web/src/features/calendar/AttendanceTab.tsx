@@ -8,6 +8,8 @@ import {
   type Month,
 } from '@kyudo/core';
 import { useCallback, useState } from 'react';
+import { SwipePager } from '../../components/SwipePager.tsx';
+import { monthNumber } from '../../lib/faceOrder.ts';
 import { MOTION_MS } from '../../lib/motion.ts';
 import { loadFirstRecordDate, loadMonthRecords } from '../../lib/calendarQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
@@ -165,20 +167,28 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
             <p className="form-error" role="alert">
               {records.error}
             </p>
-            {loaded ? (
-              <div key={month} className={slideClass}>
-                <MonthCalendar
-                  days={days}
-                  weekStart={weekStart}
-                  popDate={popDate}
-                  onSelect={(date) =>
-                    setSheet((previous) => ({ date, id: (previous?.id ?? 0) + 1, open: true }))
-                  }
-                />
-              </div>
-            ) : (
-              !records.error && <Skeleton shape="blocks" count={3} />
-            )}
+            <SwipePager
+              index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
+              canPrev={month > bounds.first}
+              canNext={month < bounds.last}
+              entry="none"
+              onStep={moveMonth}
+            >
+              {loaded ? (
+                <div key={month} className={slideClass}>
+                  <MonthCalendar
+                    days={days}
+                    weekStart={weekStart}
+                    popDate={popDate}
+                    onSelect={(date) =>
+                      setSheet((previous) => ({ date, id: (previous?.id ?? 0) + 1, open: true }))
+                    }
+                  />
+                </div>
+              ) : (
+                !records.error && <Skeleton shape="blocks" count={3} />
+              )}
+            </SwipePager>
             <CalendarLegend />
           </div>
           {wide && member.approved && (
