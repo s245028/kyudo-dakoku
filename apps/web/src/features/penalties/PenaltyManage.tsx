@@ -13,6 +13,7 @@ import { loadPenaltyTypes, loadRecentTaskContents, loadRoster } from '../../lib/
 import { useAction } from '../../lib/useAction.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
+import { SwipePager } from '../../components/SwipePager.tsx';
 import { AddPenaltyForm } from './AddPenaltyForm.tsx';
 import { AssignSheet } from './AssignSheet.tsx';
 import type { PenaltyOperations, PenaltyViewer } from './operations.ts';
@@ -126,65 +127,80 @@ export function PenaltyManage({
             if (next === 'history') setHistoryOpened(true);
           }}
         />
-        {view === 'now' && (
-          <>
-            {totals ? (
-              <dl className="penalty-totals">
-                <div className="penalty-total">
-                  <dd>{totals.unassigned}</dd>
-                  <dt>やること未定</dt>
-                </div>
-                <div className="penalty-total">
-                  <dd>{totals.openTasks}</dd>
-                  <dt>消化待ち</dt>
-                </div>
-                <div
-                  className={
-                    totals.doublingPeople > 0 ? 'penalty-total penalty-total-red' : 'penalty-total'
-                  }
-                >
-                  <dd>{totals.doublingPeople}人</dd>
-                  <dt>明日2倍</dt>
-                </div>
-              </dl>
-            ) : (
-              !error && <Skeleton shape="rows" />
-            )}
-            {cards?.length === 0 && <p className="list empty">いま罰がある人はいません</p>}
-            {cards && cards.length > 0 && (
-              <ul className="penalty-cards">
-                {cards.map((card) => (
-                  <PenaltyCardView
-                    key={card.memberId}
-                    card={card}
-                    viewer={viewer}
-                    operations={operations}
-                    today={today}
-                    doublingDays={doublingDays}
-                    onAssign={(penalty) => setAssigningId(penalty.id)}
-                    onHistory={() => openPerson({ memberId: card.memberId, focusId: null })}
-                  />
-                ))}
-              </ul>
-            )}
-            <p className="hint">
-              人ごとに古い順。名前を押すと開きます。証拠の画像を確認したら「✓
-              消化」を2回押します。残っている罰は{doublingDays}日ごとに2倍。
-            </p>
-          </>
-        )}
       </div>
-      {historyOpened && (
-        <div hidden={view !== 'history' && person === null}>
-          <PenaltyHistory
-            today={today}
-            doublingDays={doublingDays}
-            person={person}
-            onOpenPerson={openPerson}
-            onBack={() => setPerson(null)}
-          />
+      <SwipePager
+        index={view === 'now' ? 0 : 1}
+        canPrev={view === 'history'}
+        canNext={view === 'now'}
+        enabled={person === null}
+        onStep={(step) => {
+          setView(step === 1 ? 'history' : 'now');
+          if (step === 1) setHistoryOpened(true);
+        }}
+      >
+        <div hidden={person !== null}>
+          {view === 'now' && (
+            <>
+              {totals ? (
+                <dl className="penalty-totals">
+                  <div className="penalty-total">
+                    <dd>{totals.unassigned}</dd>
+                    <dt>やること未定</dt>
+                  </div>
+                  <div className="penalty-total">
+                    <dd>{totals.openTasks}</dd>
+                    <dt>消化待ち</dt>
+                  </div>
+                  <div
+                    className={
+                      totals.doublingPeople > 0
+                        ? 'penalty-total penalty-total-red'
+                        : 'penalty-total'
+                    }
+                  >
+                    <dd>{totals.doublingPeople}人</dd>
+                    <dt>明日2倍</dt>
+                  </div>
+                </dl>
+              ) : (
+                !error && <Skeleton shape="rows" />
+              )}
+              {cards?.length === 0 && <p className="list empty">いま罰がある人はいません</p>}
+              {cards && cards.length > 0 && (
+                <ul className="penalty-cards">
+                  {cards.map((card) => (
+                    <PenaltyCardView
+                      key={card.memberId}
+                      card={card}
+                      viewer={viewer}
+                      operations={operations}
+                      today={today}
+                      doublingDays={doublingDays}
+                      onAssign={(penalty) => setAssigningId(penalty.id)}
+                      onHistory={() => openPerson({ memberId: card.memberId, focusId: null })}
+                    />
+                  ))}
+                </ul>
+              )}
+              <p className="hint">
+                人ごとに古い順。名前を押すと開きます。証拠の画像を確認したら「✓
+                消化」を2回押します。残っている罰は{doublingDays}日ごとに2倍。
+              </p>
+            </>
+          )}
         </div>
-      )}
+        {historyOpened && (
+          <div hidden={view !== 'history' && person === null}>
+            <PenaltyHistory
+              today={today}
+              doublingDays={doublingDays}
+              person={person}
+              onOpenPerson={openPerson}
+              onBack={() => setPerson(null)}
+            />
+          </div>
+        )}
+      </SwipePager>
       <AssignSheet
         penalty={assigning}
         suggestions={data?.suggestions ?? []}
