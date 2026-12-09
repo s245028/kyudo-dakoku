@@ -125,9 +125,13 @@ describe('札が外れるとき', () => {
           values (extract(dow from (now() at time zone 'Asia/Tokyo')), 'all', 'whole', '00:00', '00:00')
           returning id`;
     try {
-      // 開始は10分前（置いた札は1時間前、あとに置いた札はいま）
+      // 開始は10分前（置いた札は1時間前、あとに置いた札はいま）。
+      // 日本時間の0時10分より前は、10分前が前の日の23時台になり「開始はまだ先」と読まれるので、0時にする
       await sql`update public.practice_rules
-        set start_time = ((now() at time zone 'Asia/Tokyo') - interval '10 minutes')::time
+        set start_time = case
+          when (now() at time zone 'Asia/Tokyo')::time < time '00:10' then time '00:00'
+          else ((now() at time zone 'Asia/Tokyo') - interval '10 minutes')::time
+        end
         where weekday = extract(dow from (now() at time zone 'Asia/Tokyo'))`;
       const late = await here();
       await enter(late);
