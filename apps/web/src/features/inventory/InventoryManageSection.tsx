@@ -167,6 +167,95 @@ function MenuRow({
   );
 }
 
+type DiffRowData = ReturnType<typeof stocktakeDiff>[number];
+
+/** 確定前の一覧の見出し。買い出しリストへ入る物と見つからない物は、はじめから開く */
+const DIFF_GROUPS = [
+  {
+    id: 'shopping',
+    title: '買い出しリストへ',
+    openAtFirst: true,
+    match: (row: DiffRowData) => row.kind !== 'missing' && row.toShopping,
+  },
+  {
+    id: 'missing',
+    title: '見つからない',
+    openAtFirst: true,
+    match: (row: DiffRowData) => row.kind === 'missing',
+  },
+  {
+    id: 'changed',
+    title: '数が変わった',
+    openAtFirst: false,
+    match: (row: DiffRowData) => row.kind === 'changed' && !row.toShopping,
+  },
+  {
+    id: 'added',
+    title: '新しく足した',
+    openAtFirst: false,
+    match: (row: DiffRowData) => row.kind === 'added' && !row.toShopping,
+  },
+] as const;
+
+function DiffGroup({
+  group,
+  rows,
+  labels,
+}: {
+  group: (typeof DIFF_GROUPS)[number];
+  rows: DiffRowData[];
+  labels: Map<string, string>;
+}) {
+  const [open, setOpen] = useState<boolean>(group.openAtFirst);
+  const empty = rows.length === 0;
+  return (
+    <section className={empty ? 'diff-group is-empty' : 'diff-group'}>
+      <button
+        type="button"
+        className="diff-group-head"
+        aria-expanded={open && !empty}
+        disabled={empty}
+        onClick={() => setOpen(!open)}
+      >
+        <span>{group.title}</span>
+        <span className="diff-group-count">{rows.length}件</span>
+        {!empty && <span aria-hidden="true">{open ? '▲' : '▼'}</span>}
+      </button>
+      {open && !empty && (
+        <ul className="inv-list inventory-diff">
+          <li className="inv-table-head" aria-hidden="true">
+            <span>備品</span>
+            <span>場所 &gt; 棚</span>
+            <span>前回</span>
+            <span>今回（仮）</span>
+            <span>確定すると</span>
+          </li>
+          {rows.map((row) => (
+            <li key={row.key} className="inv-row inv-diff-row">
+              <span className="inv-name">
+                <strong>{row.name}</strong>
+                {row.unitNo !== null && <UnitNo no={row.unitNo} />}
+              </span>
+              <span className="inv-where">{row.sectionId ? labels.get(row.sectionId) : ''}</span>
+              <span className="inv-prev">{row.before === '' ? '－' : row.before}</span>
+              <span className="inv-now">{row.kind === 'missing' ? 'ない' : row.after}</span>
+              <span className="inv-state">
+                {row.kind === 'missing' ? (
+                  <span className="inventory-badge">見つからない（印を残す）</span>
+                ) : row.toShopping ? (
+                  <span className="inventory-badge is-yellow">買い出しリストへ</span>
+                ) : row.kind === 'added' ? (
+                  <span className="inventory-badge is-green">新しく足した</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function StocktakePanel({
   snapshot,
   baseline,
@@ -211,9 +300,7 @@ function StocktakePanel({
         </>
       ) : (
         <>
-          <p className="inventory-progress">
-            <strong>{done}</strong> / {total} 済・入れた人 {people.size}人
-          </p>
+          <p className="inventory-progress">入れた人 {people.size}人</p>
           <ul className="inventory-list">
             {snapshot.work
               .filter((entry) => entry.lockedBy)
@@ -228,73 +315,53 @@ function StocktakePanel({
               ? `前回と違う物 ${diff.length}件`
               : `登録した物 ${diff.length}件`}
           </h4>
-          {diff.length === 0 ? (
-            <p className="inventory-empty">違う物はありません。</p>
-          ) : (
-            <ul className="inv-list inventory-diff">
-              <li className="inv-table-head" aria-hidden="true">
-                <span>備品</span>
-                <span>場所 &gt; 棚</span>
-                <span>前回</span>
-                <span>今回（仮）</span>
-                <span>確定すると</span>
-              </li>
-              {diff.map((row) => (
-                <li key={row.key} className="inv-row inv-diff-row">
-                  <span className="inv-name">
-                    <strong>{row.name}</strong>
-                    {row.unitNo !== null && <UnitNo no={row.unitNo} />}
-                  </span>
-                  <span className="inv-where">
-                    {row.sectionId ? labels.get(row.sectionId) : ''}
-                  </span>
-                  <span className="inv-prev">{row.before === '' ? '－' : row.before}</span>
-                  <span className="inv-now">{row.kind === 'missing' ? 'ない' : row.after}</span>
-                  <span className="inv-state">
-                    {row.kind === 'missing' ? (
-                      <span className="inventory-badge">見つからない（印を残す）</span>
-                    ) : row.toShopping ? (
-                      <span className="inventory-badge is-yellow">買い出しリストへ</span>
-                    ) : row.kind === 'added' ? (
-                      <span className="inventory-badge is-green">新しく足した</span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {diff.length === 0 && <p className="inventory-empty">違う物はありません。</p>}
+          {DIFF_GROUPS.map((group) => (
+            <DiffGroup
+              key={group.id}
+              group={group}
+              rows={diff.filter(group.match)}
+              labels={labels}
+            />
+          ))}
           <button type="button" className="secondary" onClick={onOpenStocktake}>
             区画ごとの入力を見る ›
           </button>
-          {confirming ? (
-            <div className="inventory-confirm" role="alertdialog" aria-label="棚卸の確定の確認">
-              <p>
-                {done === total
-                  ? '棚卸を確定します。よいですか'
-                  : `まだの区画が${total - done}あります。それでも確定しますか`}
-              </p>
-              <div className="inventory-confirm-actions">
-                <button type="button" className="secondary" onClick={() => setConfirming(false)}>
-                  やめる
-                </button>
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() =>
-                    void act('inventory-stocktake-confirm', { force: done !== total }, () =>
-                      setConfirming(false),
-                    )
-                  }
-                >
-                  確定する
-                </button>
+          <div className="stocktake-bar">
+            <p className="inventory-progress">
+              <strong>{done}</strong> / {total} 区画 済
+              {total - done > 0 && `・まだ${total - done}区画`}
+            </p>
+            {confirming ? (
+              <div className="inventory-confirm" role="alertdialog" aria-label="棚卸の確定の確認">
+                <p>
+                  {done === total
+                    ? '棚卸を確定します。よいですか'
+                    : `まだの区画が${total - done}あります。それでも確定しますか`}
+                </p>
+                <div className="inventory-confirm-actions">
+                  <button type="button" className="secondary" onClick={() => setConfirming(false)}>
+                    やめる
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() =>
+                      void act('inventory-stocktake-confirm', { force: done !== total }, () =>
+                        setConfirming(false),
+                      )
+                    }
+                  >
+                    確定する
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <button type="button" disabled={sending} onClick={() => setConfirming(true)}>
-              棚卸を確定する
-            </button>
-          )}
+            ) : (
+              <button type="button" disabled={sending} onClick={() => setConfirming(true)}>
+                棚卸を確定する
+              </button>
+            )}
+          </div>
           <p className="inventory-hint">
             確定すると仮が外れる。「少ない」「ない」や目安より少ない消耗品は買い出しリストへ入る。
           </p>
