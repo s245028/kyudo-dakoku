@@ -13,12 +13,32 @@
   transition: transform var(--motion-slow) var(--ease-out);
 }
 
+/* 前・今・次の3枚を横に並べた帯。基準の位置は、今の面が見える -100% */
+.swipe-band {
+  display: grid;
+  grid-template-columns: 100% 100% 100%;
+  transform: translateX(-100%);
+  transition: transform var(--motion-slow) var(--ease-out);
+}
+
+.swipe-slot {
+  min-width: 0;
+}
+
+/* 隣の面は、今の面の高さで切る（隣のほうが長くても、帯の高さを変えない） */
+.swipe-slot-side {
+  overflow: hidden;
+  contain: size;
+}
+
 /* 指に合わせて動かすあいだと、入る前に端へ置くあいだは、動きをつけない */
-.swipe-face.is-held {
+.swipe-face.is-held,
+.swipe-band.is-held {
   transition: none;
 }
 
 /* 軽く：端末の「視差効果を減らす」がオンのときと、設定で「軽く」以上のとき */
-:where(:root.lite-reduce) .swipe-face {
+:where(:root.lite-reduce) .swipe-face,
+:where(:root.lite-reduce) .swipe-band {
   transition: none;
 }
