@@ -2,6 +2,9 @@
 .swipe-pager {
   /* 縦のスクロールはブラウザに任せ、横だけを自分で扱う。横にはみ出す分は見せない */
   overflow-x: clip;
+
+  /* 中身が短くても、画面の下のほうの空白で払える広さにする */
+  min-height: 50dvh;
   outline: none;
   touch-action: pan-y;
 }
