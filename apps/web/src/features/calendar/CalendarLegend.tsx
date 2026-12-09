@@ -1,24 +1,34 @@
 import { FILL_MARKS } from '@kyudo/core';
 
-/** カレンダーの見かたの凡例。説明文は書かない */
-export function CalendarLegend() {
+/** カレンダーの見かたの凡例。説明文は書かない。部の予定を重ねているときは、その行も出す */
+export function CalendarLegend({ club }: { club: boolean }) {
   return (
     <div className="cal-legend">
       <p>
+        <b className="cal-legend-head">自分</b>
         <span className="cal-legend-fill cal-fill-present">{FILL_MARKS.present}</span>出席
         <span className="cal-legend-fill cal-fill-late">{FILL_MARKS.late}</span>遅刻
         <span className="cal-legend-fill cal-fill-absent">{FILL_MARKS.absent}</span>欠席
         <span className="cal-penalty">罰</span>罰
+        <span className="cal-band cal-band-notice cal-state-pending">欠席</span>連絡
+        <span className="cal-band cal-band-koma cal-state-approved">→前半</span>コマ
       </p>
-      <p>
-        <span className="cal-band cal-band-notice cal-state-pending">欠席</span>承認待ち
-        <span className="cal-band cal-band-notice cal-state-approved">遅刻</span>承認済み
-        <span className="cal-band cal-band-notice cal-state-rejected">却下</span>却下
-        <span className="cal-band cal-band-koma cal-state-approved">→前半</span>前後半の変更
-      </p>
-      <p>
-        <span className="cal-squad">男子強練</span>団体メンバーだけの強練
-      </p>
+      {club && (
+        <p>
+          <b className="cal-legend-head">部の予定</b>
+          <i className="cal-dot cal-dot-event" />
+          行事
+          <small className="cal-tournament">◎大会</small>大会
+          <i className="cal-dot cal-dot-squad" />
+          強練
+          <i className="cal-dot cal-dot-rest" />
+          休み
+          <i className="cal-legend-line cal-legend-selection" />
+          選考期間
+          <i className="cal-legend-line cal-legend-training" />
+          強練期間
+        </p>
+      )}
     </div>
   );
 }

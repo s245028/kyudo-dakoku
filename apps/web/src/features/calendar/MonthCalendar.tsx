@@ -63,9 +63,9 @@ export function MonthCalendar({
   /** 下の欄に中身を出している日（緑の枠で囲む） */
   selectedDate: string | null;
   /** 部の予定を重ねるとき、日ごとの点と札。重ねないときは渡さない */
-  clubMarks?: ReadonlyMap<string, ClubMarks>;
+  clubMarks?: ReadonlyMap<string, ClubMarks> | undefined;
   /** 部の予定を重ねるとき、週ごとの期間の帯 */
-  weekBands?: readonly WeekBands[];
+  weekBands?: readonly WeekBands[] | undefined;
   onSelect: (date: string) => void;
 }) {
   const byDate = new Map(days.map((day) => [day.date, day]));

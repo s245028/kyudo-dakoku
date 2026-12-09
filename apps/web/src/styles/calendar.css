@@ -809,3 +809,214 @@ button.sent-button-red-fill {
   outline: 2px solid var(--green);
   outline-offset: -1px;
 }
+
+/* 自分の出欠・部の予定を出す／消すチップ（両方オフにはできない） */
+.layer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.layer-chips .chip {
+  min-height: 36px;
+  margin: 0;
+}
+
+/* 凡例（自分／部の予定の2行） */
+.cal-legend-head {
+  min-width: 4.5em;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cal-legend .cal-dot,
+.cal-legend .cal-tournament {
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.cal-legend-line {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 3px;
+}
+
+.cal-legend-selection {
+  background: var(--cal-selection-edge);
+}
+
+.cal-legend-training {
+  background: var(--cal-training-edge);
+}
+
+/* 押した日の欄：カレンダーのすぐ下（PC は右） */
+.day-panel {
+  margin-top: 14px;
+  padding: 14px 16px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.day-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.day-panel-state {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.day-panel-head {
+  margin: 14px 0 6px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.day-none {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.day-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-left: 4px solid var(--cal-dot-rest-line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.day-row-name {
+  font-weight: 700;
+}
+
+.day-row-tag {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.day-row-detail {
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-row-event {
+  border-left-color: var(--cal-dot-event);
+}
+
+.day-row-squad {
+  border-left-color: var(--cal-dot-squad-line);
+}
+
+.day-row-tournament {
+  border-left-color: var(--cal-tournament-bg);
+}
+
+.day-row-selection {
+  border-left-color: var(--cal-selection-edge);
+}
+
+.day-row-training {
+  border-left-color: var(--cal-training-edge);
+}
+
+/* 選考期間中の終わった日の、自分の記録 */
+.day-record {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  align-items: baseline;
+  margin: 4px 0 0;
+}
+
+.day-record dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.day-record dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-record b {
+  font-size: 18px;
+}
+
+.day-record-rate,
+.day-record-rest {
+  margin-left: 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.day-record .day-record-bar {
+  grid-column: 1 / -1;
+}
+
+.day-record progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cal-selection-to);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.day-record progress::-webkit-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-selection-to);
+}
+
+.day-record progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--cal-selection-edge);
+}
+
+.day-record progress::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--cal-selection-edge);
+}
+
+/* PC：カレンダーの右に、押した日の欄を並べる */
+@media (min-width: 900px) {
+  .attendance-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .attendance-split .day-panel {
+    margin-top: 12px;
+  }
+}
