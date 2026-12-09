@@ -44,6 +44,12 @@ import {
   setSectionStock,
   startStocktake,
 } from './actions/inventory.ts';
+import { deleteItem, saveFrequent, snoozeFrequent } from './actions/inventory-frequent.ts';
+import {
+  removeLayout,
+  removeSectionStock,
+  retrackSectionStock,
+} from './actions/inventory-section.ts';
 import {
   addShopping,
   cancelUsage,
@@ -103,10 +109,13 @@ export const ACTIONS = {
   'inventory-release': releaseSection,
   'inventory-done': finishSection,
   'inventory-stock-set': setSectionStock,
+  'inventory-stock-remove': removeSectionStock,
+  'inventory-stock-retrack': retrackSectionStock,
   // 備品：副務と管理者
   'inventory-place-add': addPlace,
   'inventory-shelf-add': addShelf,
   'inventory-rename': renameLayout,
+  'inventory-layout-remove': removeLayout,
   'inventory-item-set': setItem,
   'inventory-stocktake-start': startStocktake,
   'inventory-stocktake-confirm': confirmStocktake,
@@ -114,6 +123,9 @@ export const ACTIONS = {
   'inventory-bought': markBought,
   'inventory-discard': discard,
   'inventory-restore': restoreDiscard,
+  'inventory-frequent-save': saveFrequent,
+  'inventory-frequent-snooze': snoozeFrequent,
+  'inventory-item-delete': deleteItem,
   'inventory-broken-seen': markBrokenSeen,
   'inventory-import': importCsv,
   // 本人と、副務・管理者

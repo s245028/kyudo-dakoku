@@ -517,3 +517,324 @@ describe('CSV の取り込み', () => {
     });
   });
 });
+
+describe('棚卸の区画の直し（済のあとも）', () => {
+  const stockOf = async (itemId: string) =>
+    sql<{ section_id: string; qty: number | null; level: string | null }[]>`
+      select section_id, qty, level from public.inventory_stocks where item_id = ${itemId}`;
+  const workOf = async (sectionId: string) =>
+    (
+      await sql<{ locked_by: string | null; done_by: string | null; done_at: Date | null }[]>`
+        select locked_by, done_by, done_at from public.inventory_section_work
+        where section_id = ${sectionId}`
+    )[0]!;
+
+  it('済にした区画も、鍵を取れば直せる。鍵を放しても済のまま、「済にする」で直した人と時刻に変わる', async () => {
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ name: '弦', tracking: 'count', qty: 3 }],
+    });
+    await ok(treasurer, 'inventory-done', { sectionId: sections[0] });
+    expect((await workOf(sections[0]!)).done_by).toBe(treasurer.id);
+
+    await ok(second, 'inventory-lock', { sectionId: sections[0] });
+    expect((await workOf(sections[0]!)).done_at).not.toBeNull();
+    const item = await itemNamed('弦');
+    await ok(second, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ itemId: item.id, name: '弦', tracking: 'count', qty: 5 }],
+    });
+    await ok(second, 'inventory-release', { sectionId: sections[0] });
+    expect((await workOf(sections[0]!)).done_at).not.toBeNull();
+    await ok(second, 'inventory-lock', { sectionId: sections[0] });
+    await ok(second, 'inventory-done', { sectionId: sections[0] });
+    const work = await workOf(sections[0]!);
+    expect(work.done_by).toBe(second.id);
+    expect((await stockOf(item.id))[0]?.qty).toBe(5);
+  });
+
+  it('区画に入れた物を消せる。鍵のない人は消せない。1点物は1つだけ消せる', async () => {
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [
+        { name: '弦', tracking: 'count', qty: 3 },
+        { name: 'やかん', tracking: 'single', unitNos: [1, 2] },
+      ],
+    });
+    const string = await itemNamed('弦');
+    const kettle = await itemNamed('やかん');
+    await refused(second, 'inventory-stock-remove', { sectionId: sections[0], itemId: string.id });
+    await ok(treasurer, 'inventory-stock-remove', {
+      sectionId: sections[0],
+      itemId: kettle.id,
+      no: 2,
+    });
+    const left = (await snapshot(vice))!.units.map((unit) => unit.no);
+    expect(left).toEqual([1]);
+    await ok(treasurer, 'inventory-stock-remove', { sectionId: sections[0], itemId: string.id });
+    // 作ったばかりの備品で、どこにも残らないものは、備品ごと消える
+    expect((await snapshot(vice))!.items.map((item) => item.name)).toEqual(['やかん']);
+  });
+
+  it('数え方は、作ったばかり（仮）で、その区画にしかない備品だけ変えられる。数は引き継ぐ', async () => {
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ name: 'タオル', tracking: 'count', qty: 3, unit: '枚' }],
+    });
+    const towel = await itemNamed('タオル');
+    await ok(treasurer, 'inventory-stock-retrack', {
+      sectionId: sections[0],
+      itemId: towel.id,
+      tracking: 'single',
+      unit: '枚',
+    });
+    const data = (await snapshot(vice))!;
+    expect(data.units.filter((unit) => unit.itemId === towel.id).map((unit) => unit.no)).toEqual([
+      1, 2, 3,
+    ]);
+    expect(data.stocks.filter((stock) => stock.itemId === towel.id)).toHaveLength(0);
+    // ほかの区画にも入っていると変えられない
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[1] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[1],
+      entries: [{ itemId: towel.id, name: 'タオル', tracking: 'single', unitNos: [4] }],
+    });
+    await refused(treasurer, 'inventory-stock-retrack', {
+      sectionId: sections[0],
+      itemId: towel.id,
+      tracking: 'count',
+      unit: '枚',
+    });
+  });
+
+  it('同じ名前の1点物を続けて足しても、前の番号は「見つからない」にならない（1・2のあとに3・4）', async () => {
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ name: 'ちいかわ', tracking: 'single', unitNos: [1, 2] }],
+    });
+    const item = await itemNamed('ちいかわ');
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ itemId: item.id, name: 'ちいかわ', tracking: 'single', unitNos: [1, 2, 3, 4] }],
+    });
+    const units = (await snapshot(vice))!.units.map((unit) => [unit.no, unit.status]);
+    expect(units).toEqual([
+      [1, 'present'],
+      [2, 'present'],
+      [3, 'present'],
+      [4, 'present'],
+    ]);
+  });
+});
+
+describe('置き場所・棚を消す', () => {
+  it('中が空のときだけ消せる。名前は変えられる。権限は置き場所を作れる人（副務・管理者）と同じ', async () => {
+    const [shelf] = await sql<{ id: string }[]>`select id from public.inventory_shelves`;
+    await ok(vice, 'inventory-rename', { kind: 'shelf', id: shelf!.id, name: 'スチールラックB' });
+    await refused(treasurer, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    await refused(member, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    // 中に備品があると消せない
+    const [stocked] = await sql<{ id: string }[]>`
+      insert into public.inventory_items (name, tracking, unit, status)
+      values ('弦', 'count', '本', 'confirmed') returning id`;
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty)
+      values (${stocked!.id}, ${sections[0]!}, 1)`;
+    await refused(vice, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    await sql`delete from public.inventory_stocks`;
+    await ok(vice, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    expect((await snapshot(vice))!.sections).toHaveLength(0);
+    await ok(vice, 'inventory-layout-remove', { kind: 'place', id: placeId });
+  });
+
+  it('棚卸で鍵のかかった区画がある棚は消せない', async () => {
+    const [shelf] = await sql<{ id: string }[]>`select id from public.inventory_shelves`;
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await refused(vice, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    await refused(vice, 'inventory-layout-remove', { kind: 'place', id: placeId });
+    await ok(treasurer, 'inventory-release', { sectionId: sections[0] });
+    await ok(vice, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+  });
+});
+
+describe('「残り少ない」の2回目', () => {
+  it('すでに少ない（以下）なら、同じ報告はもう記録されない。「ない」へは進める', async () => {
+    await confirmedStocktake();
+    const powder = await itemNamed('ぎり粉');
+    await ok(member, 'inventory-use', { itemId: powder.id, level: 'low' });
+    await refused(member, 'inventory-use', { itemId: powder.id, level: 'low' });
+    await ok(member, 'inventory-use', { itemId: powder.id, level: 'out' });
+    expect((await snapshot(member))!.myUsage).toHaveLength(2);
+  });
+});
+
+describe('残量の物の廃棄', () => {
+  it('区画の分をまるごと廃棄できる。履歴に残り、戻すと同じ残量で戻る。部員は断られる', async () => {
+    await confirmedStocktake();
+    const powder = await itemNamed('ぎり粉');
+    await ok(member, 'inventory-use', { itemId: powder.id, level: 'low' });
+    await refused(member, 'inventory-discard', {
+      itemId: powder.id,
+      sectionId: sections[0],
+      reason: 'lost',
+    });
+    await ok(vice, 'inventory-discard', {
+      itemId: powder.id,
+      sectionId: sections[0],
+      reason: 'lost',
+      note: 'こぼした',
+    });
+    let data = (await snapshot(vice)) as Snapshot & {
+      discards: { id: string; level: string | null; restoredAt: string | null }[];
+    };
+    expect(data.stocks.filter((stock) => stock.itemId === powder.id)).toHaveLength(0);
+    expect(data.discards).toHaveLength(1);
+    expect(data.discards[0]?.level).toBe('low');
+    // ほかに残っていないので、買い出しリストに自動で入る
+    expect(data.shopping.some((entry) => entry.itemId === powder.id && entry.auto)).toBe(true);
+
+    await refused(member, 'inventory-restore', { discardId: data.discards[0]!.id });
+    await ok(vice, 'inventory-restore', { discardId: data.discards[0]!.id });
+    data = (await snapshot(vice)) as typeof data;
+    expect(data.stocks.find((stock) => stock.itemId === powder.id)).toMatchObject({
+      sectionId: sections[0],
+      level: 'low',
+    });
+    expect(data.discards[0]?.restoredAt).not.toBeNull();
+  });
+});
+
+describe('よく使う消耗品の並び', () => {
+  type Frequent = {
+    items: { id: string; frequentRank: number | null }[];
+    frequent: { mode: string; snoozeCount: number };
+    usageTotal: number;
+    recordedItemIds: string[];
+  };
+  const read = async () => (await snapshot(vice)) as unknown as Frequent;
+
+  it('副務だけが保存できる。7つ目・1点物は断られる。モードと並びを一度に保存する', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    const powder = await itemNamed('ぎり粉');
+    const glove = await itemNamed('ゆがけ');
+    await refused(member, 'inventory-frequent-save', { ids: [string.id], mode: 'manual' });
+    await refused(treasurer, 'inventory-frequent-save', { ids: [string.id], mode: 'manual' });
+    await refused(vice, 'inventory-frequent-save', { ids: [glove.id], mode: 'manual' });
+    const seven = Array.from({ length: 7 }, () => string.id);
+    await refused(vice, 'inventory-frequent-save', { ids: seven, mode: 'manual' });
+    await refused(vice, 'inventory-frequent-save', { ids: [string.id, string.id], mode: 'manual' });
+    await refused(vice, 'inventory-frequent-save', { ids: [string.id], mode: 'random' });
+
+    await ok(vice, 'inventory-frequent-save', { ids: [powder.id, string.id], mode: 'auto' });
+    const data = await read();
+    expect(data.frequent.mode).toBe('auto');
+    const rank = (id: string) => data.items.find((item) => item.id === id)?.frequentRank;
+    expect(rank(powder.id)).toBe(1);
+    expect(rank(string.id)).toBe(2);
+    // 並べ直すと、外した物の順位は消える
+    await ok(vice, 'inventory-frequent-save', { ids: [string.id], mode: 'manual' });
+    const again = await read();
+    expect(again.items.find((item) => item.id === powder.id)?.frequentRank).toBeNull();
+    expect(again.frequent.mode).toBe('manual');
+  });
+
+  it('使った報告の合計（取り消しを除く）を返し、「まだ手動で」で件数を覚える。部員は押せない', async () => {
+    await confirmedStocktake();
+    const string = await itemNamed('弦');
+    await ok(member, 'inventory-use', { itemId: string.id, qty: 1 });
+    await ok(member, 'inventory-use', { itemId: string.id, qty: 1 });
+    const [first] = await sql<{ id: string }[]>`select id from public.inventory_usage limit 1`;
+    await ok(member, 'inventory-use-cancel', { usageId: first!.id });
+    expect((await read()).usageTotal).toBe(1);
+    await refused(member, 'inventory-frequent-snooze');
+    await ok(vice, 'inventory-frequent-snooze');
+    expect((await read()).frequent.snoozeCount).toBe(1);
+  });
+});
+
+describe('備品の登録を消す', () => {
+  const create = async (name: string) => {
+    const [row] = await sql<{ id: string }[]>`
+      insert into public.inventory_items (name, tracking, unit, status)
+      values (${name}, 'count', '枚', 'confirmed') returning id`;
+    return row!.id;
+  };
+
+  it('記録が何もない物だけ消せる。部員は断られる', async () => {
+    const id = await create('紙皿');
+    await refused(member, 'inventory-item-delete', { itemId: id });
+    await refused(treasurer, 'inventory-item-delete', { itemId: id });
+    await ok(vice, 'inventory-item-delete', { itemId: id });
+    expect((await snapshot(vice))!.items).toHaveLength(0);
+  });
+
+  it('使った報告が1件でもあれば断られる。在庫・貸出・廃棄・買い出しも同じ', async () => {
+    const used = await create('使った物');
+    await sql`insert into public.inventory_usage (item_id, member_id, practice_date, qty)
+      values (${used}, ${member.id}, '2026-12-09', 1)`;
+    await refused(vice, 'inventory-item-delete', { itemId: used });
+
+    const stocked = await create('在庫のある物');
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty)
+      values (${stocked}, ${sections[0]!}, 2)`;
+    await refused(vice, 'inventory-item-delete', { itemId: stocked });
+
+    const listed = await create('買い出しの物');
+    await sql`insert into public.inventory_shopping (item_id) values (${listed})`;
+    await refused(vice, 'inventory-item-delete', { itemId: listed });
+
+    const discarded = await create('廃棄した物');
+    await sql`insert into public.inventory_discards (item_id, qty, reason)
+      values (${discarded}, 1, 'lost')`;
+    await refused(vice, 'inventory-item-delete', { itemId: discarded });
+    expect((await snapshot(vice))!.items).toHaveLength(4);
+  });
+
+  it('0個だけの在庫は記録に数えず消せる。ただし棚卸で鍵のかかった区画に入っていれば断られる', async () => {
+    const zero = await create('0個の物');
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty)
+      values (${zero}, ${sections[0]!}, 0)`;
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await refused(vice, 'inventory-item-delete', { itemId: zero });
+    await ok(treasurer, 'inventory-release', { sectionId: sections[0] });
+    await ok(vice, 'inventory-item-delete', { itemId: zero });
+  });
+});
+
+describe('番号は使い回さない（⑨）', () => {
+  it('見つからない物の番号も使ったものとして数え、見つかった物は③から振る', async () => {
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[0] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ name: 'ちいかわ', tracking: 'single', unitNos: [1, 2] }],
+    });
+    // 1・2が「見つからない」になる（区画からなくなる）
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ name: 'ちいかわ', tracking: 'single', unitNos: [] }],
+    });
+    const item = await itemNamed('ちいかわ');
+    // 「見つかった物」として足す：番号は③から
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[0],
+      entries: [{ itemId: item.id, name: 'ちいかわ', tracking: 'single', unitNos: [3] }],
+    });
+    const units = (await snapshot(vice))!.units.map((unit) => [unit.no, unit.status]);
+    expect(units).toEqual([
+      [1, 'missing'],
+      [2, 'missing'],
+      [3, 'present'],
+    ]);
+  });
+});

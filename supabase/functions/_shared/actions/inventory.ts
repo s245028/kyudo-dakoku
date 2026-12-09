@@ -223,14 +223,14 @@ export async function confirmStocktake({ sql, userId, now }: RequestContext, par
   return {};
 }
 
-async function openStocktakeId(tx: Sql): Promise<string> {
+export async function openStocktakeId(tx: Sql): Promise<string> {
   const [open] = await tx<{ id: string }[]>`
     select id from public.inventory_stocktakes where confirmed_at is null`;
   if (!open) throw new AppError('いま作業中の棚卸はありません。');
   return open.id;
 }
 
-/** 区画の鍵を取る。ほかの人が作業中なら断る。動きがなく15分すぎていれば、takeOver で代われる */
+/** 区画の鍵を取る（済の区画も、鍵を取って直せる。済の記録は「済にする」で直した人と時刻に変わる）。ほかの人が作業中なら断る。動きがなく15分すぎていれば、takeOver で代われる */
 export async function lockSection({ sql, userId, now }: RequestContext, params: Params) {
   const sectionId = uuidParam(params, 'sectionId');
   const takeOver = params['takeOver'] === true;
@@ -257,13 +257,12 @@ export async function lockSection({ sql, userId, now }: RequestContext, params: 
       insert into public.inventory_section_work (stocktake_id, section_id, locked_by, active_at)
       values (${stocktakeId}, ${sectionId}, ${actor.id}, ${now})
       on conflict (stocktake_id, section_id) do update
-        set locked_by = excluded.locked_by, active_at = excluded.active_at,
-          done_by = null, done_at = null`;
+        set locked_by = excluded.locked_by, active_at = excluded.active_at`;
   });
   return {};
 }
 
-async function requireLock(
+export async function requireLock(
   tx: Sql,
   stocktakeId: string,
   sectionId: string,
