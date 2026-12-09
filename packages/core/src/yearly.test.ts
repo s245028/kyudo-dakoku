@@ -279,11 +279,11 @@ describe('部員登録の入力', () => {
 });
 
 describe('役職と権限', () => {
-  it('会計の権限は部員と同じ', () => {
+  it('会計の権限は部員と同じ。ただし役職があるので、棚卸には入れる', () => {
     const treasurer = as('treasurer');
 
     expect([canAdminister(treasurer), canManagePenalties(treasurer)]).toEqual([false, false]);
-    expect(officerSections(treasurer)).toEqual([]);
+    expect(officerSections(treasurer)).toEqual(['squadStats', 'stocktake']);
   });
 
   it('立ち順と予定を扱えるのは4役と管理者', () => {
@@ -354,7 +354,7 @@ describe('役職の画面の項目', () => {
 
     expect(admin).toEqual([...OFFICER_SECTIONS]);
     expect(officerSections(as('captain'))).toEqual(
-      admin.filter((section) => section !== 'penalties'),
+      admin.filter((section) => section !== 'penalties' && section !== 'inventory'),
     );
   });
 
@@ -374,6 +374,7 @@ describe('役職の画面の項目', () => {
       'squadSchedule',
       'stats',
       'export',
+      'stocktake',
       'practiceTimes',
     ];
     expect(officerSections(as('men_vice_captain'))).toEqual(vices);
@@ -388,6 +389,7 @@ describe('役職の画面の項目', () => {
       'squadLineup',
       'squadAttendance',
       'squadSchedule',
+      'stocktake',
     ]);
     expect(officerSections(as('vice'))).toEqual([
       'notices',
@@ -398,10 +400,12 @@ describe('役職の画面の項目', () => {
       'squadAttendance',
       'stats',
       'export',
+      'inventory',
+      'stocktake',
     ]);
     expect(officerSections(as('member'))).toEqual([]);
-    // 強練のまとめだけでは、役職の画面を出さない
-    expect(officerSections(as('treasurer'))).not.toContain('squadStats');
+    // 強練のまとめだけでは、役職の画面を出さない（役職のない部員）
+    expect(officerSections(as('member', { approved: false }))).toEqual([]);
     expect(officerSections(as('captain', { approved: false }))).toEqual([]);
   });
 });

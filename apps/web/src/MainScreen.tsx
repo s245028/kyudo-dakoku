@@ -4,6 +4,7 @@ import {
   canRunDailyDuties,
   canCorrectHits,
   canRecordClubTachi,
+  canManageInventory,
   canManagePenalties,
   canManageSelections,
   officerSections,
@@ -26,7 +27,7 @@ import { OfficerMenu } from './features/officer/OfficerMenu.tsx';
 import { PendingList } from './features/officer/PendingList.tsx';
 import { pendingItems, sectionCounts } from './features/officer/pending.ts';
 import { PenaltyTab } from './features/penalties/PenaltyTab.tsx';
-import { PresenceTab } from './features/presence/PresenceTab.tsx';
+import { DojoTab } from './features/presence/DojoTab.tsx';
 import { SettingsScreen, type ProfilePage } from './features/profile/SettingsScreen.tsx';
 import { ScanTab } from './features/scan/ScanTab.tsx';
 import { currentBrowser } from './lib/browser.ts';
@@ -171,7 +172,14 @@ export function MainScreen(props: MainScreenProps) {
           {/* タブを切り替えたら、中身がフェードして出る */}
           {tab !== 'scan' && (
             <div key={tab === 'officer' ? navigation.section : tab} className="fade-in">
-              {tab === 'presence' && <PresenceTab selfId={member.id} rules={home.rules} />}
+              {tab === 'presence' && (
+                <DojoTab
+                  selfId={member.id}
+                  selfName={member.name}
+                  rules={home.rules}
+                  canBuy={canManageInventory(member)}
+                />
+              )}
               {tab === 'hits' && (
                 <HitsTab
                   viewer={{
@@ -205,12 +213,14 @@ export function MainScreen(props: MainScreenProps) {
                     isAdmin: member.isAdmin,
                     managesSelections: canManageSelections(member),
                     recordsClubTachi: canRecordClubTachi(member),
+                    managesInventory: canManageInventory(member),
                   }}
                   section={navigation.section}
                   settings={home.settings}
                   onHome={onHome}
                   onOpenSection={openSection}
                   onOpenTournament={() => navigation.openMenu('tournament')}
+                  onOpenMenu={() => navigation.openMenu()}
                 />
               )}
             </div>

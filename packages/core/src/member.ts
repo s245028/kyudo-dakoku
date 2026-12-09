@@ -166,6 +166,8 @@ export const OFFICER_SECTIONS = [
   'squadSchedule',
   'stats',
   'export',
+  'inventory',
+  'stocktake',
   'practiceTimes',
   'appSettings',
   'yearly',
@@ -176,8 +178,12 @@ export type OfficerSection = (typeof OFFICER_SECTIONS)[number];
 export function officerSections(member: WithRole): OfficerSection[] {
   const penalties = canManagePenalties(member);
   if (canAdminister(member)) {
-    // 罰は、主将は扱わない
-    return OFFICER_SECTIONS.filter((section) => section !== 'penalties' || penalties);
+    // 罰と備品の管理は、主将は扱わない（副務と管理者だけ）
+    return OFFICER_SECTIONS.filter(
+      (section) =>
+        (section !== 'penalties' || penalties) &&
+        (section !== 'inventory' || canManageInventory(member)),
+    );
   }
   const daily = canRunDailyDuties(member);
   const allowed: Partial<Record<OfficerSection, boolean>> = {
@@ -198,12 +204,32 @@ export function officerSections(member: WithRole): OfficerSection[] {
     // 張り出す順位は、集計を見られる人が出せる。データの書き出しは、毎日の仕事ができる人が出せる
     export: canViewStats(member),
     practiceTimes: daily,
+    inventory: canManageInventory(member),
+    stocktake: canStocktake(member),
   };
   const sections = OFFICER_SECTIONS.filter((section) => allowed[section]);
   // 強練のまとめは、役職の画面を開ける人なら誰でも見られる（ほかに項目がない人には、画面そのものを出さない）
   return sections.length > 0
     ? OFFICER_SECTIONS.filter((section) => section === 'squadStats' || sections.includes(section))
     : sections;
+}
+
+/** 備品の在庫・貸出中・買い出しリストを見られるか。承認済みの部員全員 */
+export function canViewInventory(member: Pick<Member, 'status' | 'approved'>): boolean {
+  return isApprovedMember(member);
+}
+
+/** 備品を借りる・返す・使った報告・確定後に足す・買い出しに書く・壊れたを知らせる。承認済みの部員全員 */
+export const canUseInventory = canViewInventory;
+
+/** 棚卸で数を入れられるか。役職持ち（部員以外の承認済み）と管理者 */
+export function canStocktake(member: WithRole): boolean {
+  return isApprovedMember(member) && (member.role !== 'member' || member.isAdmin);
+}
+
+/** 備品の管理（置き場所・棚卸の開始と確定・「買った」・廃棄・CSV）。副務と管理者 */
+export function canManageInventory(member: WithRole): boolean {
+  return isApprovedMember(member) && (member.role === 'vice' || member.isAdmin);
 }
 
 /** 罰をつける・割り当てる・消化する・取り消すことができるか。主将はできない。 */

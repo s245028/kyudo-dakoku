@@ -6,6 +6,8 @@ import {
   canRecordClubTachi,
   canRunDailyDuties,
   canManagePenalties,
+  canStocktake,
+  canViewInventory,
   isEnrolled,
   STATUS_LABELS,
 } from '../../../packages/core/src/index.ts';
@@ -134,3 +136,15 @@ export const requireSelectionManager = (tx: Sql, userId: string) =>
     canManageSelections,
     '選考を作れるのは、主将・男子副将・女子副将・管理者だけです。',
   );
+
+/** 備品の置き場所・棚卸の開始と確定・「買った」・廃棄・CSV。副務と管理者 */
+export const requireInventoryManager = (tx: Sql, userId: string) =>
+  requireActor(tx, userId, canManagePenalties, '備品の管理ができるのは、副務と管理者だけです。');
+
+/** 棚卸で数を入れる。役職持ちと管理者 */
+export const requireStocktaker = (tx: Sql, userId: string) =>
+  requireActor(tx, userId, canStocktake, '棚卸ができるのは、役職のある人と管理者だけです。');
+
+/** 備品を借りる・返す・使った報告など。承認済みの部員全員 */
+export const requireInventoryUser = (tx: Sql, userId: string) =>
+  requireActor(tx, userId, canViewInventory, '承認された部員だけが使えます。');

@@ -13,7 +13,8 @@ export async function clearRecords(sql: Sql) {
   await sql`truncate public.members, public.exceptions, public.punches, public.attendance,
     public.penalties, public.penalty_tasks, public.grade_promotions, public.nightly_runs,
     public.admins, public.lineups, public.club_tachi_rounds, public.selections,
-    public.push_subscriptions, public.arrival_reminders restart identity cascade`;
+    public.push_subscriptions, public.arrival_reminders, public.inventory_places,
+    public.inventory_items, public.inventory_stocktakes restart identity cascade`;
   // テストは出欠の判定が動く状態から始める（運用開始日は、判定を確かめるテストだけが変える）
   await sql`update public.settings set value = '"2000-01-01"'::jsonb where key = 'judgeStartDate'`;
 }

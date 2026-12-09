@@ -1,7 +1,7 @@
 import { ensureSession, supabase } from './supabase.ts';
 
-/** 変わったことを知らせる通知の種類。在室（打刻）と、的中の記録 */
-export type ChangeTopic = 'presence' | 'hits' | 'club-tachi';
+/** 変わったことを知らせる通知の種類。在室（打刻）・的中の記録・備品 */
+export type ChangeTopic = 'presence' | 'hits' | 'club-tachi' | 'inventory';
 
 /**
  * 内容が変わったという通知を受け取る。つながったときにも `onChange` を呼び、
