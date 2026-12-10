@@ -810,20 +810,14 @@ button.sent-button-red-fill {
   outline-offset: -1px;
 }
 
-/* 自分の出欠・部の予定を出す／消すチップ（両方オフにはできない） */
-.layer-chips {
+/* 「＋足す」の行。切り替えの下の右端 */
+.layer-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
   margin-top: 12px;
 }
 
-.layer-tools {
-  margin-left: auto;
-}
-
-.layer-chips .chip,
-.layer-chips .layer-add {
+.layer-tools .layer-add {
   min-height: 36px;
   margin: 0;
 }

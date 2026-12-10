@@ -27,7 +27,6 @@ import {
   type MonthRecords,
 } from '../../lib/calendarQueries.ts';
 import { forget, usePrefetched } from '../../lib/prefetch.ts';
-import { saveLayers, toggleLayer, useAttendanceLayers } from '../../lib/attendanceLayers.ts';
 import { forgetSelections, loadSelections, SELECTIONS_KEY } from '../../lib/clubTachiQueries.ts';
 import { loadClubMonth, type ClubMonthData } from '../../lib/clubMonthQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
@@ -44,7 +43,6 @@ import { MonthCalendar } from './MonthCalendar.tsx';
 import { NextTournamentCard } from './NextTournamentCard.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { ClubAddButton } from '../schedule/ClubAddButton.tsx';
-import { ClubSchedulePanel } from '../schedule/ClubSchedulePanel.tsx';
 
 /** 1か月ぶんの、カレンダーに出すもの（自分の出欠・部の予定の点と帯）。今の月と、隣の月で同じものを作る */
 function useMonthView({
@@ -166,12 +164,9 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   const { member } = home;
   const { today } = view;
   const [mode, setMode] = useState<Mode>('calendar');
-  const layers = useAttendanceLayers();
   const [month, setMonth] = useState<Month>(monthOf(today));
   /** 下の欄に中身を出している日。はじめは今日 */
   const [selected, setSelected] = useState<string | null>(today);
-  /** チップの行の右端。「＋足す」を、カレンダーを下げずに置く */
-  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   /** 月や表示を切り替えるとき、新しい中身が入ってくる向き（一覧とのあいだ） */
   const [slide, setSlide] = useState<'right' | 'left' | null>(null);
   /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
@@ -236,7 +231,8 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
 
   const day = days.find((candidate) => candidate.date === selected);
   const slideClass = slide ? `slide-in-${slide}` : undefined;
-  const overlay = member.approved && layers.club && layers.self;
+  // 承認前の人は、部の予定を読まない（自分の出欠だけ）
+  const overlay = member.approved;
 
   function changed(next: Home) {
     onHome(next);
@@ -327,7 +323,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
           );
         }}
       />
-      <CalendarLegend club={overlay} />
+      <CalendarLegend />
     </div>
   );
 
@@ -338,9 +334,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
         date={selected}
         today={today}
         subtitle={
-          layers.self ? (
-            <DaySubtitle day={day} koma={view.komaDays.find((entry) => entry.date === day.date)} />
-          ) : undefined
+          <DaySubtitle day={day} koma={view.komaDays.find((entry) => entry.date === day.date)} />
         }
         club={
           overlay ? (
@@ -395,60 +389,26 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
       )}
       {mode === 'calendar' && (
         <>
-          {member.approved && (
-            <div className="layer-chips" role="group" aria-label="カレンダーに出すもの">
-              {(
-                [
-                  ['self', '自分の出欠'],
-                  ['club', '部の予定'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={layers[id] ? 'chip is-picked' : 'chip'}
-                  aria-pressed={layers[id]}
-                  onClick={() => saveLayers(toggleLayer(layers, id))}
-                >
-                  {layers[id] ? '✓ ' : ''}
-                  {label}
-                </button>
-              ))}
-              <span className="layer-tools" ref={setToolsSlot}>
-                {overlay && canEditLineups(member) && clubLoaded && (
-                  <ClubAddButton
-                    today={today}
-                    date={selected}
-                    earliest={canAdminister(member) ? undefined : today}
-                    events={clubLoaded.events}
-                    entries={clubLoaded.entries}
-                    onChanged={reloadClub}
-                    onPickDays={() => saveLayers({ ...layers, self: false })}
-                  />
-                )}
-              </span>
+          {overlay && canEditLineups(member) && clubLoaded && (
+            <div className="layer-tools">
+              <ClubAddButton
+                today={today}
+                date={selected}
+                earliest={canAdminister(member) ? undefined : today}
+                events={clubLoaded.events}
+                entries={clubLoaded.entries}
+                onChanged={reloadClub}
+                onPickDays={noop}
+              />
             </div>
           )}
           {member.approved && next && (
             <NextTournamentCard tournament={next} today={today} onOpen={openDate} />
           )}
-          {member.approved && !layers.self ? (
-            <div key="club" className={slideClass}>
-              <ClubSchedulePanel
-                today={today}
-                canEdit={canEditLineups(member)}
-                canEditPast={canAdminister(member)}
-                month={month}
-                onMonth={setMonth}
-                toolsSlot={toolsSlot}
-              />
-            </div>
-          ) : (
-            <div className={wide ? 'attendance-split' : undefined}>
-              {calendar}
-              {panel}
-            </div>
-          )}
+          <div className={wide ? 'attendance-split' : undefined}>
+            {calendar}
+            {panel}
+          </div>
         </>
       )}
     </>
