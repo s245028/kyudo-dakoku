@@ -26,6 +26,56 @@ button.secondary {
   color: var(--ink);
 }
 
+/*
+ * 「足す」ボタン：白いボタンの左に、緑の丸い＋。押すと少し沈む（button:active）。
+ * 点線の枠は、承認待ちの印・空き枠の印（ここに置ける）の意味なので、足すボタンには使わない。
+ * 幅いっぱいが基本。`add-button small` は、名札の並びの中に置く小さい版
+ */
+.add-button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 12px 18px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+/* 丸い＋。読み上げには出さない（文言だけ読ませる） */
+.add-button::before,
+.inventory-candidate-new::before {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  content: '+';
+  content: '+' / '';
+}
+
+.add-button::-webkit-details-marker {
+  display: none;
+}
+
+.add-button:disabled::before {
+  opacity: 0.6;
+}
+
 button.small {
   width: auto;
   min-height: 38px;
