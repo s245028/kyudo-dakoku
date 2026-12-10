@@ -38,7 +38,7 @@
 
 button.cal-cell.club-cell {
   align-items: stretch;
-  overflow: hidden;
+  overflow: visible;
   text-align: left;
 }
 

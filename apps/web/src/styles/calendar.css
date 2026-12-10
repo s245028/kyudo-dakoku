@@ -802,6 +802,58 @@ button.sent-button-red-fill {
   white-space: nowrap;
 }
 
+/* 何日かにわたる大会は、同じ週の中で1本につなぐ。先頭の日の札を、続く日の分だけ右へ伸ばす
+   （マスの内側の余白と枠と、マスのあいだの 4px を足した 10px が、1日ぶんのつなぎ目） */
+.cal-tournament[class*='cal-run-'] {
+  position: relative;
+  z-index: 1;
+}
+
+.cal-run-1 {
+  width: auto;
+}
+
+.cal-run-2 {
+  width: calc(200% + 10px);
+}
+
+.cal-run-3 {
+  width: calc(300% + 20px);
+}
+
+.cal-run-4 {
+  width: calc(400% + 30px);
+}
+
+.cal-run-5 {
+  width: calc(500% + 40px);
+}
+
+.cal-run-6 {
+  width: calc(600% + 50px);
+}
+
+.cal-run-7 {
+  width: calc(700% + 60px);
+}
+
+/* 前の週から続く・次の週へ続く側は、角を四角にする */
+.cal-open-left-edge {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.cal-open-right-edge {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* 続きの日：札は描かず、場所だけ空ける（同じ日のほかの札の高さをそろえる） */
+.cal-tag-spacer {
+  display: block;
+  height: 15px;
+}
+
 /* 札・帯が入りきらないときの「+1」（日付の右、罰の左） */
 .cal-more {
   position: absolute;
@@ -842,6 +894,13 @@ button.sent-button-red-fill {
 .cal-legend .cal-tournament {
   display: inline-block;
   margin-left: 6px;
+}
+
+/* 凡例の大会の見本は、文字なしの色の札 */
+.cal-legend .cal-tournament {
+  width: 18px;
+  height: 10px;
+  padding: 0;
 }
 
 .cal-legend-line {

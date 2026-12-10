@@ -22,6 +22,7 @@ import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
 import { CalendarFrame } from '../calendar/CalendarFrame.tsx';
+import { TournamentTag } from '../calendar/TournamentTag.tsx';
 import { NextTournamentCard } from '../calendar/NextTournamentCard.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
@@ -264,12 +265,17 @@ export function ClubSchedulePanel({
                 weekStart={weekStart}
                 weekBands={periodBands(shownMonth, weekStart, faceData.selections)}
                 className="club-cal"
-                renderCell={(date) => {
+                renderCell={(date, col) => {
                   const day = faceDays.find((entry) => entry.date === date);
                   if (!day) return null;
                   const isPicked = picked.includes(day.date);
                   // 文字の札は、出欠タブと同じく2つまで。入りきらない分は「+1」（全部は押した日の欄に出る）
-                  const tags = day.items.filter((item) => item.kind !== 'training');
+                  // 大会の札は、何日かにわたるとき1本につなぐので、場所をそろえるために先頭に置く
+                  const tags = day.items
+                    .filter((item) => item.kind !== 'training')
+                    .sort(
+                      (a, b) => Number(b.kind === 'tournament') - Number(a.kind === 'tournament'),
+                    );
                   const preview = add?.dates.includes(day.date) ? ADD_KIND_LABELS[add.kind] : null;
                   const shown = tags.slice(0, preview ? MAX_CELL_TAGS - 1 : MAX_CELL_TAGS);
                   const hidden = tags.length + (preview ? 1 : 0) - MAX_CELL_TAGS;
@@ -287,14 +293,31 @@ export function ClubSchedulePanel({
                         {Number(day.date.slice(8))}
                       </span>
                       {preview && <span className="club-item club-item-preview">{preview}</span>}
-                      {shown.map((item, index) => (
-                        <span
-                          key={`${item.kind}-${index}`}
-                          className={`club-item club-item-${item.kind} club-span-${item.span}`}
-                        >
-                          {itemText(item, day.date, weekStartDay)}
-                        </span>
-                      ))}
+                      {shown.map((item, index) =>
+                        item.kind === 'tournament' ? (
+                          <TournamentTag
+                            key={`${item.kind}-${index}`}
+                            name={item.label}
+                            col={col}
+                            span={item.span}
+                            spanAt={(offset) =>
+                              faceDays
+                                .find((entry) => entry.date === addDays(day.date, offset))
+                                ?.items.find(
+                                  (later) =>
+                                    later.kind === 'tournament' && later.label === item.label,
+                                )?.span ?? null
+                            }
+                          />
+                        ) : (
+                          <span
+                            key={`${item.kind}-${index}`}
+                            className={`club-item club-item-${item.kind} club-span-${item.span}`}
+                          >
+                            {itemText(item, day.date, weekStartDay)}
+                          </span>
+                        ),
+                      )}
                       {hidden > 0 && (
                         <span className="cal-more" aria-hidden="true">
                           +{hidden}
@@ -621,7 +644,12 @@ function Legend({ squadOnly }: { squadOnly: boolean }) {
         <b className="cal-legend-head">部の予定</b>
         {kinds.map((kind) => (
           <span key={kind} className="cal-legend-item">
-            <i className={`club-item club-item-${kind}`} aria-hidden="true" />
+            <i
+              className={
+                kind === 'tournament' ? 'club-item cal-tournament' : `club-item club-item-${kind}`
+              }
+              aria-hidden="true"
+            />
             {CLUB_ITEM_LABELS[kind]}
           </span>
         ))}

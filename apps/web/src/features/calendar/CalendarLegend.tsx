@@ -32,7 +32,8 @@ export function CalendarLegend() {
           行事
         </span>
         <span className="cal-legend-item">
-          <small className="cal-tournament">◎大会</small>大会
+          <small className="cal-tournament" />
+          大会
         </span>
         <span className="cal-legend-item">
           <i className="cal-dot cal-dot-squad" />
