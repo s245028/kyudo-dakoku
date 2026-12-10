@@ -43,6 +43,7 @@ import { DayPanel } from './DayPanel.tsx';
 import { MonthCalendar } from './MonthCalendar.tsx';
 import { NextTournamentCard } from './NextTournamentCard.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
+import { ClubAddButton } from '../schedule/ClubAddButton.tsx';
 import { ClubSchedulePanel } from '../schedule/ClubSchedulePanel.tsx';
 
 /** 1か月ぶんの、カレンダーに出すもの（自分の出欠・部の予定の点と帯）。今の月と、隣の月で同じものを作る */
@@ -169,6 +170,8 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   const [month, setMonth] = useState<Month>(monthOf(today));
   /** 下の欄に中身を出している日。はじめは今日 */
   const [selected, setSelected] = useState<string | null>(today);
+  /** チップの行の右端。「＋足す」を、カレンダーを下げずに置く */
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   /** 月や表示を切り替えるとき、新しい中身が入ってくる向き（一覧とのあいだ） */
   const [slide, setSlide] = useState<'right' | 'left' | null>(null);
   /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
@@ -233,6 +236,13 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
     if (canNext) void after.records.reload();
     setPopDate(selected);
     setTimeout(() => setPopDate(null), MOTION_MS.reward);
+  }
+
+  /** 部の予定を足したあと、見ている月と前後の月を読み直す */
+  async function reloadClub() {
+    await center.club.reload();
+    if (canPrev) void before.club.reload();
+    if (canNext) void after.club.reload();
   }
 
   function moveMonth(delta: number) {
@@ -394,6 +404,19 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
                   {label}
                 </button>
               ))}
+              <span className="layer-tools" ref={setToolsSlot}>
+                {overlay && canEditLineups(member) && clubLoaded && (
+                  <ClubAddButton
+                    today={today}
+                    date={selected}
+                    earliest={canAdminister(member) ? undefined : today}
+                    events={clubLoaded.events}
+                    entries={clubLoaded.entries}
+                    onChanged={reloadClub}
+                    onPickDays={() => saveLayers({ ...layers, self: false })}
+                  />
+                )}
+              </span>
             </div>
           )}
           {member.approved && next && (
@@ -407,6 +430,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
                 canEditPast={canAdminister(member)}
                 month={month}
                 onMonth={setMonth}
+                toolsSlot={toolsSlot}
               />
             </div>
           ) : (
