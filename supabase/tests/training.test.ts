@@ -100,7 +100,7 @@ describe('メンバー発表の前は、部員の区分を変えない', () => {
     });
     expect(await autoRows()).toEqual([]);
     await runNightly(sql, toInstant(TODAY, '23:50'));
-    expect((await autoRows()).map((row) => row.date)).toEqual([addDays(TODAY, 1), LAST]);
+    expect((await autoRows()).map((row) => row.date)).toEqual([addDays(TODAY, 1)]);
   });
 });
 
@@ -166,7 +166,8 @@ describe('強練の期間', () => {
       conflict: false,
     });
     const rows = await autoRows();
-    expect(rows.map((row) => row.date)).toEqual([TODAY, addDays(TODAY, 1), LAST]);
+    // 大会の日（LAST）は、強練ではなく大会なので入らない
+    expect(rows.map((row) => row.date)).toEqual([TODAY, addDays(TODAY, 1)]);
     expect(rows.every((row) => row.memberId === ids.picked && row.kind === 'koma5')).toBe(true);
   });
 
@@ -174,7 +175,7 @@ describe('強練の期間', () => {
     await sql`insert into public.exceptions (date, member_id, kind)
       values (${addDays(TODAY, 1)}, ${ids.picked}, 'koma4')`;
     await run('selection-save', { selection: selection(), baseRevision: null });
-    expect((await autoRows()).map((row) => row.date)).toEqual([TODAY, LAST]);
+    expect((await autoRows()).map((row) => row.date)).toEqual([TODAY]);
   });
 
   it('大会を消して保存し直すと、自動の変更も消える。人が入れた変更は残る', async () => {

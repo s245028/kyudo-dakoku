@@ -105,8 +105,8 @@ export type PracticeException = {
   basePlan?: PlanTime | null;
   /** 行事の内容。種類が `event`（全員）のときだけ */
   event?: PracticeEvent | null;
-  /** 強練の期間にシステムが入れた変更（登録メンバーを後半にする）。人が入れたものではない */
-  source?: 'training' | null;
+  /** システムが入れた変更。強練の期間（登録メンバーを後半にする）と、大会の日の出欠（大会に出る人を対象外・部活なしの日を全員の休みにする）。人が入れたものではない */
+  source?: 'training' | 'tournament' | null;
 };
 
 export type Notice = Pick<PracticeException, 'contactedAt' | 'approval'>;

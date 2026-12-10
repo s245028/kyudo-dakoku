@@ -97,7 +97,7 @@ export async function loadExceptions(
 ): Promise<PracticeException[]> {
   return sql<PracticeException[]>`
     select date::text, member_id as "memberId", kind, memo, contacted_at as "contactedAt",
-      approval, rejection_reason as "rejectionReason",
+      approval, rejection_reason as "rejectionReason", source,
       coalesce(created_by = member_id, false) as "selfSubmitted",
       case when base_part is not null then jsonb_build_object(
         'part', base_part, 'deadline', to_char(base_deadline, 'HH24:MI')
