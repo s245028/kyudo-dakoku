@@ -29,6 +29,21 @@ describe('createTapPress', () => {
     expect(press.mock.calls).toEqual([['0:0'], ['0:1']]);
   });
 
+  it('1つ目の click が先に来て、2つ目を押したあとで1つ目へ click が出し直されても押さない', () => {
+    const press = vi.fn();
+    const handlers = createTapPress(press);
+    const first = handlers('0:0');
+    const second = handlers('0:1');
+    first.onPointerDown(touch(1));
+    first.onPointerUp(touch(1));
+    first.onClick();
+    second.onPointerDown(touch(2));
+    second.onPointerUp(touch(2));
+    first.onClick();
+    second.onClick();
+    expect(press.mock.calls).toEqual([['0:0'], ['0:1']]);
+  });
+
   it('キーボードの click（pointer なし）は押す', () => {
     const press = vi.fn();
     createTapPress(press)('0:0').onClick();
