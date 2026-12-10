@@ -28,7 +28,7 @@ import {
 } from '../../lib/calendarQueries.ts';
 import { forget, usePrefetched } from '../../lib/prefetch.ts';
 import { saveLayers, toggleLayer, useAttendanceLayers } from '../../lib/attendanceLayers.ts';
-import { loadSelections, SELECTIONS_KEY } from '../../lib/clubTachiQueries.ts';
+import { forgetSelections, loadSelections, SELECTIONS_KEY } from '../../lib/clubTachiQueries.ts';
 import { loadClubMonth, type ClubMonthData } from '../../lib/clubMonthQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
 import { useWideScreen } from '../../lib/useWideScreen.ts';
@@ -223,6 +223,16 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
   // 画面を閉じたら、覚えた月は捨てる
   useEffect(() => () => forget(`attendance|${member.id}|`), [member.id]);
   useEffect(() => () => forget('club|'), []);
+  // 選考は、閉じるときに捨て、画面に戻ったときに読み直す（開いたままの端末でも、新しい大会・期間になる）
+  useEffect(() => () => forgetSelections(), []);
+  const reloadSelections = allSelections.reload;
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden) void reloadSelections();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [reloadSelections]);
 
   const day = days.find((candidate) => candidate.date === selected);
   const slideClass = slide ? `slide-in-${slide}` : undefined;
