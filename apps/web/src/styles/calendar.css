@@ -1105,18 +1105,18 @@ button.sent-button-red-fill {
   }
 }
 
-/* 次の大会のカード：深い茶金。模様はなし */
+/* 次の大会：1行のバー。深い茶金・模様はなし。下のふちの細い線が、強練期間の進み具合 */
 .next-card {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 18px;
-  align-items: center;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
   width: 100%;
-  min-height: 0;
+  min-height: 44px;
   margin: 12px 0 0;
-  padding: 14px 18px 12px;
-  border-radius: 16px;
+  padding: 9px 34px 11px 14px;
+  overflow: hidden;
+  border-radius: 12px;
   background: linear-gradient(
     135deg,
     var(--cal-card-from),
@@ -1126,9 +1126,11 @@ button.sent-button-red-fill {
   box-shadow: var(--shadow-2);
   color: var(--cal-card-ink);
   text-align: left;
+  white-space: nowrap;
 }
 
 .next-card small {
+  flex: none;
   color: var(--cal-card-sub);
   font-size: 12px;
   font-weight: 400;
@@ -1138,81 +1140,63 @@ button.sent-button-red-fill {
   font-weight: 800;
 }
 
-.next-card-arrow {
-  position: absolute;
-  top: 8px;
-  right: 14px;
-  color: var(--cal-card-sub);
-  font-size: 18px;
-}
-
-.next-card-count {
-  display: grid;
-}
-
-.next-card-count b {
-  font-size: 40px;
-  line-height: 1.05;
+.next-card-days {
+  flex: none;
+  margin-left: -2px;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
-.next-card-count b small {
-  margin-left: 2px;
-  font-size: 16px;
-}
-
-.next-card-count .next-card-today {
-  font-size: 30px;
+.next-card-today {
+  flex: none;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .next-card-name {
-  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
 }
 
-.next-card-name b {
-  font-size: 20px;
-}
-
-.next-card-training {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 1fr auto;
-  gap: 6px 10px;
-  margin-top: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--cal-card-line);
+.next-card-arrow {
+  position: absolute;
+  top: 50%;
+  right: 14px;
   color: var(--cal-card-sub);
-  font-size: 12px;
+  font-size: 18px;
+  transform: translateY(-50%);
 }
 
-.next-card-training progress {
-  grid-column: 1 / -1;
+progress.next-card-line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
-  height: 6px;
+  height: 3px;
+  margin: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--cal-card-track);
   appearance: none;
   -webkit-appearance: none;
 }
 
-.next-card-training progress::-webkit-progress-bar {
-  border-radius: 3px;
+progress.next-card-line::-webkit-progress-bar {
   background: var(--cal-card-track);
 }
 
-.next-card-training progress::-webkit-progress-value {
-  border-radius: 3px;
+progress.next-card-line::-webkit-progress-value {
   background: var(--cal-card-fill);
 }
 
-.next-card-training progress::-moz-progress-bar {
-  border-radius: 3px;
+progress.next-card-line::-moz-progress-bar {
   background: var(--cal-card-fill);
-}
-
-.next-card-training span:last-child {
-  text-align: right;
 }
 
 /* スワイプで見える隣の月の見出し */
