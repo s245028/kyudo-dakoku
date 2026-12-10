@@ -11,21 +11,19 @@ import {
   type StatsPeriod,
 } from './stats.ts';
 
-/** 見る区分。`practice` は射込みと自練の合計 */
-export const HIT_FILTERS = ['all', 'practice', 'standing', 'drill', 'self'] as const;
+/** 見る区分。すべて、または記録の区分（立ち・射込み・自練）の1つ */
+export const HIT_FILTERS = ['all', 'standing', 'drill', 'self'] as const;
 export type HitFilter = (typeof HIT_FILTERS)[number];
 
 export const HIT_FILTER_LABELS: Record<HitFilter, string> = {
   all: 'すべて',
-  practice: '練習',
   standing: '立ち',
   drill: '射込み',
   self: '自練',
 };
 
 export function categoriesOf(filter: HitFilter): readonly HitCategory[] {
-  if (filter === 'all') return HIT_CATEGORIES;
-  return filter === 'practice' ? ['drill', 'self'] : [filter];
+  return filter === 'all' ? HIT_CATEGORIES : [filter];
 }
 
 /** 1人の1日の記録。引いていない区分は0 */

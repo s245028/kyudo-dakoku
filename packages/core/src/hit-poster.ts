@@ -63,8 +63,7 @@ function periodTitle({ id, label, period }: HitPeriod): string {
 }
 
 function describeFilter(filter: HitFilter): string {
-  if (filter === 'all') return '3区分の合計';
-  return filter === 'practice' ? '練習（射込み・自練）' : HIT_FILTER_LABELS[filter];
+  return filter === 'all' ? '3区分の合計' : HIT_FILTER_LABELS[filter];
 }
 
 function noteOf(metric: HitMetric, filter: HitFilter): string {

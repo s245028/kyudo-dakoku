@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoriesOf,
   clubHitSeries,
+  HIT_FILTERS,
   hitOverview,
   hitRankingPeriods,
   hitSeries,
@@ -40,11 +42,18 @@ describe('合計', () => {
     expect(totalOf(days.slice(0, 2), 'all')).toEqual({ shots: 44, hits: 16 });
   });
 
-  it('練習は射込みと自練の合計で、引いていない人は含めない', () => {
-    expect(totalsByMember(days, 'practice')).toEqual([
-      { memberId: 'a', days: 2, shots: 40, hits: 12 },
+  it('区分は、すべて・立ち・射込み・自練の4つ（「練習」はない）', () => {
+    expect([...HIT_FILTERS]).toEqual(['all', 'standing', 'drill', 'self']);
+    expect(categoriesOf('all')).toEqual(['standing', 'drill', 'self']);
+    expect(categoriesOf('drill')).toEqual(['drill']);
+  });
+
+  it('射込みと自練は別々に数え、引いていない人は含めない', () => {
+    expect(totalsByMember(days, 'drill')).toEqual([
+      { memberId: 'a', days: 1, shots: 36, hits: 12 },
       { memberId: 'b', days: 1, shots: 20, hits: 10 },
     ]);
+    expect(totalsByMember(days, 'self')).toEqual([{ memberId: 'a', days: 1, shots: 4, hits: 0 }]);
     expect(totalsByMember(days, 'standing').map((total) => total.memberId)).toEqual(['a']);
   });
 });
