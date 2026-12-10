@@ -44,7 +44,7 @@ function classOf(day: CalendarDay, selected: boolean): string {
     .join(' ');
 }
 
-/** 月のカレンダー。週の始まりは月曜か日曜。マスの中身は core が決める。部の予定は、点・札・週のあいだの帯で重ねる */
+/** 月のカレンダー。週の始まりは月曜か日曜。マスの中身は core が決める。部の予定は、点・札・期間の台で重ねる */
 export function MonthCalendar({
   month,
   days,
@@ -85,7 +85,10 @@ export function MonthCalendar({
         ))}
       </div>
       {monthWeeks(month, weekStart).map((week, row) => (
-        <div key={row} className="cal-week">
+        <div
+          key={row}
+          className={weekBands?.[row]?.bands.length ? 'cal-week cal-week-plated' : 'cal-week'}
+        >
           {weekBands?.[row] && <PeriodBands week={weekBands[row]} />}
           <div className="cal-grid">
             {week.map((date, col) => {

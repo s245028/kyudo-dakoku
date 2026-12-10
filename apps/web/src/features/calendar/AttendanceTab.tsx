@@ -112,7 +112,7 @@ function useMonthView({
       month,
     ],
   );
-  // 部の予定を重ねるときの、日ごとの点・札と、週のあいだの期間の帯
+  // 部の予定を重ねるときの、日ごとの点・札と、期間の台
   const clubDays = useMemo(
     () =>
       clubLoaded

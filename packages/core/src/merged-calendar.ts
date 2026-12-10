@@ -33,7 +33,7 @@ export type ClubMarks = {
 /**
  * 1日の部の予定から、マスに出すものを選ぶ。
  * 出すのは行事・大会・強練・休み。休講・補講と、自分の入らない強練は出さない。
- * 選考期間・強練期間は、マスではなく週のあいだの帯で出す（`periodBands`）
+ * 選考期間・強練期間は、マスではなく、マスのうしろの淡い台で出す（`periodBands`）
  */
 export function clubMarksOf(day: ClubDay, mySquadLabels: ReadonlySet<string>): ClubMarks {
   const dots: ClubDot[] = [];
@@ -77,7 +77,7 @@ export function monthWeeks(month: Month, weekStart: WeekStart): MonthWeek[] {
 
 export type PeriodKind = 'selection' | 'training';
 
-/** 週のあいだに出す、やわらかい帯1本 */
+/** 週ごとの、期間の台1枚 */
 export type PeriodBand = {
   kind: PeriodKind;
   /** 帯の名前。「選考期間」「強練期間」 */
@@ -134,8 +134,8 @@ export function periodsOf(selections: readonly Selection[]): Period[] {
 }
 
 /**
- * 月の各週に、帯を何本どこへ出すか。帯は週の行のあいだ（その週のマスの上）に出す。
- * 2本まで縦に並べ、超えた分は `more` に数える
+ * 月の各週に、帯を何本どこへ出すか。画面ではマスのうしろの淡い台にのせる。
+ * 2本まで出し、超えた分は `more` に数える
  */
 export function periodBands(
   month: Month,

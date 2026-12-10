@@ -28,7 +28,7 @@
   --cal-absent-bg: #ebe8e1;
   --cal-absent-line: #d6d1c6;
   --cal-absent-mark: #6b665c;
-  /* 出欠カレンダーに重ねる部の予定：左下の点、大会の札、週のあいだの期間の帯 */
+  /* 出欠カレンダーに重ねる部の予定：左下の点、大会の札、期間の台 */
   --cal-dot-event: #d4a017;
   --cal-dot-squad-bg: #f6e9b4;
   --cal-dot-squad-line: #d4a017;
@@ -43,6 +43,15 @@
   --cal-training-to: #f5ecd6;
   --cal-training-ink: #5e4210;
   --cal-training-edge: #a8832c;
+  /* 期間の台：マスのうしろの、ごく淡い色。日なたで見えにくければ、ここだけ濃くする */
+  --cal-selection-wash: #f4effa;
+  --cal-selection-wash-ink: #7d6e96;
+  --cal-selection-wash-line: #ddd3ec;
+  --cal-training-wash: #faf4e2;
+  --cal-training-wash-ink: #8a7a55;
+  --cal-training-wash-line: #ecdfb8;
+  --cal-plate-side: 3px;
+  --cal-plate-below: 14px;
   /* 次の大会のカード：深い茶金（文字・区切り線・進み具合の線） */
   --cal-card-from: #241b07;
   --cal-card-mid: #4d3a10;
