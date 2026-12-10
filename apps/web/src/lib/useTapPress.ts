@@ -1,7 +1,7 @@
 // 指で押すボタンを、click に頼らず、指が触れた場所で決める。
 // iOS Safari は、短い間隔で近い場所を2回タップすると「ダブルタップ」と見て、
 // 2回目の click を、1回目に触れたボタンへ出し直すことがある。続けて打つマスが、前のマスを押したことになってしまう。
-// 指（タッチ・ペン）は、同じボタンの上で押して離したときに1回だけ押し、そのあとに来る click は捨てる。
+// 指（タッチ・ペン）は、同じボタンの上で押して離したときに1回だけ押し、そのあと短い間に来る click は、どのボタンへ来ても捨てる。
 // マウスとキーボード（Enter・Space）は、今までどおり click で押す
 import { useEffect, useState } from 'react';
 
@@ -25,7 +25,8 @@ export type TapHandlers = {
 export function createTapPress(initial: (key: string) => void, now: () => number = Date.now) {
   let press = initial;
   let down: { pointerId: number; key: string; x: number; y: number } | null = null;
-  const swallow = new Map<string, number>();
+  // 指で最後に押した時刻。そのあとの click は、どのボタンへ来ても捨てる（出し直しは前のボタンへ来るため）
+  let lastTapAt: number | null = null;
 
   const handlers = (key: string): TapHandlers => ({
     onPointerDown: (event) => {
@@ -41,7 +42,7 @@ export function createTapPress(initial: (key: string) => void, now: () => number
       // 指が動いていたら、スクロールのつもり。押さない
       const moved = Math.hypot((event.clientX ?? 0) - started.x, (event.clientY ?? 0) - started.y);
       if (moved > TAP_MOVE_MAX_PX) return;
-      swallow.set(key, now());
+      lastTapAt = now();
       press(key);
     },
     // 指が動いてスクロールになったときは、押さない
@@ -49,9 +50,7 @@ export function createTapPress(initial: (key: string) => void, now: () => number
       down = null;
     },
     onClick: () => {
-      const at = swallow.get(key);
-      swallow.delete(key);
-      if (at !== undefined && now() - at <= TAP_CLICK_WINDOW_MS) return;
+      if (lastTapAt !== null && now() - lastTapAt <= TAP_CLICK_WINDOW_MS) return;
       press(key);
     },
   });
