@@ -139,7 +139,10 @@ export function DaySheet({
 
   // 取っ手・見出しの行：指（ペン・マウス）で引く
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest('.day-sheet-actions')) return;
+    const target = event.target as Node;
+    // 「＋予定」から開いたシートは React の木ではここの中だが、画面では別の場所にある。そこでの操作は引かない
+    if (!event.currentTarget.contains(target)) return;
+    if ((target as Element).closest('.day-sheet-actions')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     beginDrag(event.clientY);
   };
@@ -240,6 +243,8 @@ export function DaySheet({
   // 入力欄にフォーカスしたら、大きくする（キーボードで隠れないため）
   const onFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
+    // 上に開いたシート（足す・直す）の入力欄は、ここでは扱わない
+    if (!sheet.current?.contains(target)) return;
     if (target.matches('input, textarea, select, [contenteditable="true"]')) setFull(true);
   };
 
