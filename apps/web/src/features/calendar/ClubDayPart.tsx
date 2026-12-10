@@ -6,6 +6,8 @@ import {
   type Selection,
   type StoredClubEvent,
 } from '@kyudo/core';
+import type { TournamentStanding } from '@kyudo/core';
+import { TournamentDayLinks } from '../schedule/TournamentDaySheet.tsx';
 import { SelectionRecord } from './SelectionRecord.tsx';
 
 type Row = { key: string; kind: string; name: string; tag: string; detail?: string | undefined };
@@ -30,6 +32,10 @@ export function ClubDayPart({
   mySquadLabels,
   selections,
   onEdit,
+  allSelections,
+  onTournamentSaved,
+  standing,
+  practiceDeadline,
 }: {
   date: string;
   today: string;
@@ -41,6 +47,14 @@ export function ClubDayPart({
   selections: readonly Selection[];
   /** 予定を足す・直せる人だけに渡す。「部全体の予定」を開く */
   onEdit?: (() => void) | undefined;
+  /** 大会の日の出欠を決められる人だけに渡す：全部の選考（性別で絞らない） */
+  allSelections?: readonly Selection[] | undefined;
+  /** 大会の日の出欠を決めたあと、読み直す */
+  onTournamentSaved?: (() => Promise<unknown> | void) | undefined;
+  /** 大会の日の、自分の扱い。大会の日でなければ null */
+  standing?: TournamentStanding | null | undefined;
+  /** その日の自分の集合時刻（出ない人で部活ありのとき、いつもの練習で判定されると伝える） */
+  practiceDeadline?: string | null | undefined;
 }) {
   const rows: Row[] = [];
   for (const item of clubDay?.items ?? []) {
@@ -62,6 +76,24 @@ export function ClubDayPart({
     (period) => period.kind === 'training' && period.from <= date && date <= period.to,
   );
 
+  const tournamentLinks = allSelections && onTournamentSaved && (
+    <TournamentDayLinks
+      date={date}
+      selections={allSelections}
+      today={today}
+      onSaved={onTournamentSaved}
+    />
+  );
+  const standingLine = standing && (
+    <p className={`day-standing day-standing-${standing.kind}`}>
+      {standing.kind === 'attending' &&
+        'あなた：大会に出る — この日の出欠は「対象外」。連絡はいりません'}
+      {standing.kind === 'leave' && 'あなた：公欠'}
+      {standing.kind === 'practice' &&
+        `あなた：いつもの練習${practiceDeadline ? ` — ${practiceDeadline}集合・判定あり（大会に出ないため）` : ''}`}
+      {standing.kind === 'no_practice' && 'この日は部活なし（大会のため）'}
+    </p>
+  );
   const editLink = onEdit && (
     <button type="button" className="day-edit-link" onClick={onEdit}>
       部全体の予定で直す ›
@@ -72,6 +104,8 @@ export function ClubDayPart({
     return (
       <>
         <p className="day-none">部の予定はありません</p>
+        {standingLine}
+        {tournamentLinks}
         {editLink}
       </>
     );
@@ -112,6 +146,8 @@ export function ClubDayPart({
           </li>
         ))}
       </ul>
+      {standingLine}
+      {tournamentLinks}
       {editLink}
     </>
   );

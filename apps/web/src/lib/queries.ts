@@ -134,6 +134,8 @@ export const loadSchedule = (since: string) =>
         .in('kind', [...SCHEDULE_KINDS])
         .is('approval', null)
         .is('member_id', null)
+        // システムが入れた行（大会の日の「部活なし」など）は、休みとしては出さない
+        .is('source', null)
         .gte('date', since),
   );
 

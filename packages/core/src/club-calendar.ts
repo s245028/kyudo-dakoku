@@ -38,6 +38,8 @@ export type ClubItem = {
   scope?: SquadScope;
   /** 選考の設定から読んだ、見るだけの帯 */
   readOnly: boolean;
+  /** 部活なしの行事・大会の日（マスには、休みと同じ点も出す） */
+  clubOff?: boolean;
 };
 
 export type ClubDay = { date: PracticeDate; items: ClubItem[] };
@@ -85,6 +87,7 @@ export function buildClubMonth(input: {
       span: 'single',
       ids: [stored.id],
       ...(scope ? { scope } : {}),
+      ...(stored.event.clubPractice === false ? { clubOff: true } : {}),
       readOnly: false,
     });
   }
@@ -102,6 +105,7 @@ export function buildClubMonth(input: {
           span: spanOf(date, tournament.from, tournament.to),
           ids: [],
           readOnly: true,
+          ...(tournament.clubPractice === false ? { clubOff: true } : {}),
         });
       }
       const trainingKey = `p|${date}`;

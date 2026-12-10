@@ -121,6 +121,18 @@ describe('clubMarksOf', () => {
     expect(marks.dots.map((dot) => dot.kind)).toEqual(['event', 'squad', 'rest']);
   });
 
+  it('部活なしの行事・大会の日は、休みと同じ点も出す（名前の札はそのまま）', () => {
+    const marks = clubMarksOf(
+      day(
+        { ...item('tournament', '県大会'), clubOff: true },
+        { ...item('event', '食事会'), clubOff: true },
+      ),
+      new Set(),
+    );
+    expect(marks.tournament).toBe('県大会');
+    expect(marks.dots.map((dot) => dot.kind)).toEqual(['event', 'rest', 'rest']);
+  });
+
   it('自分の入らない強練は出さない', () => {
     const marks = clubMarksOf(day(item('squad', '女子強練')), new Set(['男子強練']));
     expect(marks.dots).toEqual([]);

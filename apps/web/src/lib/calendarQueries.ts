@@ -36,7 +36,7 @@ type ExceptionRow = Omit<PracticeException, 'contactedAt' | 'event' | 'selfSubmi
 };
 
 const EXCEPTION_COLUMNS =
-  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad';
+  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad, clubPractice:event_club_practice, source';
 
 /** データベースの時刻は秒まであるので、`HH:mm` にそろえる */
 const clock = (time: string) => time.slice(0, 5);

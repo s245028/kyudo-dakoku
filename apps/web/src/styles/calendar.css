@@ -1233,3 +1233,33 @@ button.sent-button-red-fill {
 .cal-legend-head {
   flex: none;
 }
+
+/* 押した日の欄：大会の日の、自分の扱い（あなた：…） */
+.day-standing {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+.day-standing-attending,
+.day-standing-leave {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+/* 押した日の欄：大会の日の、自分の扱い（あなた：…） */
+.day-standing {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+.day-standing-attending,
+.day-standing-leave {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
