@@ -151,6 +151,8 @@ export function ScanTab(props: ScanTabProps) {
           <ResultCard
             outcome={phase}
             memberName={home.member.name}
+            today={view.today}
+            judgeStartDate={home.settings.judgeStartDate ?? null}
             onUndone={(updated) => {
               setPhase({ type: 'undone' });
               onHome(updated);

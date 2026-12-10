@@ -1,7 +1,8 @@
-import { PUNCH_LABELS } from '@kyudo/core';
+import { isJudgedDate, PUNCH_LABELS, type PracticeDate } from '@kyudo/core';
 import { useEffect, useState } from 'react';
 import { callAction, messageOf } from '../../lib/api.ts';
 import type { Home } from '../../lib/home.ts';
+import { judgeLine } from './judgeLine.ts';
 import type { ScanOutcome, ScanResponse } from './scanResult.ts';
 
 /** 取り消しの締め切りより少し早く、ボタンを隠す */
@@ -11,14 +12,29 @@ const UNDO_MIN_VISIBLE_SECONDS = 5;
 type ResultCardProps = {
   outcome: ScanOutcome;
   memberName: string;
+  /** 打刻した日（練習日）と、出欠の判定を始める日。始まる前の日は「判定なし」と出す */
+  today: PracticeDate;
+  judgeStartDate: PracticeDate | null;
   onUndone: (home: Home) => void;
 };
 
-export function ResultCard({ outcome, memberName, onUndone }: ResultCardProps) {
+export function ResultCard({
+  outcome,
+  memberName,
+  today,
+  judgeStartDate,
+  onUndone,
+}: ResultCardProps) {
   return (
     <div className={`result result-${toneOf(outcome)} pop-in`} role="status">
       {outcome.type === 'recorded' && (
-        <Recorded scan={outcome.scan} memberName={memberName} onUndone={onUndone} />
+        <Recorded
+          scan={outcome.scan}
+          memberName={memberName}
+          judged={isJudgedDate(today, judgeStartDate)}
+          judgeStartDate={judgeStartDate}
+          onUndone={onUndone}
+        />
       )}
       {outcome.type === 'undone' && (
         <>
@@ -44,10 +60,14 @@ function toneOf(outcome: ScanOutcome): 'in' | 'out' | 'error' {
 function Recorded({
   scan,
   memberName,
+  judged,
+  judgeStartDate,
   onUndone,
 }: {
   scan: ScanResponse;
   memberName: string;
+  judged: boolean;
+  judgeStartDate: PracticeDate | null;
   onUndone: (home: Home) => void;
 }) {
   return (
@@ -60,17 +80,7 @@ function Recorded({
         </p>
       ) : (
         <>
-          <p
-            className={
-              scan.lateMinutes > 0 || scan.missed
-                ? 'result-judge result-judge-late'
-                : 'result-judge'
-            }
-          >
-            {scan.message}
-            {scan.penaltyAdded && '　罰がつきました'}
-            {scan.penaltyPending && '　連絡か申請が承認待ちのため、罰は保留しています'}
-          </p>
+          <JudgeRow scan={scan} judged={judged} judgeStartDate={judgeStartDate} />
           {scan.penaltyAdded && (
             <p className="result-note">
               やることは「罰」タブで確認し、終わったら証拠画像を副務に送ってください。
@@ -82,6 +92,19 @@ function Recorded({
       )}
     </>
   );
+}
+
+function JudgeRow({
+  scan,
+  judged,
+  judgeStartDate,
+}: {
+  scan: Extract<ScanResponse, { duplicate: false }>;
+  judged: boolean;
+  judgeStartDate: PracticeDate | null;
+}) {
+  const judge = judgeLine(scan, judged, judgeStartDate);
+  return <p className={`result-judge result-judge-${judge.tone}`}>{judge.text}</p>;
 }
 
 function UndoButton({
