@@ -20,8 +20,10 @@ export type Shot = 0 | 1 | null;
 export type ShotRow = Shot[];
 
 export const SHOTS_PER_ROW = 4;
-/** 1件に記録できる射数。打ち間違いを止める */
-export const HIT_MAX_SHOTS = 200;
+/** 1件（1日の1区分）に記録できる射数。打ち間違いを止める。100立ち（400射）まで */
+export const HIT_MAX_SHOTS = 400;
+/** 部の立ちの記録で、1人が1日に入れられる射数。個人の記録の上限とは別に、今までの200射のまま */
+export const CLUB_DAY_MAX_SHOTS = 200;
 const HIT_MAX_ROWS = HIT_MAX_SHOTS / SHOTS_PER_ROW;
 /** 1日に引く目標の射数。グラフに線で出すだけで、順位の条件ではない */
 export const DAILY_TARGET_SHOTS = 40;
