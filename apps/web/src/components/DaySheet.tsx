@@ -45,7 +45,7 @@ export function DaySheet({
   label: string;
   /** 見出しの左（日付・今日・集合の区分） */
   title: ReactNode;
-  /** 見出しの右（「＋足す」など）。✕ はこの右に自動で付く */
+  /** 見出しの右（「＋予定」など）。✕ はこの右に自動で付く */
   actions?: ReactNode;
   onClose: () => void;
   children: ReactNode;

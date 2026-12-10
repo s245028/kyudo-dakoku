@@ -19,7 +19,7 @@
   gap: 12px;
 }
 
-/* 「＋足す」の行。出欠タブの `.layer-tools` と同じ位置・同じ大きさ */
+/* 「＋予定」の行。出欠タブの `.layer-tools` と同じ位置・同じ大きさ */
 .club-schedule-tools {
   display: flex;
   gap: 8px;
