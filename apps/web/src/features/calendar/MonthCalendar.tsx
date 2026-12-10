@@ -139,6 +139,7 @@ export function MonthCalendar({
             className={classOf(day, day.date === selectedDate)}
             aria-label={describeDay(day, clubMarks)}
             aria-pressed={day.date === selectedDate}
+            data-day-cell={day.date}
             onClick={() => onSelect(day.date)}
           >
             {content}
