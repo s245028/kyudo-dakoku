@@ -193,7 +193,7 @@ describe('periodBands', () => {
   it('強練期間の帯は、期間の週に出る', () => {
     const weeks = periodBands('2026-12', 'monday', [selection()]);
     const training = weeks[2]!.bands.find((band) => band.kind === 'training')!;
-    expect(training).toMatchObject({ name: '強練期間', startCol: 0, endCol: 6, startsHere: true });
+    expect(training).toMatchObject({ name: '強練期間', startCol: 0, endCol: 5, startsHere: true });
   });
 
   it('同じ期間の選考（男子と両方）は1本にまとめる', () => {

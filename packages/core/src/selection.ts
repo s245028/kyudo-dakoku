@@ -1,5 +1,5 @@
 // 部の立ちと選考の計算。DB や画面には触れない
-import { isPracticeDate, type PracticeDate } from './date.ts';
+import { addDays, isPracticeDate, type PracticeDate } from './date.ts';
 import {
   GROUP_SIZE,
   isSquadPart,
@@ -248,12 +248,17 @@ function validateTraining(input: Selection): string | null {
     }
   }
   if (input.trainingFrom !== null) {
-    const last = input.tournaments
-      .map((tournament) => tournament.to)
+    // 強練の期間は、最後の大会の初日の前日まで（大会の日は強練ではなく大会）
+    const lastStart = input.tournaments
+      .map((tournament) => tournament.from)
       .sort()
       .at(-1);
-    if (!isPracticeDate(input.trainingFrom) || !last || input.trainingFrom > last) {
-      return '強練の開始日は、大会の最終日までにしてください。';
+    if (
+      !isPracticeDate(input.trainingFrom) ||
+      !lastStart ||
+      input.trainingFrom > addDays(lastStart, -1)
+    ) {
+      return '強練の開始日は、大会の初日の前日までにしてください。';
     }
   }
   if (input.starters !== null) {

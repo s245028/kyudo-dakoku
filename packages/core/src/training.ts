@@ -15,16 +15,20 @@ import type { Selection, SelectionResult } from './selection.ts';
 
 type TrainingSettings = Pick<Selection, 'tournaments' | 'trainingFrom' | 'starters'>;
 
-/** 強練の期間。開始日から、最後の大会の最終日まで。決まっていなければ null */
+/**
+ * 強練の期間。開始日から、最後の大会の初日の前日まで（大会の日そのものは、強練ではなく大会）。
+ * 大会が2つあるときは、間の日も強練のまま。決まっていなければ null
+ */
 export function trainingPeriod(
   selection: TrainingSettings,
 ): { from: PracticeDate; to: PracticeDate } | null {
-  const last = selection.tournaments
-    .map((tournament) => tournament.to)
+  const lastStart = selection.tournaments
+    .map((tournament) => tournament.from)
     .sort()
     .at(-1);
-  if (!selection.trainingFrom || !last || selection.starters === null) return null;
-  return selection.trainingFrom <= last ? { from: selection.trainingFrom, to: last } : null;
+  if (!selection.trainingFrom || !lastStart || selection.starters === null) return null;
+  const to = addDays(lastStart, -1);
+  return selection.trainingFrom <= to ? { from: selection.trainingFrom, to } : null;
 }
 
 export function inTrainingPeriod(selection: TrainingSettings, date: PracticeDate): boolean {

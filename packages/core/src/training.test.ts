@@ -47,12 +47,31 @@ const tournament = { name: '選手権', from: '2027-01-24', to: '2027-01-25' };
 const settings = { tournaments: [tournament], trainingFrom: '2026-12-08', starters: 3 };
 
 describe('強練の期間', () => {
-  it('開始日から最後の大会の最終日まで', () => {
-    expect(trainingPeriod(settings)).toEqual({ from: '2026-12-08', to: '2027-01-25' });
+  it('開始日から、最後の大会の初日の前日まで（大会の日は強練ではない）', () => {
+    expect(trainingPeriod(settings)).toEqual({ from: '2026-12-08', to: '2027-01-23' });
     expect(inTrainingPeriod(settings, '2026-12-07')).toBe(false);
     expect(inTrainingPeriod(settings, '2026-12-08')).toBe(true);
-    expect(inTrainingPeriod(settings, '2027-01-25')).toBe(true);
-    expect(inTrainingPeriod(settings, '2027-01-26')).toBe(false);
+    expect(inTrainingPeriod(settings, '2027-01-23')).toBe(true);
+    expect(inTrainingPeriod(settings, '2027-01-24')).toBe(false);
+    expect(inTrainingPeriod(settings, '2027-01-25')).toBe(false);
+  });
+
+  it('大会が12/27〜28、開始が12/17なら、12/17〜12/26', () => {
+    const one = {
+      starters: 3,
+      trainingFrom: '2026-12-17',
+      tournaments: [{ name: 'a', from: '2026-12-27', to: '2026-12-28' }],
+    };
+    expect(trainingPeriod(one)).toEqual({ from: '2026-12-17', to: '2026-12-26' });
+  });
+
+  it('開始日が大会の初日と同じ（前日までの日がない）なら、期間はない', () => {
+    const none = {
+      starters: 3,
+      trainingFrom: '2026-12-27',
+      tournaments: [{ name: 'a', from: '2026-12-27', to: '2026-12-28' }],
+    };
+    expect(trainingPeriod(none)).toBeNull();
   });
 
   it('大会・開始日・スタメンのどれかが決まっていなければ、期間はない', () => {
@@ -61,12 +80,15 @@ describe('強練の期間', () => {
     expect(trainingPeriod({ ...settings, starters: null })).toBeNull();
   });
 
-  it('大会が2つあれば、後のほうの最終日まで', () => {
+  it('大会が2つあれば、後のほうの初日の前日まで。間の日も、最初の大会の日も強練のまま', () => {
     const two = {
       ...settings,
       tournaments: [tournament, { name: '全国', from: '2027-02-10', to: '2027-02-12' }],
     };
-    expect(trainingPeriod(two)?.to).toBe('2027-02-12');
+    expect(trainingPeriod(two)?.to).toBe('2027-02-09');
+    expect(inTrainingPeriod(two, '2027-01-24')).toBe(true);
+    expect(inTrainingPeriod(two, '2027-02-01')).toBe(true);
+    expect(inTrainingPeriod(two, '2027-02-10')).toBe(false);
   });
 });
 
@@ -211,20 +233,17 @@ describe('期間の自動の変更', () => {
     expect(days.map((day) => `${day.date}:${day.memberId}`).sort()).toEqual([
       '2026-12-09:m1',
       '2026-12-09:m2',
-      '2026-12-10:m1',
-      '2026-12-10:m2',
-      '2026-12-11:m1',
-      '2026-12-11:m2',
     ]);
   });
 
   it('同じ人が2つの選考にいても、1日に1つ', () => {
     const one = {
       tournaments: [{ name: 'a', from: '2026-12-10', to: '2026-12-10' }],
-      trainingFrom: '2026-12-10',
+      trainingFrom: '2026-12-05',
       starters: 3,
     };
-    expect(trainingDays([one, one], [['m1'], ['m1']], '2026-12-01')).toHaveLength(1);
+    // 12/5〜12/9 の5日ぶん（大会の日の12/10は入らない）
+    expect(trainingDays([one, one], [['m1'], ['m1']], '2026-12-01')).toHaveLength(5);
   });
 });
 

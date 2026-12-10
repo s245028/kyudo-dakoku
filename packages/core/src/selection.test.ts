@@ -94,6 +94,16 @@ describe('部の立ちと選考', () => {
     expect(validateSelection(selection({ requiredShots: 9 })).ok).toBe(false);
   });
 
+  it('強練の開始日は、最後の大会の初日の前日までにする', () => {
+    const tournaments = [{ name: '大会', from: '2026-12-27', to: '2026-12-28' }];
+    const base = { tournaments, starters: 3, places: 5 };
+    expect(validateSelection(selection({ ...base, trainingFrom: '2026-12-26' })).ok).toBe(true);
+    expect(validateSelection(selection({ ...base, trainingFrom: '2026-12-27' }))).toMatchObject({
+      ok: false,
+      message: '強練の開始日は、大会の初日の前日までにしてください。',
+    });
+  });
+
   it('日をまたいで最初のN射だけ数え、途中で切れた回を内訳に入れない', () => {
     const chosen = selection({ countShots: 6, requiredShots: 4, members: [member('a')] });
     const rounds = [
