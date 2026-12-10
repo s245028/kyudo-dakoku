@@ -13,6 +13,7 @@ import {
   shuffleTrainingOthers,
   swapTrainingMembers,
   trainingDays,
+  trainingDayOf,
   trainingGroupZones,
   trainingPeriod,
   trainingRoster,
@@ -89,6 +90,26 @@ describe('強練の期間', () => {
     expect(inTrainingPeriod(two, '2027-01-24')).toBe(true);
     expect(inTrainingPeriod(two, '2027-02-01')).toBe(true);
     expect(inTrainingPeriod(two, '2027-02-10')).toBe(false);
+  });
+});
+
+describe('強練期間の何日目か', () => {
+  const one = {
+    starters: 3,
+    trainingFrom: '2026-12-17',
+    tournaments: [{ name: 'a', from: '2026-12-27', to: '2026-12-28' }],
+  };
+
+  it('12/17〜12/26 の10日のうち、12/20 は4日目', () => {
+    expect(trainingDayOf(one, '2026-12-17')).toEqual({ day: 1, total: 10 });
+    expect(trainingDayOf(one, '2026-12-20')).toEqual({ day: 4, total: 10 });
+    expect(trainingDayOf(one, '2026-12-26')).toEqual({ day: 10, total: 10 });
+  });
+
+  it('期間の外（開始の前・大会の日）は null', () => {
+    expect(trainingDayOf(one, '2026-12-16')).toBeNull();
+    expect(trainingDayOf(one, '2026-12-27')).toBeNull();
+    expect(trainingDayOf({ ...one, starters: null }, '2026-12-20')).toBeNull();
   });
 });
 

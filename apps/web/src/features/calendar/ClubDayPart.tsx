@@ -2,6 +2,7 @@ import {
   PERIOD_NAMES,
   periodsOf,
   shortDate,
+  trainingDayOf,
   type ClubDay,
   type Selection,
   type StoredClubEvent,
@@ -72,6 +73,10 @@ export function ClubDayPart({
   const selecting = selections.filter(
     (selection) => selection.from <= date && date <= selection.to,
   );
+  // 強練期間の何日目か（カードから消した「何日目 / 全何日」を、ここに出す）
+  const trainingDay =
+    selections.map((selection) => trainingDayOf(selection, date)).find((entry) => entry !== null) ??
+    null;
   const training = periodsOf(selections).filter(
     (period) => period.kind === 'training' && period.from <= date && date <= period.to,
   );
@@ -142,6 +147,7 @@ export function ClubDayPart({
             <span className="day-row-name">{PERIOD_NAMES.training}</span>
             <span className="day-row-detail">
               {shortDate(period.from)}〜{shortDate(period.to)}
+              {trainingDay && `・${trainingDay.day}日目 / 全${trainingDay.total}日`}
             </span>
           </li>
         ))}
