@@ -819,7 +819,7 @@ button.sent-button-red-fill {
   outline-offset: -1px;
 }
 
-/* 「＋足す」の行。切り替えの下の右端 */
+/* 「＋予定」の行。切り替えの下の右端 */
 .layer-tools {
   display: flex;
   justify-content: flex-end;

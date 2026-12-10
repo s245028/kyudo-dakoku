@@ -37,7 +37,7 @@ export function ClubAddButton({
   return (
     <>
       <button type="button" className="small layer-add" onClick={() => setOpen(true)}>
-        ＋足す
+        ＋予定
       </button>
       {open && (
         <ClubAddSheet

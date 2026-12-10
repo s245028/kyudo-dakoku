@@ -215,7 +215,7 @@ export function ClubSchedulePanel({
             className="small"
             onClick={() => openAdd(squadOnly ? 'squad' : 'rest', [today])}
           >
-            ＋{squadOnly ? '強練を足す' : '足す'}
+            ＋{squadOnly ? '強練の予定' : '予定'}
           </button>
         </div>
       )}
