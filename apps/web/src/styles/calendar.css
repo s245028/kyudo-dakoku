@@ -887,6 +887,20 @@ button.sent-button-red-fill {
   font-size: 14px;
 }
 
+/* 押した日の欄から「部全体の予定」を開く、小さな文字のボタン */
+.day-edit-link {
+  display: block;
+  min-height: 36px;
+  margin: 4px 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .day-rows {
   display: grid;
   gap: 8px;

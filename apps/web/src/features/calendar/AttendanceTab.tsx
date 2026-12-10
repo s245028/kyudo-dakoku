@@ -353,6 +353,7 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
                 )
               }
               selections={selections}
+              onEdit={canEditLineups(member) ? () => onOpenSection('clubSchedule') : undefined}
             />
           ) : undefined
         }
