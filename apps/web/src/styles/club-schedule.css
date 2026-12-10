@@ -11,8 +11,6 @@
   --club-squad-ink: #123d2a;
   --club-tournament: #e3b53a;
   --club-tournament-ink: #3b2a00;
-  --club-training-line: #7a5a1f;
-  --club-training-line-width: 3px;
   --club-picked: #1f5a40;
 }
 
@@ -21,10 +19,17 @@
   gap: 12px;
 }
 
+/* 「＋足す」の行。出欠タブの `.layer-tools` と同じ位置・同じ大きさ */
 .club-schedule-tools {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.club-schedule-tools button {
+  min-height: 36px;
+  margin: 0;
 }
 
 .club-schedule-tools button[aria-pressed='true'] {
@@ -32,7 +37,6 @@
 }
 
 button.cal-cell.club-cell {
-  min-height: 74px;
   align-items: stretch;
   overflow: hidden;
   text-align: left;
@@ -62,6 +66,16 @@ button.club-cell.is-locked {
   line-height: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* マスの中の名前は、切らずに2行まで折り返す（行の高さは、その週のマスがそろって広がる） */
+.club-cell .club-item {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .club-item:empty {
@@ -94,18 +108,6 @@ button.club-cell.is-locked {
   font-weight: 700;
 }
 
-/* 強練の期間は、帯にせず、マスの下の線だけ */
-button.club-cell[data-training='true'] {
-  box-shadow: inset 0 calc(-1 * var(--club-training-line-width)) 0 var(--club-training-line);
-}
-
-.club-item-training {
-  height: var(--club-training-line-width);
-  padding: 0;
-  border-radius: 0;
-  background: var(--club-training-line);
-}
-
 /* 日をまたぐ帯は、マスの内側に収める。つながりは、角丸の形（始まりは左だけ、終わりは右だけ丸い）と、名前を始まりの日と週の始まりにだけ出すことで見せる */
 .club-span-start {
   border-top-right-radius: 0;
@@ -121,33 +123,16 @@ button.club-cell[data-training='true'] {
   border-bottom-left-radius: 0;
 }
 
-.club-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: var(--sub);
-  font-size: 11px;
-}
-
-.club-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.club-legend .club-item {
+/* 凡例の色見本（出欠タブの凡例と並ぶ） */
+.cal-legend .club-item {
   display: inline-block;
   width: 18px;
   height: 10px;
   padding: 0;
 }
 
-.club-legend .club-item:empty {
+.cal-legend .club-item:empty {
   min-height: 0;
-}
-
-.club-legend .club-item-training {
-  height: var(--club-training-line-width);
 }
 
 .club-select-bar {
@@ -329,8 +314,8 @@ button.club-cell[data-training='true'] {
 }
 
 /* カレンダーの下の一覧は、カレンダーの箱にくっつけない */
-.club-cal + .club-month-list,
-.club-cal + .club-bulk,
-.club-cal + .empty {
+.cal-legend + .club-month-list,
+.cal-legend + .club-bulk,
+.cal-legend + .empty {
   margin-top: 14px;
 }

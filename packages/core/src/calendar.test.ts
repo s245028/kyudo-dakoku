@@ -118,17 +118,17 @@ describe('月', () => {
     expect(weekHeaders('sunday')[0]?.weekday).toBe(0);
   });
 
-  it('前は記録のある最初の月まで、先は連絡できる最後の日の月まで', () => {
+  it('前は記録のある最初の月まで、先は今月から12か月先まで（部の予定を先まで見られる）', () => {
     expect(calendarMonthBounds({ today: TODAY, firstRecordDate: '2026-09-14' })).toEqual({
       first: '2026-09',
-      last: '2026-12',
+      last: '2027-12',
     });
     expect(calendarMonthBounds({ today: TODAY, firstRecordDate: null })).toEqual({
       first: '2026-12',
-      last: '2026-12',
+      last: '2027-12',
     });
     expect(calendarMonthBounds({ today: '2026-12-25', firstRecordDate: null }).last).toBe(
-      '2027-01',
+      '2027-12',
     );
   });
 });

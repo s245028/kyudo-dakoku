@@ -54,9 +54,12 @@ export function weekHeaders(start: WeekStart): { label: string; weekday: number 
   });
 }
 
+/** 今月から、先に何か月まで開けるか。部の予定（大会・期間・休み）は、連絡できる日より先まで見たい */
+export const CALENDAR_MONTHS_AHEAD = 12;
+
 /**
  * 開ける月の範囲。前は出欠の記録がある最初の月（記録がなければ今月）、
- * 先は連絡できる最後の日を含む月。
+ * 先は連絡できる最後の日を含む月と、今月から `CALENDAR_MONTHS_AHEAD` か月先のうち、遅いほう。
  */
 export function calendarMonthBounds(input: {
   today: PracticeDate;
@@ -66,7 +69,10 @@ export function calendarMonthBounds(input: {
   const recorded = input.firstRecordDate ? monthOf(input.firstRecordDate) : current;
   return {
     first: recorded < current ? recorded : current,
-    last: monthOf(addDays(input.today, NOTICE_DAYS_AHEAD)),
+    last: [
+      monthOf(addDays(input.today, NOTICE_DAYS_AHEAD)),
+      addMonths(current, CALENDAR_MONTHS_AHEAD),
+    ].reduce((later, month) => (month > later ? month : later)),
   };
 }
 

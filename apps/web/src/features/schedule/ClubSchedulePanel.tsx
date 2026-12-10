@@ -5,11 +5,11 @@ import {
   CLUB_ITEM_LABELS,
   datesOnWeekday,
   monthOf,
+  nextTournament,
+  periodBands,
   squadSeries,
   trainingPeriod,
   type SquadScope,
-  weekColumnOf,
-  weekHeaders,
   type ClubDay,
   type ClubItem,
   type ScheduleEntry,
@@ -21,6 +21,8 @@ import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
+import { CalendarFrame } from '../calendar/CalendarFrame.tsx';
+import { NextTournamentCard } from '../calendar/NextTournamentCard.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
 import { monthNumber } from '../../lib/faceOrder.ts';
@@ -39,14 +41,20 @@ const MONTH_RANGE = 12;
 const SUNDAY = 0;
 const SATURDAY = 6;
 /** 「毎週○曜を選ぶ」で、さかのぼらない・先に進む日数の範囲は、見ている月 */
-const ITEM_SHOWN = 3;
+/** マスに出す文字の札の数（出欠タブと同じ）。入りきらない分は「+1」 */
+const MAX_CELL_TAGS = 2;
 
 /** 帯・ラベルの文字。日をまたぐ帯は、始まりの日と日曜だけ名前を出す */
 function itemText(item: ClubItem, date: string, weekStartDay: number): string {
   if (item.span === 'middle' || item.span === 'end') {
-    return new Date(`${date}T00:00:00Z`).getUTCDay() === weekStartDay ? item.label : '';
+    return new Date(`${date}T00:00:00Z`).getUTCDay() === weekStartDay ? cellLabel(item) : '';
   }
-  return item.label;
+  return cellLabel(item);
+}
+
+/** マスの中の名前。強練は色と凡例で分かるので「強練」を省き、「男子」「女子」「男女」だけにして、切れにくくする */
+function cellLabel(item: ClubItem): string {
+  return item.kind === 'squad' ? item.label.replace('合同', '').replace(/強練$/, '') : item.label;
 }
 
 type MonthData = {
@@ -147,6 +155,12 @@ export function ClubSchedulePanel({
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const days = monthDays(month, data, squadOnly);
+  // 次の大会（出欠タブと同じカード）。強練だけの画面には出さない
+  const next = !squadOnly && data ? nextTournament(data.selections, today) : null;
+  const openDate = (date: string) => {
+    setMonth(monthOf(date));
+    setDetail(date);
+  };
   const weekStartDay = weekStart === 'monday' ? 1 : SUNDAY;
   const detailDay = days.find((day) => day.date === detail);
   const earliest = canEditPast ? undefined : today;
@@ -208,6 +222,7 @@ export function ClubSchedulePanel({
       <p className="form-error" role="alert">
         {action.error || error}
       </p>
+      {next && <NextTournamentCard tournament={next} today={today} onOpen={openDate} />}
       <SwipePager
         className="face-top"
         index={monthNumber(Number(month.slice(0, 4)), Number(month.slice(5)))}
@@ -228,7 +243,6 @@ export function ClubSchedulePanel({
           const shownMonth = addMonths(month, offset);
           const faceData = offset < 0 ? before.data : offset > 0 ? after.data : data;
           const faceDays = offset === 0 ? days : monthDays(shownMonth, faceData, squadOnly);
-          const faceBlanks = faceDays[0] ? weekColumnOf(faceDays[0].date, weekStart) : 0;
           const title = (
             <FaceTitle>
               {shownMonth.slice(0, 4)}年{Number(shownMonth.slice(5))}月
@@ -245,65 +259,53 @@ export function ClubSchedulePanel({
           return (
             <>
               {title}
-              <div className="cal club-cal">
-                <div className="cal-grid cal-weekdays" aria-hidden="true">
-                  {weekHeaders(weekStart).map(({ label, weekday }) => (
-                    <span
-                      key={label}
-                      className={
-                        weekday === SATURDAY
-                          ? 'cal-sat'
-                          : weekday === SUNDAY
-                            ? 'cal-sun'
-                            : undefined
-                      }
+              <CalendarFrame
+                month={shownMonth}
+                weekStart={weekStart}
+                weekBands={periodBands(shownMonth, weekStart, faceData.selections)}
+                className="club-cal"
+                renderCell={(date) => {
+                  const day = faceDays.find((entry) => entry.date === date);
+                  if (!day) return null;
+                  const isPicked = picked.includes(day.date);
+                  // 文字の札は、出欠タブと同じく2つまで。入りきらない分は「+1」（全部は押した日の欄に出る）
+                  const tags = day.items.filter((item) => item.kind !== 'training');
+                  const preview = add?.dates.includes(day.date) ? ADD_KIND_LABELS[add.kind] : null;
+                  const shown = tags.slice(0, preview ? MAX_CELL_TAGS - 1 : MAX_CELL_TAGS);
+                  const hidden = tags.length + (preview ? 1 : 0) - MAX_CELL_TAGS;
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
+                      aria-pressed={selecting !== null ? isPicked : undefined}
+                      aria-label={`${dateWithWeekday(day.date)}${tags.map((item) => `、${item.label}`).join('')}`}
+                      disabled={selecting !== null && !selectable(day.date)}
+                      onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
                     >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-                <div className="cal-grid">
-                  {Array.from({ length: faceBlanks }, (_, index) => (
-                    <span key={`blank-${index}`} />
-                  ))}
-                  {faceDays.map((day) => {
-                    const isPicked = picked.includes(day.date);
-                    return (
-                      <button
-                        key={day.date}
-                        type="button"
-                        className={`cal-cell cal-tappable club-cell${isPicked ? ' is-picked' : ''}${selecting && !selectable(day.date) ? ' is-locked' : ''}`}
-                        data-training={day.items.some((item) => item.kind === 'training')}
-                        aria-pressed={selecting !== null ? isPicked : undefined}
-                        aria-label={`${dateWithWeekday(day.date)}${day.items.map((item) => `、${item.label}`).join('')}`}
-                        disabled={selecting !== null && !selectable(day.date)}
-                        onClick={() => (selecting ? toggle(day.date) : setDetail(day.date))}
-                      >
-                        <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
-                          {Number(day.date.slice(8))}
+                      <span className={day.date === today ? 'cal-date cal-today' : 'cal-date'}>
+                        {Number(day.date.slice(8))}
+                      </span>
+                      {preview && <span className="club-item club-item-preview">{preview}</span>}
+                      {shown.map((item, index) => (
+                        <span
+                          key={`${item.kind}-${index}`}
+                          className={`club-item club-item-${item.kind} club-span-${item.span}`}
+                        >
+                          {itemText(item, day.date, weekStartDay)}
                         </span>
-                        {add?.dates.includes(day.date) && (
-                          <span className="club-item club-item-preview">
-                            {ADD_KIND_LABELS[add.kind]}
-                          </span>
-                        )}
-                        {day.items
-                          .filter((item) => item.kind !== 'training')
-                          .slice(0, ITEM_SHOWN)
-                          .map((item, index) => (
-                            <span
-                              key={`${item.kind}-${index}`}
-                              className={`club-item club-item-${item.kind} club-span-${item.span}`}
-                            >
-                              {itemText(item, day.date, weekStartDay)}
-                            </span>
-                          ))}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                      ))}
+                      {hidden > 0 && (
+                        <span className="cal-more" aria-hidden="true">
+                          +{hidden}
+                        </span>
+                      )}
+                    </button>
+                  );
+                }}
+              />
 
+              {offset === 0 && <Legend squadOnly={squadOnly} />}
               {offset === 0 && (
                 <MonthList
                   days={days}
@@ -319,7 +321,6 @@ export function ClubSchedulePanel({
         }}
       />
       {data && <PeriodLine selections={data.selections} />}
-      <Legend squadOnly={squadOnly} />
       {selecting && (
         <div className="club-select-bar" role="region" aria-label="選んだ日">
           <p>
@@ -609,19 +610,32 @@ function MonthList({
   );
 }
 
-/** 凡例。カレンダーの上に出す（スマホでも見える） */
+/** 凡例。出欠タブの凡例と同じ作りで、カレンダーの下に出す */
 function Legend({ squadOnly }: { squadOnly: boolean }) {
-  const kinds = (['rest', 'koma', 'event', 'squad', 'tournament', 'training'] as const).filter(
-    (kind) => !squadOnly || ['squad', 'tournament', 'training'].includes(kind),
+  const kinds = (['rest', 'koma', 'event', 'squad', 'tournament'] as const).filter(
+    (kind) => !squadOnly || ['squad', 'tournament'].includes(kind),
   );
   return (
-    <div className="club-legend" aria-label="色の見かた">
-      {kinds.map((kind) => (
-        <span key={kind}>
-          <i className={`club-item club-item-${kind}`} aria-hidden="true" />
-          {CLUB_ITEM_LABELS[kind]}
+    <div className="cal-legend" aria-label="色の見かた">
+      <p>
+        <b className="cal-legend-head">部の予定</b>
+        {kinds.map((kind) => (
+          <span key={kind} className="cal-legend-item">
+            <i className={`club-item club-item-${kind}`} aria-hidden="true" />
+            {CLUB_ITEM_LABELS[kind]}
+          </span>
+        ))}
+        {!squadOnly && (
+          <span className="cal-legend-item">
+            <i className="cal-legend-line cal-legend-selection" />
+            選考期間
+          </span>
+        )}
+        <span className="cal-legend-item">
+          <i className="cal-legend-line cal-legend-training" />
+          強練期間
         </span>
-      ))}
+      </p>
     </div>
   );
 }
