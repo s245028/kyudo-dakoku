@@ -102,7 +102,7 @@ export function EventForm({
       <TimeField
         name="deadline"
         label="集合時刻（遅刻の基準）"
-        defaultValue={event?.deadline}
+        defaultValue={event?.deadline ?? undefined}
         required
         compact
       />
@@ -110,7 +110,7 @@ export function EventForm({
         <TimeField
           name="startTime"
           label="開始"
-          defaultValue={event?.startTime}
+          defaultValue={event?.startTime ?? undefined}
           required
           compact
           likeField="deadline"

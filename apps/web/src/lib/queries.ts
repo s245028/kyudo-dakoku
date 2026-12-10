@@ -159,8 +159,8 @@ export async function loadEvents(since: string): Promise<StoredEvent[]> {
     date,
     event: {
       ...event,
-      deadline: event.deadline.slice(0, 5),
-      startTime: event.startTime.slice(0, 5),
+      deadline: event.deadline?.slice(0, 5) ?? null,
+      startTime: event.startTime?.slice(0, 5) ?? null,
       endTime: event.endTime?.slice(0, 5) ?? null,
     },
   }));

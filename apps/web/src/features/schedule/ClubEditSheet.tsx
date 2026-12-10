@@ -111,7 +111,7 @@ export function ClubEditSheet({
             <TimeField
               name="deadline"
               label="集合時刻（遅刻の基準）"
-              defaultValue={editing.stored.event.deadline}
+              defaultValue={editing.stored.event.deadline ?? undefined}
               required
               compact
             />
@@ -119,7 +119,7 @@ export function ClubEditSheet({
               <TimeField
                 name="startTime"
                 label="開始"
-                defaultValue={editing.stored.event.startTime}
+                defaultValue={editing.stored.event.startTime ?? undefined}
                 required
                 compact
                 likeField="deadline"

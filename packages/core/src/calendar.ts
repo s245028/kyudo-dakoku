@@ -7,7 +7,7 @@ import { isRetiredOn, type Member } from './member.ts';
 import { NOTICE_DAYS_AHEAD, NOTICE_KIND_LABELS, type NoticeDay } from './notice.ts';
 import { squadLabel, squadShortLabel, type SquadDay } from './squad.ts';
 import {
-  eventOn,
+  wholeEventOn,
   PART_LABELS,
   resolvePracticePlan,
   type Koma,
@@ -238,7 +238,7 @@ export function buildCalendarDay(input: CalendarInput, date: PracticeDate): Cale
   const decided = record !== undefined && record.result !== 'not_arrived' && date <= today;
   const fill = decided ? fillOf(record.result) : null;
   const penalty = input.penalties.some((entry) => entry.date === date);
-  const eventTitle = eventOn(date, input.exceptions)?.title ?? null;
+  const eventTitle = wholeEventOn(date, input.exceptions)?.title ?? null;
   const everyoneOff = input.exceptions.some(
     (exception) =>
       exception.date === date && exception.memberId === null && exception.kind === 'day_off',

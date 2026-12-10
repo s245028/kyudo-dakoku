@@ -63,7 +63,7 @@ export function SquadTimesSheet({
           <TimeField
             name="deadline"
             label="集合時刻（遅刻の基準）"
-            defaultValue={first.deadline}
+            defaultValue={first.deadline ?? undefined}
             required
             compact
           />
@@ -71,7 +71,7 @@ export function SquadTimesSheet({
             <TimeField
               name="startTime"
               label="開始"
-              defaultValue={first.startTime}
+              defaultValue={first.startTime ?? undefined}
               required
               compact
             />
