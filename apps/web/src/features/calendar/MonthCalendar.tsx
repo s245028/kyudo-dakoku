@@ -11,6 +11,9 @@ import {
 } from '@kyudo/core';
 import { PeriodBands } from './PeriodBands.tsx';
 
+/** マスに出す、文字の札・帯の数。入りきらない分は「+1」にする */
+const MAX_CELL_TAGS = 2;
+
 const SATURDAY = 6;
 const SUNDAY = 0;
 const SQUAD_STATE_NAMES = { join: '参加', absent: '欠席', only: '団体のみ' } as const;
@@ -95,23 +98,44 @@ export function MonthCalendar({
               const day = date ? byDate.get(date) : undefined;
               if (!day) return <span key={`blank-${row}-${col}`} />;
               const marks = clubMarks?.get(day.date);
-              const content = (
-                <>
-                  <span className={day.today ? 'cal-date cal-today' : 'cal-date'}>
-                    {Number(day.date.slice(8))}
-                  </span>
-                  {day.penalty && <span className="cal-penalty">罰</span>}
-                  {marks?.tournament && (
-                    <small className="cal-tournament">◎{marks.tournament}</small>
-                  )}
-                  {day.bands.map((band) => (
+              // 文字の札・帯（大会の札・連絡の帯・コマの帯）。マスに出すのは2つまで。全部は押した日の欄と読み上げに出る
+              const tags = [
+                ...(marks?.tournament
+                  ? [
+                      {
+                        key: 'tournament',
+                        node: (
+                          <small key="tournament" className="cal-tournament">
+                            ◎{marks.tournament}
+                          </small>
+                        ),
+                      },
+                    ]
+                  : []),
+                ...day.bands.map((band) => ({
+                  key: band.kind,
+                  node: (
                     <span
                       key={band.kind}
                       className={`cal-band cal-band-${band.kind} cal-state-${band.state}${day.date === popDate ? ' pop-in' : ''}`}
                     >
                       {band.label}
                     </span>
-                  ))}
+                  ),
+                })),
+              ];
+              const content = (
+                <>
+                  <span className={day.today ? 'cal-date cal-today' : 'cal-date'}>
+                    {Number(day.date.slice(8))}
+                  </span>
+                  {day.penalty && <span className="cal-penalty">罰</span>}
+                  {tags.slice(0, MAX_CELL_TAGS).map((tag) => tag.node)}
+                  {tags.length > MAX_CELL_TAGS && (
+                    <span className="cal-more" aria-hidden="true">
+                      +{tags.length - MAX_CELL_TAGS}
+                    </span>
+                  )}
                   {marks && marks.dots.length > 0 && (
                     <span className="cal-dots" aria-hidden="true">
                       {marks.dots.map((dot, index) => (

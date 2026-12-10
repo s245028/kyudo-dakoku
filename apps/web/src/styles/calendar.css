@@ -802,6 +802,17 @@ button.sent-button-red-fill {
   white-space: nowrap;
 }
 
+/* 札・帯が入りきらないときの「+1」（日付の右、罰の左） */
+.cal-more {
+  position: absolute;
+  top: 5px;
+  right: 22px;
+  color: var(--sub);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+}
+
 /* 下の欄に中身を出している日 */
 .cal-cell.cal-selected {
   outline: 2px solid var(--green);
