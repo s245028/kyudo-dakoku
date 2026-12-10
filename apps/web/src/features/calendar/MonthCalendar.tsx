@@ -1,7 +1,5 @@
 import {
   FILL_MARKS,
-  monthWeeks,
-  weekHeaders,
   type CalendarDay,
   type CalendarFill,
   type ClubMarks,
@@ -9,13 +7,11 @@ import {
   type WeekBands,
   type WeekStart,
 } from '@kyudo/core';
-import { PeriodBands } from './PeriodBands.tsx';
+import { CalendarFrame } from './CalendarFrame.tsx';
 
 /** マスに出す、文字の札・帯の数。入りきらない分は「+1」にする */
 const MAX_CELL_TAGS = 2;
 
-const SATURDAY = 6;
-const SUNDAY = 0;
 const SQUAD_STATE_NAMES = { join: '参加', absent: '欠席', only: '団体のみ' } as const;
 const FILL_NAMES: Record<CalendarFill, string> = { present: '出席', late: '遅刻', absent: '欠席' };
 
@@ -74,108 +70,89 @@ export function MonthCalendar({
   const byDate = new Map(days.map((day) => [day.date, day]));
 
   return (
-    <div className="cal">
-      <div className="cal-grid cal-weekdays" aria-hidden="true">
-        {weekHeaders(weekStart).map(({ label, weekday }) => (
-          <span
-            key={label}
-            className={
-              weekday === SATURDAY ? 'cal-sat' : weekday === SUNDAY ? 'cal-sun' : undefined
-            }
-          >
-            {label}
-          </span>
-        ))}
-      </div>
-      {monthWeeks(month, weekStart).map((week, row) => (
-        <div
-          key={row}
-          className={weekBands?.[row]?.bands.length ? 'cal-week cal-week-plated' : 'cal-week'}
-        >
-          {weekBands?.[row] && <PeriodBands week={weekBands[row]} />}
-          <div className="cal-grid">
-            {week.map((date, col) => {
-              const day = date ? byDate.get(date) : undefined;
-              if (!day) return <span key={`blank-${row}-${col}`} />;
-              const marks = clubMarks?.get(day.date);
-              // 文字の札・帯（大会の札・連絡の帯・コマの帯）。マスに出すのは2つまで。全部は押した日の欄と読み上げに出る
-              const tags = [
-                ...(marks?.tournament
-                  ? [
-                      {
-                        key: 'tournament',
-                        node: (
-                          <small key="tournament" className="cal-tournament">
-                            ◎{marks.tournament}
-                          </small>
-                        ),
-                      },
-                    ]
-                  : []),
-                ...day.bands.map((band) => ({
-                  key: band.kind,
+    <CalendarFrame
+      month={month}
+      weekStart={weekStart}
+      weekBands={weekBands}
+      renderCell={(date) => {
+        const day = byDate.get(date);
+        if (!day) return null;
+        const marks = clubMarks?.get(day.date);
+        // 文字の札・帯（大会の札・連絡の帯・コマの帯）。マスに出すのは2つまで。全部は押した日の欄と読み上げに出る
+        const tags = [
+          ...(marks?.tournament
+            ? [
+                {
+                  key: 'tournament',
                   node: (
-                    <span
-                      key={band.kind}
-                      className={`cal-band cal-band-${band.kind} cal-state-${band.state}${day.date === popDate ? ' pop-in' : ''}`}
-                    >
-                      {band.label}
-                    </span>
+                    <small key="tournament" className="cal-tournament">
+                      ◎{marks.tournament}
+                    </small>
                   ),
-                })),
-              ];
-              const content = (
-                <>
-                  <span className={day.today ? 'cal-date cal-today' : 'cal-date'}>
-                    {Number(day.date.slice(8))}
-                  </span>
-                  {day.penalty && <span className="cal-penalty">罰</span>}
-                  {tags.slice(0, MAX_CELL_TAGS).map((tag) => tag.node)}
-                  {tags.length > MAX_CELL_TAGS && (
-                    <span className="cal-more" aria-hidden="true">
-                      +{tags.length - MAX_CELL_TAGS}
-                    </span>
-                  )}
-                  {marks && marks.dots.length > 0 && (
-                    <span className="cal-dots" aria-hidden="true">
-                      {marks.dots.map((dot, index) => (
-                        <i key={index} className={`cal-dot cal-dot-${dot.kind}`} />
-                      ))}
-                    </span>
-                  )}
-                  {day.fill && FILL_MARKS[day.fill] && (
-                    <span className="cal-mark" aria-hidden="true">
-                      {FILL_MARKS[day.fill]}
-                    </span>
-                  )}
-                </>
-              );
-              // 部の予定がある日は、連絡のない日でも押して中身を見られる
-              const pressable = day.tap !== null || marks !== undefined;
-              return pressable ? (
-                <button
-                  key={day.date}
-                  type="button"
-                  className={classOf(day, day.date === selectedDate)}
-                  aria-label={describeDay(day, clubMarks)}
-                  aria-pressed={day.date === selectedDate}
-                  onClick={() => onSelect(day.date)}
-                >
-                  {content}
-                </button>
-              ) : (
-                <div
-                  key={day.date}
-                  className={classOf(day, false)}
-                  aria-label={describeDay(day, clubMarks)}
-                >
-                  {content}
-                </div>
-              );
-            })}
+                },
+              ]
+            : []),
+          ...day.bands.map((band) => ({
+            key: band.kind,
+            node: (
+              <span
+                key={band.kind}
+                className={`cal-band cal-band-${band.kind} cal-state-${band.state}${day.date === popDate ? ' pop-in' : ''}`}
+              >
+                {band.label}
+              </span>
+            ),
+          })),
+        ];
+        const content = (
+          <>
+            <span className={day.today ? 'cal-date cal-today' : 'cal-date'}>
+              {Number(day.date.slice(8))}
+            </span>
+            {day.penalty && <span className="cal-penalty">罰</span>}
+            {tags.slice(0, MAX_CELL_TAGS).map((tag) => tag.node)}
+            {tags.length > MAX_CELL_TAGS && (
+              <span className="cal-more" aria-hidden="true">
+                +{tags.length - MAX_CELL_TAGS}
+              </span>
+            )}
+            {marks && marks.dots.length > 0 && (
+              <span className="cal-dots" aria-hidden="true">
+                {marks.dots.map((dot, index) => (
+                  <i key={index} className={`cal-dot cal-dot-${dot.kind}`} />
+                ))}
+              </span>
+            )}
+            {day.fill && FILL_MARKS[day.fill] && (
+              <span className="cal-mark" aria-hidden="true">
+                {FILL_MARKS[day.fill]}
+              </span>
+            )}
+          </>
+        );
+        // 部の予定がある日は、連絡のない日でも押して中身を見られる
+        const pressable = day.tap !== null || marks !== undefined;
+        return pressable ? (
+          <button
+            key={day.date}
+            type="button"
+            className={classOf(day, day.date === selectedDate)}
+            aria-label={describeDay(day, clubMarks)}
+            aria-pressed={day.date === selectedDate}
+            onClick={() => onSelect(day.date)}
+          >
+            {content}
+          </button>
+        ) : (
+          <div
+            key={day.date}
+            className={classOf(day, false)}
+            aria-label={describeDay(day, clubMarks)}
+          >
+            {content}
           </div>
-        </div>
-      ))}
-    </div>
+        );
+      }}
+    />
   );
 }
