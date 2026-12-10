@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTapPress, TAP_CLICK_WINDOW_MS } from './useTapPress.ts';
+import { createTapPress, TAP_CLICK_WINDOW_MS, TAP_MOVE_MAX_PX } from './useTapPress.ts';
 
 const touch = (pointerId = 1) => ({ pointerId, pointerType: 'touch' });
 
@@ -72,5 +72,21 @@ describe('createTapPress', () => {
     time += TAP_CLICK_WINDOW_MS + 1;
     button.onClick();
     expect(press).toHaveBeenCalledTimes(2);
+  });
+
+  it('押したまま指が動いて（スクロール）離したときは、押さない', () => {
+    const press = vi.fn();
+    const button = createTapPress(press)('0:0');
+    button.onPointerDown({ ...touch(), clientX: 100, clientY: 300 });
+    button.onPointerUp({ ...touch(), clientX: 100, clientY: 300 - TAP_MOVE_MAX_PX - 1 });
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('少しの動き（指のぶれ）は、押したことにする', () => {
+    const press = vi.fn();
+    const button = createTapPress(press)('0:0');
+    button.onPointerDown({ ...touch(), clientX: 100, clientY: 300 });
+    button.onPointerUp({ ...touch(), clientX: 103, clientY: 298 });
+    expect(press).toHaveBeenCalledTimes(1);
   });
 });

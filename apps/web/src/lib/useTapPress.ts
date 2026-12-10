@@ -8,7 +8,10 @@ import { useEffect, useState } from 'react';
 /** 指で押したあとの click を捨てる、待つ長さ（ミリ秒）。来なかったときに、あとのキー操作を捨てないため */
 export const TAP_CLICK_WINDOW_MS = 1000;
 
-type PointerLike = { pointerId: number; pointerType: string };
+/** これ以上動いたら、タップでなく、スクロールや払いとみなして押さない（px） */
+export const TAP_MOVE_MAX_PX = 10;
+
+type PointerLike = { pointerId: number; pointerType: string; clientX?: number; clientY?: number };
 
 /** ボタンに付ける4つの操作 */
 export type TapHandlers = {
@@ -21,17 +24,23 @@ export type TapHandlers = {
 /** 押し方の状態を持つ入れ物。画面に触れない（テストはこれを直接呼ぶ） */
 export function createTapPress(initial: (key: string) => void, now: () => number = Date.now) {
   let press = initial;
-  let down: { pointerId: number; key: string } | null = null;
+  let down: { pointerId: number; key: string; x: number; y: number } | null = null;
   const swallow = new Map<string, number>();
 
   const handlers = (key: string): TapHandlers => ({
     onPointerDown: (event) => {
-      down = event.pointerType === 'mouse' ? null : { pointerId: event.pointerId, key };
+      down =
+        event.pointerType === 'mouse'
+          ? null
+          : { pointerId: event.pointerId, key, x: event.clientX ?? 0, y: event.clientY ?? 0 };
     },
     onPointerUp: (event) => {
       const started = down;
       down = null;
       if (!started || started.pointerId !== event.pointerId || started.key !== key) return;
+      // 指が動いていたら、スクロールのつもり。押さない
+      const moved = Math.hypot((event.clientX ?? 0) - started.x, (event.clientY ?? 0) - started.y);
+      if (moved > TAP_MOVE_MAX_PX) return;
       swallow.set(key, now());
       press(key);
     },

@@ -143,7 +143,7 @@ describe('本人の記録', () => {
 
   it.each([
     [{ shots: 4, hits: 5 }, '的中数'],
-    [{ shots: 201, hits: 5 }, '射数'],
+    [{ shots: 401, hits: 5 }, '射数'],
     [{ shots: 0, hits: 0 }, '射数'],
   ])('%o は拒否する', async (change, message) => {
     const result = await save('member', [{ ...total('drill', 4, 1), ...change }]);

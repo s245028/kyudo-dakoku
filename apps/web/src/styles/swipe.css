@@ -1,6 +1,6 @@
 /* 左右スワイプで切り替える面（components/SwipePager.tsx） */
 .swipe-pager {
-  /* 縦のスクロールと、ピンチの拡大はブラウザに任せ、ダブルタップの拡大だけ止める（続けて打つ的中のマスが、
+  /* 縦のスクロールはブラウザに任せ、ピンチの拡大とダブルタップの拡大は止める（続けて打つ的中のマスが、
      前のマスを押したことになるのを防ぐ）。横の動きは自分で扱う。touchmove は passive なので、ブラウザの横スクロールとは競わない。
      横にはみ出す分は、下の overflow-x: clip で出ない */
   overflow-x: clip;
@@ -8,7 +8,7 @@
   /* 中身が短くても、画面の下のほうの空白で払える広さにする */
   min-height: 50dvh;
   outline: none;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 
 .swipe-face {

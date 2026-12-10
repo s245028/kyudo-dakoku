@@ -3,7 +3,7 @@ import {
   ANONYMOUS_ARCHER_NAME,
   countRows,
   groupPositionName,
-  HIT_MAX_SHOTS,
+  CLUB_DAY_MAX_SHOTS,
   isPracticeDate,
   memberClubRows,
   LINEUP_PARTS,
@@ -86,8 +86,8 @@ async function syncStanding(
   for (const memberId of ids) {
     const rows = trimRows(memberClubRows(stored, memberId));
     const tally = countRows(rows);
-    if (tally.shots > HIT_MAX_SHOTS)
-      throw new AppError(`1日の立ちの射数は${HIT_MAX_SHOTS}射までです。`);
+    if (tally.shots > CLUB_DAY_MAX_SHOTS)
+      throw new AppError(`1日の立ちの射数は${CLUB_DAY_MAX_SHOTS}射までです。`);
     const [existing] = await tx<(HitContent & { source: string })[]>`
       select mode, shots, hits, rows, source from public.hit_records
       where member_id = ${memberId} and practice_date = ${date} and category = 'standing'`;

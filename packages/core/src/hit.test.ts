@@ -50,10 +50,10 @@ describe('一射ずつの入力', () => {
     expect(displayRows([[1, 1, null, null]], 2)).toEqual([[1, 1, null, null], emptyRow()]);
   });
 
-  it('段は50（200射）まで', () => {
-    const rows = Array.from({ length: 50 }, (): ShotRow => [1, 1, 1, 1]);
+  it('段は100（400射）まで', () => {
+    const rows = Array.from({ length: 100 }, (): ShotRow => [1, 1, 1, 1]);
 
-    expect(displayRows(rows, 60)).toHaveLength(50);
+    expect(displayRows(rows, 110)).toHaveLength(100);
   });
 });
 
@@ -61,14 +61,14 @@ describe('合計の入力', () => {
   it.each([
     [1, 0],
     [40, 40],
-    [200, 120],
+    [400, 240],
   ])('%i射%i中は受け付ける', (shots, hits) => {
     expect(validateTally(shots, hits).ok).toBe(true);
   });
 
   it.each([
     [0, 0],
-    [201, 1],
+    [401, 1],
     [4, 5],
     [4, -1],
     [4.5, 1],
@@ -111,8 +111,8 @@ describe('保存の依頼', () => {
     expect(entry(input).ok).toBe(false);
   });
 
-  it('201射は拒否する', () => {
-    const rows = Array.from({ length: 51 }, () => [1, 1, 1, 1]);
+  it('401射は拒否する', () => {
+    const rows = Array.from({ length: 101 }, () => [1, 1, 1, 1]);
 
     expect(entry({ mode: 'shots', rows }).ok).toBe(false);
   });
