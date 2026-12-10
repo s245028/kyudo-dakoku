@@ -1,7 +1,7 @@
 // 出欠タブのカレンダーに重ねる「部の予定」の計算。DB や画面には触れない。
 // 自分の出欠（calendar.ts）と部の予定（club-calendar.ts）を、1つのカレンダーに出すための部品
 import { weekColumnOf, monthDates, type Month, type WeekStart } from './calendar.ts';
-import type { ClubDay } from './club-calendar.ts';
+import type { ClubDay, ClubSpan } from './club-calendar.ts';
 import { daysBetween, type PracticeDate } from './date.ts';
 import type { Gender } from './member.ts';
 import {
@@ -28,6 +28,8 @@ export type ClubMarks = {
   dots: ClubDot[];
   /** 大会だけは点ではなく、名前の札で出す */
   tournament: string | null;
+  /** 大会が何日かにわたるとき、この日の位置（1日だけなら 'single'）。大会がなければ null */
+  tournamentSpan: ClubSpan | null;
 };
 
 /**
@@ -38,15 +40,57 @@ export type ClubMarks = {
 export function clubMarksOf(day: ClubDay, mySquadLabels: ReadonlySet<string>): ClubMarks {
   const dots: ClubDot[] = [];
   let tournament: string | null = null;
+  let tournamentSpan: ClubSpan | null = null;
   for (const item of day.items) {
-    if (item.kind === 'tournament') tournament ??= item.label;
-    else if (item.kind === 'event') dots.push({ kind: 'event', label: item.label });
+    if (item.kind === 'tournament') {
+      if (tournament === null) {
+        tournament = item.label;
+        tournamentSpan = item.span;
+      }
+    } else if (item.kind === 'event') dots.push({ kind: 'event', label: item.label });
     else if (item.kind === 'squad' && mySquadLabels.has(item.label))
       dots.push({ kind: 'squad', label: item.label });
     else if (item.kind === 'rest') dots.push({ kind: 'rest', label: item.label });
   }
   dots.sort((a, b) => DOT_ORDER.indexOf(a.kind) - DOT_ORDER.indexOf(b.kind));
-  return { date: day.date, dots: dots.slice(0, MAX_CLUB_DOTS), tournament };
+  return { date: day.date, dots: dots.slice(0, MAX_CLUB_DOTS), tournament, tournamentSpan };
+}
+
+/** 何日かにわたる札を、1週の中で1本につないで出すための形 */
+export type SpanRun = {
+  /** この日が、つないだ札の先頭か（1日だけの日・始まりの日・週の最初の日）。先頭でない日は、札を出さず場所だけ空ける */
+  head: boolean;
+  /** 先頭から数えて、この週の中でつながる日数（先頭の日を含む） */
+  length: number;
+  /** 前の週から続いている（左の角を四角にする） */
+  openLeft: boolean;
+  /** 次の週へ続く（右の角を四角にする） */
+  openRight: boolean;
+};
+
+/**
+ * 札のつなぎ方。`col` は週の中の列（0 から 6）、`span` はこの日の位置、
+ * `spanAt(k)` は k 日あとの、同じ札の位置（同じ札でなければ null）
+ */
+export function spanRun(
+  col: number,
+  span: ClubSpan,
+  spanAt: (offset: number) => ClubSpan | null,
+): SpanRun {
+  const continued = span === 'middle' || span === 'end';
+  const head = !continued || col === 0;
+  let length = 1;
+  let last: ClubSpan = span;
+  if (head && span !== 'single' && span !== 'end') {
+    for (let k = 1; col + k <= 6; k++) {
+      const next = spanAt(k);
+      if (next !== 'middle' && next !== 'end') break;
+      length++;
+      last = next;
+      if (next === 'end') break;
+    }
+  }
+  return { head, length, openLeft: continued, openRight: last !== 'single' && last !== 'end' };
 }
 
 /** 本人の性別に合う選考（男女の別がある選考か、男女どちらも対象の選考） */

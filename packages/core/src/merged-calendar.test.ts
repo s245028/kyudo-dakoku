@@ -9,6 +9,7 @@ import {
   periodsOf,
   selectionDayRecord,
   selectionsForGender,
+  spanRun,
   trainingProgress,
 } from './merged-calendar.ts';
 import type { ClubRound, Selection } from './selection.ts';
@@ -62,6 +63,46 @@ const round = (date: string, round: number, shots: (0 | 1)[]): ClubRound => ({
   ],
 });
 
+describe('spanRun', () => {
+  it('1日だけの札は、そのまま1つ', () => {
+    expect(spanRun(2, 'single', () => null)).toEqual({
+      head: true,
+      length: 1,
+      openLeft: false,
+      openRight: false,
+    });
+  });
+
+  it('始まりの日から、同じ週の終わりの日までを1本につなぐ', () => {
+    const later = (k: number) => (k === 1 ? 'middle' : k === 2 ? 'end' : null);
+    expect(spanRun(3, 'start', later)).toEqual({
+      head: true,
+      length: 3,
+      openLeft: false,
+      openRight: false,
+    });
+  });
+
+  it('週をまたぐときは、週の最後の日で切れ、右が開く。次の週の最初の日が先頭になる', () => {
+    expect(spanRun(5, 'start', () => 'middle')).toEqual({
+      head: true,
+      length: 2,
+      openLeft: false,
+      openRight: true,
+    });
+    expect(spanRun(0, 'middle', (k) => (k === 1 ? 'end' : null))).toEqual({
+      head: true,
+      length: 2,
+      openLeft: true,
+      openRight: false,
+    });
+  });
+
+  it('週の途中の続きの日は、先頭ではない（札を出さない）', () => {
+    expect(spanRun(2, 'middle', () => 'end').head).toBe(false);
+  });
+});
+
 describe('clubMarksOf', () => {
   it('行事・自分の強練・休みを点に、大会は札にする。休講・補講と期間は出さない', () => {
     const marks = clubMarksOf(
@@ -76,6 +117,7 @@ describe('clubMarksOf', () => {
       new Set(['男子強練']),
     );
     expect(marks.tournament).toBe('県大会');
+    expect(marks.tournamentSpan).toBe('single');
     expect(marks.dots.map((dot) => dot.kind)).toEqual(['event', 'squad', 'rest']);
   });
 

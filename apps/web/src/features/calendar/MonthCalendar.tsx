@@ -1,4 +1,5 @@
 import {
+  addDays,
   FILL_MARKS,
   type CalendarDay,
   type CalendarFill,
@@ -8,6 +9,7 @@ import {
   type WeekStart,
 } from '@kyudo/core';
 import { CalendarFrame } from './CalendarFrame.tsx';
+import { TournamentTag } from './TournamentTag.tsx';
 
 /** マスに出す、文字の札・帯の数。入りきらない分は「+1」にする */
 const MAX_CELL_TAGS = 2;
@@ -74,7 +76,7 @@ export function MonthCalendar({
       month={month}
       weekStart={weekStart}
       weekBands={weekBands}
-      renderCell={(date) => {
+      renderCell={(date, col) => {
         const day = byDate.get(date);
         if (!day) return null;
         const marks = clubMarks?.get(day.date);
@@ -85,9 +87,18 @@ export function MonthCalendar({
                 {
                   key: 'tournament',
                   node: (
-                    <small key="tournament" className="cal-tournament">
-                      ◎{marks.tournament}
-                    </small>
+                    <TournamentTag
+                      key="tournament"
+                      name={marks.tournament}
+                      col={col}
+                      span={marks.tournamentSpan ?? 'single'}
+                      spanAt={(offset) => {
+                        const later = clubMarks?.get(addDays(day.date, offset));
+                        return later?.tournament === marks.tournament
+                          ? (later.tournamentSpan ?? null)
+                          : null;
+                      }}
+                    />
                   ),
                 },
               ]

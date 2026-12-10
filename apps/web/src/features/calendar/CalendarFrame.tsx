@@ -22,7 +22,8 @@ export function CalendarFrame({
   /** 週ごとの期間の台。出さないときは渡さない */
   weekBands?: readonly WeekBands[] | undefined;
   className?: string;
-  renderCell: (date: string) => ReactNode;
+  /** `col` は週の中の列（0 から 6） */
+  renderCell: (date: string, col: number) => ReactNode;
 }) {
   return (
     <div className={className ? `cal ${className}` : 'cal'}>
@@ -46,7 +47,7 @@ export function CalendarFrame({
           {weekBands?.[row] && <PeriodBands week={weekBands[row]} />}
           <div className="cal-grid">
             {week.map((date, col) => {
-              const cell = date ? renderCell(date) : null;
+              const cell = date ? renderCell(date, col) : null;
               return cell ?? <span key={`blank-${row}-${col}`} />;
             })}
           </div>
