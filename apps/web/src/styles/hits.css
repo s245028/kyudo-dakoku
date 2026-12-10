@@ -63,7 +63,9 @@ button.hit-card {
 
 .hit-card b {
   display: block;
-  font-size: 21px;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   font-weight: 800;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
@@ -154,7 +156,7 @@ button.import-button {
 
 .shot-row {
   display: grid;
-  grid-template-columns: 24px repeat(4, minmax(0, 1fr)) 40px 52px;
+  grid-template-columns: 32px repeat(4, minmax(0, 1fr)) 40px 52px;
   align-items: stretch;
   gap: 6px;
   padding: 6px 0;
