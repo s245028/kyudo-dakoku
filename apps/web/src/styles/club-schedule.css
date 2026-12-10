@@ -319,3 +319,154 @@ button.club-cell.is-locked {
 .cal-legend + .empty {
   margin-top: 14px;
 }
+
+/* 行事の「この日の部活」：あり／なしの大きな選択肢（ラジオのカード）と、「こうなります」の札 */
+.club-practice {
+  display: grid;
+  gap: 8px;
+}
+
+.club-practice-label em {
+  margin-left: 6px;
+  color: var(--red);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.club-practice-choices {
+  display: grid;
+  gap: 8px;
+}
+
+button.club-practice-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+button.club-practice-card.is-picked {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: 0 0 0 1px var(--green);
+}
+
+.club-practice-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.club-practice-head small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.club-practice-hint {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.club-practice-effects {
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 13px;
+}
+
+.club-practice-effects ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-practice-effects li.is-off {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+/* 大会の日の出欠を決める画面 */
+.tournament-day {
+  display: grid;
+  gap: 12px;
+}
+
+.tournament-day-block {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.tournament-day-block h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.tournament-day-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+
+.tournament-day-names small {
+  flex-basis: 100%;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.tournament-day-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--cal-tournament-bg);
+  color: var(--cal-tournament-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tournament-day-chip button {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 12px;
+}
+
+.tournament-day-link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.tournament-day-undecided {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
