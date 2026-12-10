@@ -147,7 +147,7 @@ export async function loadEvents(since: string): Promise<StoredEvent[]> {
     supabase()
       .from('exceptions')
       .select(
-        'id, date, memo, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad',
+        'id, date, memo, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad, clubPractice:event_club_practice',
       )
       .eq('kind', 'event')
       .gte('date', since)
@@ -162,6 +162,7 @@ export async function loadEvents(since: string): Promise<StoredEvent[]> {
       deadline: event.deadline?.slice(0, 5) ?? null,
       startTime: event.startTime?.slice(0, 5) ?? null,
       endTime: event.endTime?.slice(0, 5) ?? null,
+      clubPractice: event.clubPractice ?? true,
     },
   }));
 }

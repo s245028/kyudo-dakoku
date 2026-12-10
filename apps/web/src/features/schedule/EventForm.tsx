@@ -10,6 +10,7 @@ import { useState, type FormEvent } from 'react';
 import { ChoiceRow } from '../../components/ChoiceRow.tsx';
 import { TimeField } from '../../components/TimeField.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
+import { ClubPracticeChoice, type ClubPracticeValue } from './ClubPracticeChoice.tsx';
 
 const AUDIENCE_LABELS = { all: '全員', squad: '団体メンバーだけ' } as const;
 
@@ -35,6 +36,12 @@ export function EventForm({
     event?.squad ? 'squad' : 'all',
   );
   const [scope, setScope] = useState<SquadScope>(event?.squad ?? 'male');
+  /** 全員の行事の「この日の部活」。足すときは、はじめは選ばれていない */
+  const [club, setClub] = useState<ClubPracticeValue | null>(
+    saved ? (event?.clubPractice === false ? 'off' : 'on') : null,
+  );
+  const everyone = audience === 'all';
+  const clubOn = !everyone || club === 'on';
 
   async function submit(submitted: FormEvent<HTMLFormElement>) {
     submitted.preventDefault();
@@ -42,7 +49,10 @@ export function EventForm({
     const input = Object.fromEntries(new FormData(form));
     setMessage('');
     if (!(await run('event-save', saved ? { ...input, date: saved.date } : input))) return;
-    if (!saved) form.reset();
+    if (!saved) {
+      form.reset();
+      setClub(null);
+    }
     setMessage('保存しました');
   }
 
@@ -99,49 +109,58 @@ export function EventForm({
           required
         />
       </label>
-      <TimeField
-        name="deadline"
-        label="集合時刻（遅刻の基準）"
-        defaultValue={event?.deadline ?? undefined}
-        required
-        compact
-      />
-      <div className="date-range">
-        <TimeField
-          name="startTime"
-          label="開始"
-          defaultValue={event?.startTime ?? undefined}
-          required
-          compact
-          likeField="deadline"
-        />
-        <TimeField
-          name="endTime"
-          label="終了（任意）"
-          defaultValue={event?.endTime ?? ''}
-          compact
-          afterField="startTime"
-        />
-      </div>
-      <label>
-        引く射数（任意）
-        <span className="unit-input">
-          <input
-            type="number"
-            inputMode="numeric"
-            name="shots"
-            min={1}
-            max={EVENT_MAX_SHOTS}
-            defaultValue={event?.shots ?? ''}
+      {everyone ? (
+        <ClubPracticeChoice value={club} onChange={setClub} />
+      ) : (
+        <input type="hidden" name="clubPractice" value="on" />
+      )}
+      {clubOn && (
+        <>
+          <TimeField
+            name="deadline"
+            label="集合時刻（遅刻の基準）"
+            defaultValue={event?.deadline ?? undefined}
+            required
+            compact
           />
-          射
-        </span>
-      </label>
+          <div className="date-range">
+            <TimeField
+              name="startTime"
+              label="開始"
+              defaultValue={event?.startTime ?? undefined}
+              required
+              compact
+              likeField="deadline"
+            />
+            <TimeField
+              name="endTime"
+              label="終了（任意）"
+              defaultValue={event?.endTime ?? ''}
+              compact
+              afterField="startTime"
+            />
+          </div>
+          <label>
+            引く射数（任意）
+            <span className="unit-input">
+              <input
+                type="number"
+                inputMode="numeric"
+                name="shots"
+                min={1}
+                max={EVENT_MAX_SHOTS}
+                defaultValue={event?.shots ?? ''}
+              />
+              射
+            </span>
+          </label>
+        </>
+      )}
       <label>
         内容（任意。部員の画面に出ます）
         <textarea name="memo" defaultValue={event?.memo} maxLength={EVENT_MEMO_MAX_LENGTH} />
       </label>
-      <button type="submit" disabled={sending}>
+      <button type="submit" disabled={sending || (everyone && club === null)}>
         {saved ? 'この内容で保存' : '行事を追加する'}
       </button>
       <p className="form-message" role="status">

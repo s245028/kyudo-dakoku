@@ -20,6 +20,7 @@ import { dateWithWeekday } from '../../lib/format.ts';
 import { loadNoticeCount } from '../../lib/queries.ts';
 import type { RunAction } from '../../lib/useAction.ts';
 import { ADD_KIND_LABELS, type AddKind } from './addKinds.ts';
+import { ClubPracticeChoice, type ClubPracticeValue } from './ClubPracticeChoice.tsx';
 import { useRemote } from '../../lib/useRemote.ts';
 
 /** 強練のはじめの時間 */
@@ -33,7 +34,12 @@ const datesText = (dates: readonly string[]) =>
     : `${dateWithWeekday(dates[0]!)}〜 ${dates.length}日`;
 
 /** 足すと変わること */
-function effectsOf(kind: AddKind, scope: SquadScope, days: number): string[] {
+function effectsOf(
+  kind: AddKind,
+  scope: SquadScope,
+  days: number,
+  club: ClubPracticeValue | null,
+): string[] {
   switch (kind) {
     case 'rest':
       return [
@@ -48,7 +54,9 @@ function effectsOf(kind: AddKind, scope: SquadScope, days: number): string[] {
         'はじめから参加。来られないときだけ前日までに欠席を連絡します（承認なし・出欠の罰なし）',
       ];
     case 'event':
-      return ['全員がこの時刻で出欠を判定します。曜日の練習や全員の休みより優先します'];
+      return club === 'off'
+        ? ['この日は練習なし。打刻しても出欠・罰はつきません（行事の名前だけカレンダーに出ます）']
+        : ['全員がこの時刻で出欠を判定します。曜日の練習や全員の休みより優先します'];
   }
 }
 
@@ -117,6 +125,8 @@ export function ClubAddSheet({
   /** 全部の日と違う時間にする日 */
   const [custom, setCustom] = useState<readonly string[]>([]);
   const [announce, setAnnounce] = useState(false);
+  /** 行事の「この日の部活」。はじめは選ばれていない */
+  const [club, setClub] = useState<ClubPracticeValue | null>(null);
   /** 「1日だけ」の日を、ここで変えたとき（別の月の日にも変えられる）。開いたときの日が変わったら無効 */
   const [changed, setChanged] = useState<{ base: string | undefined; date: string } | null>(null);
   const firstDate = changed && changed.base === dates[0] ? changed.date : dates[0];
@@ -129,6 +139,13 @@ export function ClubAddSheet({
     kind === 'squad' ? allowed.filter((date) => !check.blocked.includes(date)) : allowed;
   const eventDates = kind === 'event' ? allowed.slice(0, 1) : targets;
   const customDates = custom.filter((date) => eventDates.includes(date));
+  /** 部活ありの行事を足す日に、全員の休みがあるとき（行事が優先される）の知らせ */
+  const restDatesWithEvent =
+    kind === 'event' && club === 'on'
+      ? eventDates.filter((date) =>
+          entries.some((entry) => entry.date === date && entry.kind === 'day_off'),
+        )
+      : [];
 
   const chooseKind = (next: AddKind) => {
     setKind(next);
@@ -170,6 +187,7 @@ export function ClubAddSheet({
           date,
           participants: kind === 'squad' ? scope : 'all',
           title: kind === 'squad' ? squadItemLabel(scope) : form['title'],
+          clubPractice: kind === 'squad' ? 'on' : (club ?? ''),
           ...dayTimes,
           shots: form['shots'],
           memo: form['memo'],
@@ -270,7 +288,7 @@ export function ClubAddSheet({
               />
             </label>
             <datalist id="club-event-names">
-              {['月例会', '部内戦', '年末大射会', '大会', 'そのほか'].map((name) => (
+              {['月例会', '部内戦', '年末大射会', 'そのほか'].map((name) => (
                 <option key={name} value={name} />
               ))}
             </datalist>
@@ -279,9 +297,10 @@ export function ClubAddSheet({
                 行事は1日ずつ足します。{dateWithWeekday(allowed[0]!)} に足します
               </p>
             )}
+            <ClubPracticeChoice value={club} onChange={setClub} />
           </>
         )}
-        {(kind === 'squad' || kind === 'event') && (
+        {(kind === 'squad' || (kind === 'event' && club === 'on')) && (
           <>
             <TimeField
               name="deadline"
@@ -369,7 +388,7 @@ export function ClubAddSheet({
         <div className="club-effects" role="note">
           <strong>足すと変わること</strong>
           <ul>
-            {effectsOf(kind, scope, targets.length).map((line) => (
+            {effectsOf(kind, scope, targets.length, club).map((line) => (
               <li key={line}>{line}</li>
             ))}
             {(kind === 'rest' || kind === 'koma') && <NoticeCount dates={allowed.join(',')} />}
@@ -395,13 +414,21 @@ export function ClubAddSheet({
             全員休みの日にも足せます。{datesText(check.onRest)} は団体メンバーだけの練習日になります
           </p>
         )}
+        {restDatesWithEvent.length > 0 && (
+          <p className="club-warn">
+            {datesText(restDatesWithEvent)} は休みですが、行事（部活あり）が優先されます
+          </p>
+        )}
         <Switch checked={announce} onChange={setAnnounce}>
           部員に知らせる（通知）
         </Switch>
         <p className="form-error" role="alert">
           {error}
         </p>
-        <button type="submit" disabled={sending || eventDates.length === 0}>
+        <button
+          type="submit"
+          disabled={sending || eventDates.length === 0 || (kind === 'event' && club === null)}
+        >
           {confirming ? 'このまま足す' : `${eventDates.length}日に足す`}
         </button>
       </form>
