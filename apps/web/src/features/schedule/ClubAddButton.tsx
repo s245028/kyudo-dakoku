@@ -6,7 +6,7 @@ import type { AddKind } from './addKinds.ts';
 
 /**
  * 「自分の出欠」と「部の予定」を重ねたカレンダーで、部の予定を足す入口。
- * 押した日（なければ今日）に、1日だけ足す。複数の日をまとめて足すときは、部の予定だけの画面へ移る
+ * 押した日（なければ今日）に、1日だけ足す。複数の日をまとめて足すときは、役職メニューの「部全体の予定」を開く
  */
 export function ClubAddButton({
   today,
@@ -26,7 +26,7 @@ export function ClubAddButton({
   entries: readonly ScheduleEntry[];
   /** 足したあと、カレンダーを読み直す */
   onChanged: () => Promise<unknown> | void;
-  /** 「毎週○曜」「複数の日」を選ぶとき。部の予定だけの画面へ移る */
+  /** 「毎週○曜」「複数の日」を選ぶとき。「部全体の予定」を開く */
   onPickDays: () => void;
 }) {
   const action = useAction();

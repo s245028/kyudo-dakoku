@@ -4,7 +4,11 @@ import { tournamentChoice } from '../../lib/tournamentChoice.ts';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { callAction, messageOf } from '../../lib/api.ts';
-import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
+import {
+  forgetSelections,
+  loadSelections,
+  type StoredSelection,
+} from '../../lib/clubTachiQueries.ts';
 import { loadDirectory, type DirectoryEntry } from '../../lib/queries.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { useChanges } from '../../lib/useChanges.ts';
@@ -60,6 +64,7 @@ export function SelectionSection({
         id: chosen.id,
         baseRevision: chosen.revision,
       });
+      forgetSelections();
       if (reply.conflict) {
         setActionError('ほかの人が先に保存しました。読み直してください。');
         await reload();

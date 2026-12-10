@@ -6,7 +6,11 @@ import { RateCount } from '../../../components/RateCount.tsx';
 import { SlideScreen } from '../../../components/SlideScreen.tsx';
 import { Skeleton } from '../../../components/Skeleton.tsx';
 import { callAction, messageOf } from '../../../lib/api.ts';
-import { loadClubRounds, type StoredSelection } from '../../../lib/clubTachiQueries.ts';
+import {
+  forgetSelections,
+  loadClubRounds,
+  type StoredSelection,
+} from '../../../lib/clubTachiQueries.ts';
 import { type DirectoryEntry } from '../../../lib/queries.ts';
 import { useChanges } from '../../../lib/useChanges.ts';
 import { MOTION_MS } from '../../../lib/motion.ts';
@@ -93,6 +97,7 @@ export function SelectionResults({
         selection: { ...selection, members },
         baseRevision: selection.revision,
       });
+      forgetSelections();
       if (reply.conflict) {
         setError('ほかの人が先に保存しました。読み直してください。');
         return;

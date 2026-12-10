@@ -17,7 +17,6 @@ import {
   type StoredClubEvent,
 } from '@kyudo/core';
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ConfirmButton } from '../../components/ConfirmButton.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
@@ -101,7 +100,6 @@ export function ClubSchedulePanel({
   month: controlledMonth,
   onMonth,
   onChanged,
-  toolsSlot,
 }: {
   today: string;
   canEdit: boolean;
@@ -113,8 +111,6 @@ export function ClubSchedulePanel({
   onMonth?: (month: Month) => void;
   /** 予定を足す・消すなどで変わったあとに呼ぶ */
   onChanged?: () => void;
-  /** 「＋足す」を、画面の上の行（チップの行）に出すとき、その置き場。カレンダーが下がらない */
-  toolsSlot?: HTMLElement | null;
 }) {
   const [ownMonth, setOwnMonth] = useState<Month>(monthOf(today));
   const month = controlledMonth ?? ownMonth;
@@ -196,25 +192,19 @@ export function ClubSchedulePanel({
     return ok;
   };
 
-  const addButton = (
-    <button
-      type="button"
-      className={toolsSlot ? 'small layer-add' : 'small'}
-      onClick={() => openAdd(squadOnly ? 'squad' : 'rest', [today])}
-    >
-      ＋{squadOnly ? '強練を足す' : '足す'}
-    </button>
-  );
-
   return (
     <div className="club-schedule">
-      {canEdit &&
-        !selecting &&
-        (toolsSlot ? (
-          createPortal(addButton, toolsSlot)
-        ) : (
-          <div className="club-schedule-tools">{addButton}</div>
-        ))}
+      {canEdit && !selecting && (
+        <div className="club-schedule-tools">
+          <button
+            type="button"
+            className="small"
+            onClick={() => openAdd(squadOnly ? 'squad' : 'rest', [today])}
+          >
+            ＋{squadOnly ? '強練を足す' : '足す'}
+          </button>
+        </div>
+      )}
       <p className="form-error" role="alert">
         {action.error || error}
       </p>

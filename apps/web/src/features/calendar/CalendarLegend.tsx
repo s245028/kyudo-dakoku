@@ -1,7 +1,7 @@
 import { FILL_MARKS } from '@kyudo/core';
 
-/** カレンダーの見かたの凡例。説明文は書かない。部の予定を重ねているときは、その行も出す */
-export function CalendarLegend({ club }: { club: boolean }) {
+/** カレンダーの見かたの凡例。説明文は書かない。自分の出欠と、部の予定の2行 */
+export function CalendarLegend() {
   return (
     <div className="cal-legend">
       <p>
@@ -25,34 +25,32 @@ export function CalendarLegend({ club }: { club: boolean }) {
           <span className="cal-band cal-band-koma cal-state-approved">→前半</span>コマ
         </span>
       </p>
-      {club && (
-        <p>
-          <b className="cal-legend-head">部の予定</b>
-          <span className="cal-legend-item">
-            <i className="cal-dot cal-dot-event" />
-            行事
-          </span>
-          <span className="cal-legend-item">
-            <small className="cal-tournament">◎大会</small>大会
-          </span>
-          <span className="cal-legend-item">
-            <i className="cal-dot cal-dot-squad" />
-            強練
-          </span>
-          <span className="cal-legend-item">
-            <i className="cal-dot cal-dot-rest" />
-            休み
-          </span>
-          <span className="cal-legend-item">
-            <i className="cal-legend-line cal-legend-selection" />
-            選考期間
-          </span>
-          <span className="cal-legend-item">
-            <i className="cal-legend-line cal-legend-training" />
-            強練期間
-          </span>
-        </p>
-      )}
+      <p>
+        <b className="cal-legend-head">部の予定</b>
+        <span className="cal-legend-item">
+          <i className="cal-dot cal-dot-event" />
+          行事
+        </span>
+        <span className="cal-legend-item">
+          <small className="cal-tournament">◎大会</small>大会
+        </span>
+        <span className="cal-legend-item">
+          <i className="cal-dot cal-dot-squad" />
+          強練
+        </span>
+        <span className="cal-legend-item">
+          <i className="cal-dot cal-dot-rest" />
+          休み
+        </span>
+        <span className="cal-legend-item">
+          <i className="cal-legend-line cal-legend-selection" />
+          選考期間
+        </span>
+        <span className="cal-legend-item">
+          <i className="cal-legend-line cal-legend-training" />
+          強練期間
+        </span>
+      </p>
     </div>
   );
 }

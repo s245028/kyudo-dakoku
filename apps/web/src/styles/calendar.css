@@ -624,85 +624,83 @@ button.sent-button-red-fill {
   gap: 1px;
 }
 
-/* 週ごとの行。期間の帯は、その週のマスの上に出す */
+/* 週ごとの行。期間の台は、その週のマスのうしろに出す */
+.cal-week {
+  position: relative;
+}
+
 .cal-week + .cal-week {
   margin-top: 4px;
 }
 
-.cal-periods {
-  display: grid;
-  gap: 3px;
-  margin: 6px 0 4px;
+/* 期間：その週の期間の日を、マスのうしろの淡い台にのせる（日付の範囲を選んだときの見た目）。
+   台はマスより上・左右に少し、下に名前の分だけはみ出す。色の濃さは、base.css の台の変数1か所で変える */
+.cal-week.cal-week-plated {
+  margin-bottom: calc(var(--cal-plate-below) + 6px);
 }
 
-.cal-period-row {
+.cal-plates {
+  position: absolute;
+  top: calc(var(--cal-plate-side) * -1);
+  right: 0;
+  bottom: calc(var(--cal-plate-below) * -1);
+  left: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 4px;
+  pointer-events: none;
 }
 
-.cal-period {
+.cal-plate {
   display: flex;
-  gap: 6px;
-  align-items: center;
+  grid-row: 1;
+  align-items: flex-end;
   min-width: 0;
-  padding: 0 8px;
+  margin-right: calc(var(--cal-plate-side) * -1);
+  margin-left: calc(var(--cal-plate-side) * -1);
+  padding: 0 8px 1px;
   overflow: hidden;
-  border-radius: 999px;
-  font-size: 10.5px;
-  line-height: 16px;
+  border-radius: 12px;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 12px;
   white-space: nowrap;
 }
 
-.cal-period b {
-  font-weight: 800;
+.cal-plate-selection {
+  background: var(--cal-selection-wash);
+  color: var(--cal-selection-wash-ink);
 }
 
-.cal-period-dates {
+.cal-plate-training {
+  background: var(--cal-training-wash);
+  color: var(--cal-training-wash-ink);
+}
+
+/* 前の週・次の週へ続く側は、角を四角にする */
+.cal-plate.cal-open-left {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.cal-plate.cal-open-right {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.cal-plate-dates {
+  margin-left: 6px;
   font-variant-numeric: tabular-nums;
 }
 
-.cal-period-selection {
-  background: linear-gradient(90deg, var(--cal-selection-from), var(--cal-selection-to));
-  color: var(--cal-selection-ink);
-}
-
-.cal-period-training {
-  background: linear-gradient(90deg, var(--cal-training-from), var(--cal-training-to));
-  color: var(--cal-training-ink);
-}
-
-/* 期間の始まりの端だけ、濃くする */
-.cal-period-selection:not(.cal-open-left) {
-  border-left: 4px solid var(--cal-selection-edge);
-}
-
-.cal-period-training:not(.cal-open-left) {
-  border-left: 4px solid var(--cal-training-edge);
-}
-
-/* 前の週・次の週へ続く端は、四角にして、ふわっと消す */
-.cal-open-left {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  mask-image: linear-gradient(90deg, transparent, #000 20px);
-}
-
-.cal-open-right {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  mask-image: linear-gradient(270deg, transparent, #000 20px);
-}
-
-.cal-open-left.cal-open-right {
-  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
-}
-
-.cal-period-more {
-  justify-self: end;
+.cal-plate-more {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
   color: var(--sub);
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 9px;
+  line-height: 12px;
 }
 
 .cal-from-0 {
@@ -804,26 +802,31 @@ button.sent-button-red-fill {
   white-space: nowrap;
 }
 
+/* 札・帯が入りきらないときの「+1」（日付の右、罰の左） */
+.cal-more {
+  position: absolute;
+  top: 5px;
+  right: 22px;
+  color: var(--sub);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+}
+
 /* 下の欄に中身を出している日 */
 .cal-cell.cal-selected {
   outline: 2px solid var(--green);
   outline-offset: -1px;
 }
 
-/* 自分の出欠・部の予定を出す／消すチップ（両方オフにはできない） */
-.layer-chips {
+/* 「＋足す」の行。切り替えの下の右端 */
+.layer-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
   margin-top: 12px;
 }
 
-.layer-tools {
-  margin-left: auto;
-}
-
-.layer-chips .chip,
-.layer-chips .layer-add {
+.layer-tools .layer-add {
   min-height: 36px;
   margin: 0;
 }
@@ -843,18 +846,21 @@ button.sent-button-red-fill {
 
 .cal-legend-line {
   display: inline-block;
-  width: 18px;
-  height: 6px;
+  width: 16px;
+  height: 12px;
   margin-left: 6px;
-  border-radius: 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
 }
 
 .cal-legend-selection {
-  background: var(--cal-selection-edge);
+  border-color: var(--cal-selection-wash-line);
+  background: var(--cal-selection-wash);
 }
 
 .cal-legend-training {
-  background: var(--cal-training-edge);
+  border-color: var(--cal-training-wash-line);
+  background: var(--cal-training-wash);
 }
 
 /* 押した日の欄：カレンダーのすぐ下（PC は右） */
@@ -891,6 +897,20 @@ button.sent-button-red-fill {
 .day-none {
   color: var(--sub);
   font-size: 14px;
+}
+
+/* 押した日の欄から「部全体の予定」を開く、小さな文字のボタン */
+.day-edit-link {
+  display: block;
+  min-height: 36px;
+  margin: 4px 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .day-rows {
@@ -1141,11 +1161,6 @@ button.sent-button-red-fill {
   margin: 10px 0 8px;
   font-size: 17px;
   text-align: center;
-}
-
-/* 左がふわっと消える帯は、消える分だけ字を右へ寄せる */
-.cal-open-left {
-  padding-left: 22px;
 }
 
 /* 凡例の1項目（印と名前）は、途中で折り返さない */

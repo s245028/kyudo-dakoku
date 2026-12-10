@@ -10,7 +10,7 @@ import {
 import { useState } from 'react';
 import { ChoiceRow } from '../../../components/ChoiceRow.tsx';
 import { callAction, messageOf } from '../../../lib/api.ts';
-import { type StoredSelection } from '../../../lib/clubTachiQueries.ts';
+import { forgetSelections, type StoredSelection } from '../../../lib/clubTachiQueries.ts';
 import { type DirectoryEntry } from '../../../lib/queries.ts';
 import { Collapse } from '../../../components/Collapse.tsx';
 import { IntegerInput } from '../../../components/IntegerInput.tsx';
@@ -117,6 +117,7 @@ export function SelectionForm({
       selection,
       baseRevision,
     });
+    forgetSelections();
     return !reply.conflict;
   };
   const save = async () => {

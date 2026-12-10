@@ -29,6 +29,7 @@ export function ClubDayPart({
   events,
   mySquadLabels,
   selections,
+  onEdit,
 }: {
   date: string;
   today: string;
@@ -38,6 +39,8 @@ export function ClubDayPart({
   mySquadLabels: ReadonlySet<string>;
   /** 本人の性別に合う選考 */
   selections: readonly Selection[];
+  /** 予定を足す・直せる人だけに渡す。「部全体の予定」を開く */
+  onEdit?: (() => void) | undefined;
 }) {
   const rows: Row[] = [];
   for (const item of clubDay?.items ?? []) {
@@ -59,43 +62,57 @@ export function ClubDayPart({
     (period) => period.kind === 'training' && period.from <= date && date <= period.to,
   );
 
+  const editLink = onEdit && (
+    <button type="button" className="day-edit-link" onClick={onEdit}>
+      部全体の予定で直す ›
+    </button>
+  );
+
   if (rows.length === 0 && selecting.length === 0 && training.length === 0) {
-    return <p className="day-none">部の予定はありません</p>;
+    return (
+      <>
+        <p className="day-none">部の予定はありません</p>
+        {editLink}
+      </>
+    );
   }
   return (
-    <ul className="day-rows">
-      {rows.map((row) => (
-        <li key={row.key} className={`day-row day-row-${row.kind}`}>
-          <span className="day-row-name">{row.name}</span>
-          <span className="day-row-tag">{row.tag}</span>
-          {row.detail && <span className="day-row-detail">{row.detail}</span>}
-        </li>
-      ))}
-      {selecting.map((selection) => (
-        <li key={`s-${selection.id}`} className="day-row day-row-selection">
-          <span className="day-row-name">{PERIOD_NAMES.selection}</span>
-          <span className="day-row-detail">
-            {shortDate(selection.from)}〜{shortDate(selection.to)}・{selection.countShots}射
-          </span>
-          {date <= today && (
-            <SelectionRecord
-              key={`${selection.id}|${date}`}
-              selection={selection}
-              memberId={memberId}
-              date={date}
-              today={today}
-            />
-          )}
-        </li>
-      ))}
-      {training.map((period) => (
-        <li key={`t-${period.from}`} className="day-row day-row-training">
-          <span className="day-row-name">{PERIOD_NAMES.training}</span>
-          <span className="day-row-detail">
-            {shortDate(period.from)}〜{shortDate(period.to)}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="day-rows">
+        {rows.map((row) => (
+          <li key={row.key} className={`day-row day-row-${row.kind}`}>
+            <span className="day-row-name">{row.name}</span>
+            <span className="day-row-tag">{row.tag}</span>
+            {row.detail && <span className="day-row-detail">{row.detail}</span>}
+          </li>
+        ))}
+        {selecting.map((selection) => (
+          <li key={`s-${selection.id}`} className="day-row day-row-selection">
+            <span className="day-row-name">{PERIOD_NAMES.selection}</span>
+            <span className="day-row-detail">
+              {shortDate(selection.from)}〜{shortDate(selection.to)}・{selection.countShots}射
+            </span>
+            {date <= today && (
+              <SelectionRecord
+                key={`${selection.id}|${date}`}
+                selection={selection}
+                memberId={memberId}
+                date={date}
+                today={today}
+              />
+            )}
+          </li>
+        ))}
+        {training.map((period) => (
+          <li key={`t-${period.from}`} className="day-row day-row-training">
+            <span className="day-row-name">{PERIOD_NAMES.training}</span>
+            <span className="day-row-detail">
+              {shortDate(period.from)}〜{shortDate(period.to)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {editLink}
+    </>
   );
 }
