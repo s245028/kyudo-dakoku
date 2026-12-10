@@ -10,7 +10,16 @@ import { CARD_ORDER } from './hitOrder.ts';
 function Figures({ tally }: { tally: HitTally }) {
   return (
     <>
-      <b>{tally.shots ? `${tally.hits}/${tally.shots}` : '―'}</b>
+      <b>
+        {tally.shots ? (
+          <>
+            {tally.hits}
+            <span className="hit-card-of">/{tally.shots}</span>
+          </>
+        ) : (
+          '―'
+        )}
+      </b>
       <small>{tally.shots ? formatHitRate(tally) : ' '}</small>
     </>
   );
