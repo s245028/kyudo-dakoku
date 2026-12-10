@@ -7,6 +7,7 @@ import {
   type SelectionMember,
   type TrainingKind,
 } from '@kyudo/core';
+import { forget } from './prefetch.ts';
 import { loadDirectory, read } from './queries.ts';
 import { supabase } from './supabase.ts';
 
@@ -47,6 +48,12 @@ type MemberRow = {
   /** 読めるのは選考を扱う人だけ。ほかの人には false */
   selected: boolean;
 };
+
+/** 選考を覚えておくときのキー（出欠タブの次の大会・期間の帯が使う） */
+export const SELECTIONS_KEY = 'selections';
+
+/** 選考を保存・削除したあと、覚えてある古い選考を捨てる（出欠タブが、新しい大会・期間を読み直す） */
+export const forgetSelections = () => forget(SELECTIONS_KEY);
 
 export async function loadSelections(): Promise<StoredSelection[]> {
   const [rows, directory] = await Promise.all([

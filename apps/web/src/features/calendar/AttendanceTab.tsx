@@ -28,7 +28,7 @@ import {
 } from '../../lib/calendarQueries.ts';
 import { forget, usePrefetched } from '../../lib/prefetch.ts';
 import { saveLayers, toggleLayer, useAttendanceLayers } from '../../lib/attendanceLayers.ts';
-import { loadSelections } from '../../lib/clubTachiQueries.ts';
+import { loadSelections, SELECTIONS_KEY } from '../../lib/clubTachiQueries.ts';
 import { loadClubMonth, type ClubMonthData } from '../../lib/clubMonthQueries.ts';
 import { useWeekStart } from '../../lib/weekStart.ts';
 import { useWideScreen } from '../../lib/useWideScreen.ts';
@@ -186,7 +186,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
 
   // 選考は月に関わらない。本人の性別に合うものだけを使う
   const allSelections = usePrefetched<Selection[]>(
-    'selections',
+    SELECTIONS_KEY,
     useCallback(
       () => (member.approved ? loadSelections() : Promise.resolve([])),
       [member.approved],
