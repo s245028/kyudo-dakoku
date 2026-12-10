@@ -818,7 +818,12 @@ button.sent-button-red-fill {
   margin-top: 12px;
 }
 
-.layer-chips .chip {
+.layer-tools {
+  margin-left: auto;
+}
+
+.layer-chips .chip,
+.layer-chips .layer-add {
   min-height: 36px;
   margin: 0;
 }
