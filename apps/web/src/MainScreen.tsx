@@ -201,7 +201,14 @@ export function MainScreen(props: MainScreenProps) {
                   onManage={managesPenalties ? () => openSection('penalties') : undefined}
                 />
               )}
-              {tab === 'me' && <AttendanceTab home={home} view={view} onHome={onHome} />}
+              {tab === 'me' && (
+                <AttendanceTab
+                  home={home}
+                  view={view}
+                  onHome={onHome}
+                  onOpenSection={openSection}
+                />
+              )}
               {tab === 'officer' && (
                 <LazyOfficerTab
                   today={view.today}

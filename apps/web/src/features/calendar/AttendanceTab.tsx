@@ -8,6 +8,7 @@ import {
   clubMarksOf,
   monthOf,
   nextTournament,
+  type OfficerSection,
   periodBands,
   selectionsForGender,
   type ClubMarks,
@@ -157,10 +158,12 @@ type AttendanceTabProps = {
   home: HomeData;
   view: HomeView;
   onHome: (home: Home) => void;
+  /** 役職メニューの項目を開く（まとめて足す・直すときの「部全体の予定」） */
+  onOpenSection: (section: OfficerSection) => void;
 };
 
 /** 出欠タブ。自分の出欠と部の予定を1つのカレンダーに重ねて見て、連絡を出す。「一覧」は、これからの連絡の一覧 */
-export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
+export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceTabProps) {
   const { member } = home;
   const { today } = view;
   const [mode, setMode] = useState<Mode>('calendar');
@@ -398,7 +401,7 @@ export function AttendanceTab({ home, view, onHome }: AttendanceTabProps) {
                 events={clubLoaded.events}
                 entries={clubLoaded.entries}
                 onChanged={reloadClub}
-                onPickDays={noop}
+                onPickDays={() => onOpenSection('clubSchedule')}
               />
             </div>
           )}
