@@ -1026,9 +1026,6 @@ button.supplement-enter {
 button.supplement-add {
   min-height: 56px;
   margin: 0;
-  border: 2px dashed var(--green);
-  background: transparent;
-  color: var(--green);
   font-size: 16px;
 }
 .supplement-result {

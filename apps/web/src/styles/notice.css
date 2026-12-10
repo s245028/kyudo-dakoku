@@ -247,16 +247,8 @@
   color: var(--gold-ink);
 }
 
-.entered-disclosure summary {
-  padding: 12px 14px;
-  border: 2px dashed var(--green);
-  border-radius: var(--radius);
-  color: var(--green);
-  list-style: none;
-}
-
-.entered-disclosure summary::-webkit-details-marker {
-  display: none;
+.entered-disclosure summary.add-button {
+  margin-top: 0;
 }
 
 .entered-disclosure[open] summary {

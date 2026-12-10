@@ -344,11 +344,11 @@ export function SectionEditor({
       {!readOnly && (
         <button
           type="button"
-          className="inventory-dashed"
+          className="add-button"
           disabled={!locked}
           onClick={() => setAdding(true)}
         >
-          ＋ この区画で見つけた備品を足す
+          この区画で見つけた備品を足す
         </button>
       )}
       {!readOnly && (

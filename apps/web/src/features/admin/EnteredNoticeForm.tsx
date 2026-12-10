@@ -63,7 +63,7 @@ export function EnteredNoticeForm({
 
   return (
     <details className="disclosure entered-disclosure">
-      <summary>＋ 役職が入れる（承認なし）</summary>
+      <summary className="add-button">役職が入れる（承認なし）</summary>
       <form className="form fade-in" onSubmit={(event) => void submit(event)}>
         <p className="hint">電話や LINE で聞いた分、前から分かっている休み、授業のコマ</p>
         <MemberPicker members={members} />

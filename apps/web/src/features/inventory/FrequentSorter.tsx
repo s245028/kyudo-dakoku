@@ -141,11 +141,11 @@ export function FrequentSorter({
       </ul>
       <button
         type="button"
-        className="inventory-dashed"
+        className="add-button"
         disabled={left <= 0}
         onClick={() => setAdding(true)}
       >
-        ＋ 消耗品を足す（あと{Math.max(left, 0)}）
+        消耗品を足す（あと{Math.max(left, 0)}）
       </button>
       <div className="sorter-mode">
         <Switch checked={auto} onChange={setAuto}>

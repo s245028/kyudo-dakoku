@@ -245,10 +245,10 @@ export function SupplementEntry({
           {people.length > 0 && (
             <button
               type="button"
-              className="supplement-add"
+              className="add-button supplement-add"
               onClick={() => setWanted(cards.length + 1)}
             >
-              ＋ {cards.length + 1}回目を足す
+              {cards.length + 1}回目を足す
             </button>
           )}
           {changes.length > 0 && (

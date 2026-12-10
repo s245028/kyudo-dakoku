@@ -151,10 +151,10 @@ export function InventoryTab({
               {snapshot.hasConfirmed ? (
                 <button
                   type="button"
-                  className="secondary inventory-add"
+                  className="add-button inventory-add"
                   onClick={() => setAdding(true)}
                 >
-                  ＋ 備品を足す
+                  備品を足す
                 </button>
               ) : (
                 <p className="inventory-note">最初の棚卸が確定したら、ここから備品を足せます。</p>

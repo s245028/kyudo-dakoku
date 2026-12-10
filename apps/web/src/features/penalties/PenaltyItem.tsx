@@ -65,8 +65,8 @@ export function PenaltyItem({
           <TaskItem key={task.id} task={task} operations={operations} completable={!refusal} />
         ))}
         {penalty.unassigned > 0 && (
-          <button type="button" className="task-assign" onClick={onAssign}>
-            ＋ やることを決める（あと{penalty.unassigned}個）
+          <button type="button" className="add-button task-assign" onClick={onAssign}>
+            やることを決める（あと{penalty.unassigned}個）
           </button>
         )}
         {penalty.paid > 0 && <p className="penalty-paid">{penalty.paid}個 消化済み</p>}

@@ -88,8 +88,8 @@ export function ShoppingList({
           />
         ))}
       </ul>
-      <button type="button" className="secondary inventory-add" onClick={() => setWriting(true)}>
-        ＋ リストに書き足す（登録していない物も）
+      <button type="button" className="add-button" onClick={() => setWriting(true)}>
+        リストに書き足す（登録していない物も）
       </button>
       <p className="inventory-hint">「買った」は副務が押す。部員は見る・書き足すだけ。</p>
       {bought.length > 0 && (
