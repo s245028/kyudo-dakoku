@@ -40,7 +40,7 @@
 
 .hit-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-top: 10px;
 }
@@ -69,6 +69,13 @@ button.hit-card {
   font-weight: 800;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+}
+
+/* 的中を大きく、「/射数」を小さくして、3桁の射数でも枠に収める */
+.hit-card-of {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .hit-card small {

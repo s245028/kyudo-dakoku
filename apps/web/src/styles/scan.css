@@ -148,12 +148,22 @@ button.today-notice {
   color: var(--red);
 }
 
+.result-judge-off {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
 .result-in .result-judge {
   color: #bfe6d1;
 }
 
 .result-in .result-judge-late {
   color: #ffc2b8;
+}
+
+.result-in .result-judge-off {
+  color: #fff;
 }
 
 .result-note {
@@ -163,7 +173,9 @@ button.today-notice {
 }
 
 .result-in button.secondary {
-  border-color: rgb(255 255 255 / 55%);
+  border: 1px solid rgb(255 255 255 / 55%);
+  background: transparent;
+  box-shadow: none;
   color: #fff;
 }
 

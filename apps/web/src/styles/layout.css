@@ -15,28 +15,42 @@
 
 .app-heading {
   flex: 1;
+  min-width: 0;
 }
 
+/* 名前は1行。長いときは「…」で切る（1文字ずつ縦に折れない） */
 .app-title {
   margin: 0;
+  overflow: hidden;
   font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-subtitle {
+  display: -webkit-box;
   margin-top: 2px;
+  overflow: hidden;
   font-size: 12px;
   opacity: 0.8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
+/* 札が2つ並ぶときは、右に上下2段で積む（横に並べると名前の欄が狭くなる） */
 .pills {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .pill {
+  max-width: 40vw;
   padding: 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: 4px;
   background: rgb(255 255 255 / 15%);
   font-size: 12px;
