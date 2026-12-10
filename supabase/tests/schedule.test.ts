@@ -1,6 +1,7 @@
 // 部全体と部員ごとの予定。4役と管理者が変える
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { toInstant, type Role } from '../../packages/core/src/index.ts';
+import { runNightly } from '../functions/_shared/nightly.ts';
 import { runAction } from '../functions/_shared/router.ts';
 import { clearRecords, connect, insertMember, signInDevice, type Device } from './helpers.ts';
 
@@ -143,6 +144,7 @@ describe('行事', () => {
     endTime: '15:00',
     shots: '20',
     memo: '的前',
+    clubPractice: 'on',
   };
   const events = () =>
     sql<{ title: string; deadline: string; shots: number | null; memo: string }[]>`
@@ -187,6 +189,46 @@ describe('行事', () => {
     );
   });
 
+  it('この日の部活（あり・なし）を選ばない行事は、保存できない', async () => {
+    const withoutChoice = Object.fromEntries(
+      Object.entries(event).filter(([key]) => key !== 'clubPractice'),
+    );
+    expect(await run('captain', 'event-save', withoutChoice)).toMatchObject({ ok: false });
+    expect(await events()).toEqual([]);
+  });
+
+  it('部活なしの行事の日は、夜の処理を動かしても、出欠の行も自動の罰もできない', async () => {
+    await run('captain', 'event-save', {
+      ...event,
+      clubPractice: 'off',
+      deadline: '',
+      startTime: '',
+      endTime: '',
+      shots: '',
+    });
+    const [stored] = await sql`select event_club_practice, event_deadline from public.exceptions
+      where kind = 'event'`;
+    expect(stored).toEqual({ event_club_practice: false, event_deadline: null });
+
+    await runNightly(sql, toInstant(TODAY, '22:15'));
+
+    expect(
+      await sql`select (select count(*) from public.attendance)::int as attendance,
+        (select count(*) from public.penalties)::int as penalties`,
+    ).toEqual([{ attendance: 0, penalties: 0 }]);
+  });
+
+  it('部活ありの行事の日は、来なければ欠席で罰がつく（今までどおり）', async () => {
+    await run('captain', 'event-save', event);
+
+    await runNightly(sql, toInstant(TODAY, '22:15'));
+
+    const [row] = await sql`select (select count(*) from public.attendance)::int as attendance,
+      (select count(*) from public.penalties)::int as penalties`;
+    expect(row!['attendance']).toBeGreaterThan(0);
+    expect(row!['penalties']).toBeGreaterThan(0);
+  });
+
   it('部員のホームに行事の内容が届き、行事の時刻で出欠を判定する', async () => {
     // 今日（月曜）は区分が分かれる日。行事があると全体の1区分になる
     await run('captain', 'event-save', event);
@@ -213,6 +255,7 @@ describe('行事', () => {
         startTime: '09:30',
         endTime: null,
         shots: 20,
+        clubPractice: true,
         memo: '的前',
       },
     };

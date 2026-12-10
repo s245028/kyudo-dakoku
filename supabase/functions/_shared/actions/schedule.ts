@@ -64,6 +64,7 @@ export async function saveEvent({ sql, userId, now }: RequestContext, params: Pa
       event_end_time: event.endTime,
       event_shots: event.shots,
       event_squad: squad,
+      event_club_practice: event.clubPractice ?? true,
     };
     if (squad) {
       // 団体メンバーだけの行事は、同じ日・同じ対象のものを書き換える（欠席の連絡を残すため、消して入れ直さない）
@@ -171,6 +172,7 @@ export async function editEvent({ sql, userId, now }: RequestContext, params: Pa
       event_start_time: event.startTime,
       event_end_time: event.endTime,
       event_shots: event.shots,
+      event_club_practice: event.clubPractice ?? true,
     })} where id = ${id}`;
   });
   return {};

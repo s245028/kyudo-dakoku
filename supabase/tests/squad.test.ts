@@ -33,6 +33,7 @@ const event = (change: object = {}) => ({
   startTime: '13:30',
   endTime: '16:00',
   participants: 'male',
+  clubPractice: 'on',
   ...change,
 });
 const selection = () => ({
