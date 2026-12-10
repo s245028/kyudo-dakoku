@@ -636,7 +636,7 @@ button.sent-button-red-fill {
 /* 期間：その週の期間の日を、マスのうしろの淡い台にのせる（日付の範囲を選んだときの見た目）。
    台はマスより上・左右に少し、下に名前の分だけはみ出す。色の濃さは、base.css の台の変数1か所で変える */
 .cal-week.cal-week-plated {
-  margin-bottom: calc(var(--cal-plate-below) + 4px);
+  margin-bottom: calc(var(--cal-plate-below) + 6px);
 }
 
 .cal-plates {
