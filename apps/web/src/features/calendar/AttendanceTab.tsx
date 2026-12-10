@@ -21,7 +21,10 @@ import { FaceArrows, FaceTitle } from '../../components/FaceNav.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
 import { monthNumber } from '../../lib/faceOrder.ts';
 import { useRevealSelected } from '../../lib/useRevealSelected.ts';
-import { MOTION_MS } from '../../lib/motion.ts';
+import { MOTION_MS, reducedMotion } from '../../lib/motion.ts';
+import { pressDay } from '../../lib/daySheet.ts';
+import { dateWithWeekday } from '../../lib/format.ts';
+import { DaySheet } from '../../components/DaySheet.tsx';
 import {
   loadFirstRecordDate,
   loadMonthRecords,
@@ -39,7 +42,7 @@ import { SignupSteps } from '../profile/SignupSteps.tsx';
 import { CalendarLegend } from './CalendarLegend.tsx';
 import { ClubDayPart } from './ClubDayPart.tsx';
 import { DayDetail, DaySubtitle } from './DayDetail.tsx';
-import { DayPanel } from './DayPanel.tsx';
+import { DayBody, DayHeading, DayPanel } from './DayPanel.tsx';
 import { MonthCalendar } from './MonthCalendar.tsx';
 import { NextTournamentCard } from './NextTournamentCard.tsx';
 import { Skeleton } from '../../components/Skeleton.tsx';
@@ -147,6 +150,9 @@ function useMonthView({
 
 const noop = () => undefined;
 
+/** シートの上端と、押した日の週の下端のあいだにあける余白（px） */
+const SHEET_GAP_PX = 8;
+
 type Mode = 'calendar' | 'list';
 const MODES: Mode[] = ['calendar', 'list'];
 const MODE_LABELS: Record<Mode, string> = {
@@ -170,6 +176,8 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
   const [month, setMonth] = useState<Month>(monthOf(today));
   /** 下の欄に中身を出している日。はじめは今日 */
   const [selected, setSelected] = useState<string | null>(today);
+  /** スマホで、押した日のシートを出しているか。はじめは閉じている（今日は選ばれた枠だけ付く） */
+  const [sheetOpen, setSheetOpen] = useState(false);
   /** 月や表示を切り替えるとき、新しい中身が入ってくる向き（一覧とのあいだ） */
   const [slide, setSlide] = useState<'right' | 'left' | null>(null);
   /** 連絡や申請を送った日。マスの帯を、ふわっと出す */
@@ -258,18 +266,32 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
     const next = addMonths(month, delta);
     setMonth(next);
     setSelected(next === monthOf(today) ? today : null);
+    setSheetOpen(false);
+  }
+
+  /** マスを押したとき。PC は右の欄に出すだけ。スマホは、シートを開く・日を替える・閉じる */
+  function pressCell(date: string) {
+    if (wide) {
+      setSelected(date);
+      return;
+    }
+    const next = pressDay({ open: sheetOpen, date: selected }, date);
+    setSelected(next.date);
+    setSheetOpen(next.open);
   }
 
   /** 次の大会のカードから、その日のある月を開いて、その日を選ぶ */
   function openDate(date: string) {
     setMonth(monthOf(date));
     setSelected(date);
+    if (!wide) setSheetOpen(true);
   }
 
   function switchMode(next: Mode) {
     if (next === mode) return;
     setSlide(MODES.indexOf(next) > MODES.indexOf(mode) ? 'right' : 'left');
     setMode(next);
+    setSheetOpen(false);
   }
 
   const calendar = (
@@ -320,7 +342,7 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
                 selectedDate={offset === 0 ? selected : null}
                 clubMarks={overlay ? monthView.clubMarks : undefined}
                 weekBands={overlay ? monthView.weekBands : undefined}
-                onSelect={offset === 0 ? setSelected : noop}
+                onSelect={offset === 0 ? pressCell : noop}
               />
             </>
           );
@@ -330,17 +352,14 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
     </div>
   );
 
-  const panel =
-    selected && day && loaded ? (
-      <DayPanel
-        key={selected}
-        date={selected}
-        today={today}
-        subtitle={
-          <DaySubtitle day={day} koma={view.komaDays.find((entry) => entry.date === day.date)} />
-        }
-        club={
-          overlay ? (
+  // 押した日の中身。PC は右の欄（DayPanel）、スマホは下からのシート（DaySheet）に、同じものを入れる
+  const dayContent =
+    selected && day && loaded
+      ? {
+          subtitle: (
+            <DaySubtitle day={day} koma={view.komaDays.find((entry) => entry.date === day.date)} />
+          ),
+          club: overlay ? (
             <ClubDayPart
               date={selected}
               today={today}
@@ -353,27 +372,65 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
                 )
               }
               selections={selections}
-              onEdit={canEditLineups(member) ? () => onOpenSection('clubSchedule') : undefined}
+              onEdit={
+                canEditLineups(member)
+                  ? () => {
+                      setSheetOpen(false);
+                      onOpenSection('clubSchedule');
+                    }
+                  : undefined
+              }
             />
-          ) : undefined
+          ) : undefined,
+          self: (
+            <DayDetail
+              day={day}
+              approved={member.approved}
+              notice={view.noticeDays.find((candidate) => candidate.date === day.date)}
+              koma={view.komaDays.find((candidate) => candidate.date === day.date)}
+              join={view.joinDays.find((candidate) => candidate.date === day.date)}
+              attendance={loaded.attendance.find((entry) => entry.date === day.date)}
+              penalties={loaded.penalties.filter((entry) => entry.date === day.date)}
+              squads={loaded.squadDays.filter((entry) => entry.date === day.date)}
+              today={today}
+              onChanged={changed}
+              onSquadChanged={() => void records.reload()}
+            />
+          ),
         }
-        self={
-          <DayDetail
-            day={day}
-            approved={member.approved}
-            notice={view.noticeDays.find((candidate) => candidate.date === day.date)}
-            koma={view.komaDays.find((candidate) => candidate.date === day.date)}
-            join={view.joinDays.find((candidate) => candidate.date === day.date)}
-            attendance={loaded.attendance.find((entry) => entry.date === day.date)}
-            penalties={loaded.penalties.filter((entry) => entry.date === day.date)}
-            squads={loaded.squadDays.filter((entry) => entry.date === day.date)}
-            today={today}
-            onChanged={changed}
-            onSquadChanged={() => void records.reload()}
-          />
-        }
+      : null;
+
+  const addButton =
+    overlay && canEditLineups(member) && clubLoaded ? (
+      <ClubAddButton
+        today={today}
+        date={selected}
+        earliest={canAdminister(member) ? undefined : today}
+        events={clubLoaded.events}
+        entries={clubLoaded.entries}
+        onChanged={reloadClub}
+        onPickDays={() => onOpenSection('clubSchedule')}
       />
     ) : null;
+
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+
+  // シートを開いたとき、押した日の週がシートの裏に隠れるなら、その週が見える所まで少しスクロールする
+  useEffect(() => {
+    if (wide || !sheetOpen || !selected) return;
+    const frame = requestAnimationFrame(() => {
+      const cell = document.querySelector(`[data-day-cell="${selected}"]`);
+      const sheet = document.querySelector('.day-sheet');
+      const main = cell?.closest('.app-main');
+      if (!cell || !sheet || !main) return;
+      const limit = window.innerHeight - sheet.getBoundingClientRect().height - SHEET_GAP_PX;
+      const overflow = cell.getBoundingClientRect().bottom - limit;
+      if (overflow > 0) {
+        main.scrollBy({ top: overflow, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [wide, sheetOpen, selected]);
 
   return (
     <>
@@ -393,26 +450,42 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
       )}
       {mode === 'calendar' && (
         <>
-          {overlay && canEditLineups(member) && clubLoaded && (
-            <div className="layer-tools">
-              <ClubAddButton
-                today={today}
-                date={selected}
-                earliest={canAdminister(member) ? undefined : today}
-                events={clubLoaded.events}
-                entries={clubLoaded.entries}
-                onChanged={reloadClub}
-                onPickDays={() => onOpenSection('clubSchedule')}
-              />
-            </div>
-          )}
+          {wide && addButton && <div className="layer-tools">{addButton}</div>}
           {member.approved && next && (
             <NextTournamentCard tournament={next} today={today} onOpen={openDate} />
           )}
           <div className={wide ? 'attendance-split' : undefined}>
             {calendar}
-            {panel}
+            {wide && selected && dayContent && (
+              <DayPanel
+                key={selected}
+                date={selected}
+                today={today}
+                subtitle={dayContent.subtitle}
+                club={dayContent.club}
+                self={dayContent.self}
+              />
+            )}
           </div>
+          {!wide && !sheetOpen && (
+            <p className="day-sheet-hint">日付を押すと、その日の予定と出欠が下に出ます</p>
+          )}
+          {!wide && sheetOpen && <div className="day-sheet-spacer" />}
+          {!wide && selected && (
+            <DaySheet
+              open={sheetOpen && dayContent !== null}
+              label={dateWithWeekday(selected)}
+              title={<DayHeading date={selected} today={today} subtitle={dayContent?.subtitle} />}
+              actions={addButton}
+              onClose={closeSheet}
+            >
+              {dayContent && (
+                <div key={selected} className="day-sheet-content">
+                  <DayBody club={dayContent.club} self={dayContent.self} />
+                </div>
+              )}
+            </DaySheet>
+          )}
         </>
       )}
     </>
