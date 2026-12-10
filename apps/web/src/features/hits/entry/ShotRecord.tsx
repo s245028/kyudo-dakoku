@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { nameOf } from './hitOrder.ts';
 import { Mark } from './ShotMarks.tsx';
+import { useTapPress } from '../../../lib/useTapPress.ts';
 import { ConfirmButton } from '../../../components/ConfirmButton.tsx';
 import type { StoredHitRecord } from '../../../lib/hitQueries.ts';
 import {
@@ -57,6 +58,12 @@ export function ShotRecord({
     );
   };
 
+  // 指で押すときは、click でなく、触れた場所で決める（続けて打つと前のマスを押したことになるのを防ぐ）
+  const tap = useTapPress((key) => {
+    const [row, column] = key.split(':').map(Number);
+    press(row ?? 0, column ?? 0);
+  });
+
   return (
     <section>
       <div className="entry-head">
@@ -98,7 +105,7 @@ export function ShotRecord({
                   type="button"
                   className="shot-cell"
                   aria-label={`${row + 1}段目の${column + 1}射目：${nameOf(shot)}`}
-                  onClick={() => press(row, column)}
+                  {...tap(`${row}:${column}`)}
                 >
                   <Mark key={String(shot)} shot={shot} bounce={pressed === `${row}:${column}`} />
                 </button>
