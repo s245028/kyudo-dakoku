@@ -84,3 +84,127 @@ button.drawer-shade:active:not(:disabled) {
 :where(:root.lite-reduce) .sheet-backdrop.is-open .sheet {
   opacity: 1;
 }
+
+/* 押した日のシート（出欠カレンダー）。後ろを暗くせず、後ろの操作も止めない。
+   z-index は、シートの中から開く足す・直すのシート（.sheet-backdrop、30）より下 */
+.day-sheet {
+  position: fixed;
+  right: 0;
+  bottom: var(--day-sheet-keyboard, 0);
+  left: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(var(--content-width) + 32px);
+  max-height: min(48dvh, 420px);
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  box-shadow: var(--shadow-sheet-up);
+  transform: translateY(100%);
+  /* 離したときの行き過ぎ（ばね）。「少し軽く」以上では、ばねなし */
+  transition:
+    transform var(--motion-sheet) var(--ease-sheet),
+    max-height var(--motion-sheet) var(--ease-sheet-spring);
+}
+
+.day-sheet.is-open {
+  transform: translateY(0);
+}
+
+.day-sheet.is-full {
+  max-height: 85dvh;
+}
+
+/* 指で引いている間は、指に付いて動く（動きなし・ドラッグ中だけ will-change） */
+.day-sheet.is-dragging {
+  height: var(--day-sheet-drag-h);
+  max-height: none;
+  transition: none;
+  will-change: height;
+}
+
+/* 取っ手と見出しの行：引ける。ここだけ、ブラウザのスクロールに取られない */
+.day-sheet-grip {
+  flex: none;
+  padding: 6px 18px 0;
+  touch-action: none;
+}
+
+.day-sheet-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+  outline: none;
+}
+
+.day-sheet-title {
+  min-width: 0;
+}
+
+.day-sheet-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+.day-sheet-actions button {
+  min-height: 36px;
+  margin: 0;
+}
+
+button.day-sheet-close {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--soft);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.day-sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 最後の週までスクロールして見られるように、シートが出ている間は、ページの下に半分の高さの余白をあける */
+.day-sheet-spacer {
+  height: min(48dvh, 420px);
+}
+
+.day-sheet-hint {
+  margin: 12px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 「少し軽く」以上：行き過ぎ（ばね）なし */
+:where(:root.lite-calm) .day-sheet {
+  transition:
+    transform var(--motion-sheet) var(--ease-sheet),
+    max-height var(--motion-sheet) var(--ease-sheet);
+}
+
+/* 軽く：スライドせず、ふわっと出る。段の切り替えも、すぐ。指で引く操作は使える */
+:where(:root.lite-reduce) .day-sheet {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
+
+:where(:root.lite-reduce) .day-sheet.is-open {
+  opacity: 1;
+}
