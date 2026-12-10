@@ -327,3 +327,10 @@ button.club-cell[data-training='true'] {
 .club-detail-actions button {
   white-space: normal;
 }
+
+/* カレンダーの下の一覧は、カレンダーの箱にくっつけない */
+.club-cal + .club-month-list,
+.club-cal + .club-bulk,
+.club-cal + .empty {
+  margin-top: 14px;
+}
