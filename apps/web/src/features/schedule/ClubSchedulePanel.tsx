@@ -25,7 +25,11 @@ import { CalendarFrame } from '../calendar/CalendarFrame.tsx';
 import { TournamentTag } from '../calendar/TournamentTag.tsx';
 import { NextTournamentCard } from '../calendar/NextTournamentCard.tsx';
 import { SwipePager } from '../../components/SwipePager.tsx';
-import { loadSelections, type StoredSelection } from '../../lib/clubTachiQueries.ts';
+import {
+  forgetSelections,
+  loadSelections,
+  type StoredSelection,
+} from '../../lib/clubTachiQueries.ts';
 import { monthNumber } from '../../lib/faceOrder.ts';
 import { dateWithWeekday } from '../../lib/format.ts';
 import { loadEvents, loadSchedule } from '../../lib/queries.ts';
@@ -36,6 +40,7 @@ import { ADD_KIND_LABELS, type AddKind } from './addKinds.ts';
 import { ClubEditSheet, type Editing } from './ClubEditSheet.tsx';
 import { ClubAddSheet } from './ClubAddSheet.tsx';
 import { SquadTimesSheet } from './SquadTimesSheet.tsx';
+import { TournamentDayLinks } from './TournamentDaySheet.tsx';
 
 /** 何か月前・先まで動かせるか */
 const MONTH_RANGE = 12;
@@ -435,6 +440,18 @@ export function ClubSchedulePanel({
             </ul>
             {detailDay.items.some((item) => item.kind === 'training') && (
               <p className="sub">強練の期間中（選考で設定）</p>
+            )}
+            {canEdit && data && !squadOnly && (
+              <TournamentDayLinks
+                date={detailDay.date}
+                selections={data.selections}
+                today={today}
+                onSaved={async () => {
+                  forgetSelections();
+                  await reload();
+                  onChanged?.();
+                }}
+              />
             )}
             {canEdit && selectable(detailDay.date) && (
               <button

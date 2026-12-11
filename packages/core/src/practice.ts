@@ -1,5 +1,5 @@
 import { weekdayOf, type ClockTime, type PracticeDate } from './date.ts';
-import type { PracticeEvent } from './event.ts';
+import { hasClubPractice, type ClubPracticeEvent, type PracticeEvent } from './event.ts';
 
 export const PARTS = ['first', 'second', 'whole'] as const;
 export type Part = (typeof PARTS)[number];
@@ -105,8 +105,8 @@ export type PracticeException = {
   basePlan?: PlanTime | null;
   /** 行事の内容。種類が `event`（全員）のときだけ */
   event?: PracticeEvent | null;
-  /** 強練の期間にシステムが入れた変更（登録メンバーを後半にする）。人が入れたものではない */
-  source?: 'training' | null;
+  /** システムが入れた変更。強練の期間（登録メンバーを後半にする）と、大会の日の出欠（大会に出る人を対象外・部活なしの日を全員の休みにする）。人が入れたものではない */
+  source?: 'training' | 'tournament' | null;
 };
 
 export type Notice = Pick<PracticeException, 'contactedAt' | 'approval'>;
@@ -180,13 +180,31 @@ const eventsOn = (date: PracticeDate, exceptions: readonly PracticeException[]) 
       exception.date === date && exception.memberId === null && exception.kind === 'event',
   );
 
-/** その日の行事（全員の練習を置き換えるもの）。なければ null。団体メンバーだけの行事は含めない */
-export function eventOn(
+/** その日の全員の行事（部活あり・なしの両方）。なければ null。団体メンバーだけの行事は含めない */
+export function wholeEventOn(
   date: PracticeDate,
   exceptions: readonly PracticeException[],
 ): PracticeEvent | null {
   return eventsOn(date, exceptions).find((exception) => !exception.event?.squad)?.event ?? null;
 }
+
+/** その日の行事のうち、全員の練習を置き換えるもの（部活ありの全員の行事）。なければ null */
+export function eventOn(
+  date: PracticeDate,
+  exceptions: readonly PracticeException[],
+): ClubPracticeEvent | null {
+  const event = wholeEventOn(date, exceptions);
+  return event && hasClubPractice(event) ? event : null;
+}
+
+/** その日が、部活なしの全員の行事の日か。全員の休みと同じ（判定・罰・通知・立ち順なし） */
+export const isClubOffEventDay = (
+  date: PracticeDate,
+  exceptions: readonly PracticeException[],
+): boolean => {
+  const event = wholeEventOn(date, exceptions);
+  return event !== null && !hasClubPractice(event);
+};
 
 /** その日の団体メンバーだけの行事（強練）。対象（男子・女子・男女合同）ごとに最大3つ */
 export function squadEventsOn(
@@ -212,6 +230,7 @@ export function resolvePracticePlan(input: {
   const { date, memberId, koma } = input;
   const weekday = weekdayOf(date);
   const rules = input.rules.filter((rule) => rule.weekday === weekday);
+  if (isClubOffEventDay(date, input.exceptions)) return null;
   const event = eventOn(date, input.exceptions);
   const today = input.exceptions.filter((exception) => exception.date === date);
   const everyone = today.filter((exception) => exception.memberId === null);

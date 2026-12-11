@@ -70,6 +70,7 @@ describe('団体メンバーだけの行事', () => {
       title: '強練',
       deadline: '09:00',
       startTime: '09:30',
+      clubPractice: 'on',
     };
     const options = { today: TUESDAY, allowPast: false };
     expect(validateEvent({ ...base, participants: 'male' }, options)).toMatchObject({

@@ -93,6 +93,57 @@ describe('行事の日の予定', () => {
   });
 });
 
+const offEvent = {
+  ...event,
+  deadline: null,
+  startTime: null,
+  endTime: null,
+  shots: null,
+  clubPractice: false,
+};
+const offDay = (date: string): PracticeException =>
+  anException(date, 'event', { memberId: null, event: offEvent });
+
+describe('部活なしの行事の日（全員の休みと同じ）', () => {
+  it('練習日でなくなる（曜日のルールがある日も、ない日も）', () => {
+    expect(plan(MONDAY, [offDay(MONDAY)])).toBeNull();
+    expect(plan(WEDNESDAY, [offDay(WEDNESDAY)])).toBeNull();
+  });
+
+  it('判定されず、遅刻前の通知・連絡の対象にもならない', () => {
+    const exceptions = [offDay(MONDAY)];
+    const judged = judgeAttendance({
+      date: MONDAY,
+      now: toInstant(MONDAY, '23:00'),
+      member: aMember(),
+      rules: RULES,
+      koma: NO_KOMA,
+      exceptions,
+      punches: [aPunch(MONDAY, '18:00:00')],
+      settings: DEFAULT_SETTINGS,
+    });
+    expect(judged).toBeNull();
+    const context = {
+      member: aMember(),
+      now: toInstant(MONDAY, '07:00'),
+      rules: RULES,
+      koma: NO_KOMA,
+      exceptions,
+      settings: DEFAULT_SETTINGS,
+      enteredToday: false,
+    };
+    expect(upcomingNoticeDays(context).map((day) => day.date)).not.toContain(MONDAY);
+  });
+
+  it('立ち順に練習はない', () => {
+    expect(practiceParts(MONDAY, RULES, [offDay(MONDAY)])).toEqual([]);
+  });
+
+  it('部活ありの行事は、今までどおり', () => {
+    expect(plan(MONDAY, [eventDay(MONDAY)])).toMatchObject({ part: 'whole', deadline: '09:00' });
+  });
+});
+
 describe('行事の入力', () => {
   const input = {
     date: '2026-12-26',
@@ -102,6 +153,7 @@ describe('行事の入力', () => {
     endTime: '',
     shots: '',
     memo: ' 的前 ',
+    clubPractice: 'on',
   };
   const validate = (change: object = {}, allowPast = false) =>
     validateEvent({ ...input, ...change }, { today: '2026-11-28', allowPast });
@@ -119,6 +171,7 @@ describe('行事の入力', () => {
           shots: null,
           memo: '的前',
           squad: null,
+          clubPractice: true,
         },
       },
     });
@@ -143,8 +196,52 @@ describe('行事の入力', () => {
     expect(validate({ date: '2026-11-27' }, true).ok).toBe(true);
   });
 
+  it('この日の部活を選ばなければ、拒否する（全員の行事）', () => {
+    const withoutChoice = Object.fromEntries(
+      Object.entries(input).filter(([key]) => key !== 'clubPractice'),
+    );
+    expect(validateEvent(withoutChoice, { today: '2026-11-28', allowPast: false })).toMatchObject({
+      ok: false,
+      message: 'この日の部活を選んでください。',
+    });
+    expect(validate({ clubPractice: 'maybe' }).ok).toBe(false);
+  });
+
+  it('部活なしは、時刻・射数を持たず、時刻を入れなくてもよい', () => {
+    const result = validate({ clubPractice: 'off', deadline: '', startTime: '', shots: '30' });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        date: '2026-12-26',
+        event: {
+          title: '年末大射会',
+          deadline: null,
+          startTime: null,
+          endTime: null,
+          shots: null,
+          memo: '的前',
+          squad: null,
+          clubPractice: false,
+        },
+      },
+    });
+  });
+
+  it('強練（団体メンバーだけ）は、部活の選択がなくても、いつも部活あり', () => {
+    const withoutChoice = Object.fromEntries(
+      Object.entries(input).filter(([key]) => key !== 'clubPractice'),
+    );
+    expect(
+      validateEvent(
+        { ...withoutChoice, participants: 'male' },
+        { today: '2026-11-28', allowPast: false },
+      ),
+    ).toMatchObject({ ok: true, value: { event: { squad: 'male', clubPractice: true } } });
+  });
+
   it('時刻と射数をまとめて表示する', () => {
     expect(describeEvent(event)).toBe('09:00集合・09:30開始・15:00終了・20射');
     expect(describeEvent({ ...event, endTime: null, shots: null })).toBe('09:00集合・09:30開始');
+    expect(describeEvent({ ...event, clubPractice: false })).toBe('部活なし');
   });
 });

@@ -1,13 +1,17 @@
 // 部全体の予定（休み・休講補講・行事）と、部員ごとの予定（4役と管理者）。臨時変更の表に記録する
 import {
+  MAX_EXTRA_MEMBERS,
   scheduleMessage,
   SCHEDULE_KINDS,
   toPracticeDate,
   validateEvent,
   validateSchedule,
+  type Tournament,
 } from '../../../../packages/core/src/index.ts';
 import { requireScheduleEditor, type RequestContext } from '../context.ts';
 import { inTransaction } from '../db.ts';
+import { judgeDate } from '../judge.ts';
+import { syncTournamentDays } from '../tournament-days.ts';
 import { AppError } from '../errors.ts';
 import { allMemberUserIds, notify } from '../push.ts';
 import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
@@ -28,7 +32,7 @@ export async function addSchedule({ sql, userId, now }: RequestContext, params: 
     }
     // 同じ日・人・内容を入れ直したときは、置き換える
     await tx`delete from public.exceptions
-      where date in ${tx(dates)} and kind = ${kind} and approval is null
+      where date in ${tx(dates)} and kind = ${kind} and approval is null and source is null
         and member_id is not distinct from ${memberId}::uuid`;
     await tx`insert into public.exceptions ${tx(
       dates.map((date) => ({
@@ -64,6 +68,7 @@ export async function saveEvent({ sql, userId, now }: RequestContext, params: Pa
       event_end_time: event.endTime,
       event_shots: event.shots,
       event_squad: squad,
+      event_club_practice: event.clubPractice ?? true,
     };
     if (squad) {
       // 団体メンバーだけの行事は、同じ日・同じ対象のものを書き換える（欠席の連絡を残すため、消して入れ直さない）
@@ -102,7 +107,7 @@ export async function editSchedule({ sql, userId, now }: RequestContext, params:
     const old = await tx<{ id: string; date: string; kind: string }[]>`
       select id, date::text as date, kind from public.exceptions
       where id in ${tx(ids)} and kind in ${tx([...SCHEDULE_KINDS])} and approval is null
-        and member_id is null
+        and member_id is null and source is null
       for update`;
     const kind = old[0]?.kind;
     if (!kind || old.length !== ids.length || old.some((row) => row.kind !== kind)) {
@@ -119,7 +124,8 @@ export async function editSchedule({ sql, userId, now }: RequestContext, params:
     const { memo, dates } = input.value;
     await tx`delete from public.exceptions where id in ${tx(ids)}`;
     await tx`delete from public.exceptions
-      where date in ${tx(dates)} and kind = ${kind} and approval is null and member_id is null`;
+      where date in ${tx(dates)} and kind = ${kind} and approval is null and member_id is null
+        and source is null`;
     await tx`insert into public.exceptions ${tx(
       dates.map((date) => ({
         date,
@@ -171,6 +177,7 @@ export async function editEvent({ sql, userId, now }: RequestContext, params: Pa
       event_start_time: event.startTime,
       event_end_time: event.endTime,
       event_shots: event.shots,
+      event_club_practice: event.clubPractice ?? true,
     })} where id = ${id}`;
   });
   return {};
@@ -185,6 +192,7 @@ export async function deleteSchedule({ sql, userId, now }: RequestContext, param
     const rows = await tx<{ date: string }[]>`
       delete from public.exceptions
       where id in ${tx(ids)} and kind in ${tx([...SCHEDULE_KINDS, 'event'])} and approval is null
+        and source is null
       returning date::text as date`;
     // 断るときは、消した分も取り消される
     if (!actor.administers && rows.some((row) => row.date < today)) {
@@ -206,5 +214,55 @@ export async function announceSchedule(context: RequestContext, params: Params) 
     scheduleMessage(summary),
     context.sendPush,
   );
+  return {};
+}
+
+/**
+ * 大会の日の出欠を決める。大会に出ない人の部活（あり・なし）と、手で足した付き添い・応援。
+ * 同じ大会（`group_id`）の全部の選考の、初日が同じ大会に書く（選考の番号は変えない）。
+ * 書いたら、大会の日の自動の変更を入れ直し、大会が今日なら、今日の出欠一覧を今の状態にする。
+ * 過ぎた日の大会は、主将と管理者だけ（今の予定と同じ）
+ */
+export async function saveTournamentDay(context: RequestContext, params: Params) {
+  const { sql, userId, now } = context;
+  const groupId = uuidParam(params, 'groupId');
+  const from = stringParam(params, 'from');
+  const choice = stringParam(params, 'clubPractice');
+  if (choice !== 'on' && choice !== 'off') throw new AppError('出ない人の部活を選んでください。');
+  const extraIds = Array.isArray(params['extraMemberIds'])
+    ? params['extraMemberIds'].filter((id): id is string => typeof id === 'string')
+    : [];
+  const extras = [...new Set(extraIds)];
+  if (extras.length > MAX_EXTRA_MEMBERS) throw new AppError('付き添い・応援は多すぎます。');
+  const today = toPracticeDate(now);
+  await inTransaction(sql, async (tx) => {
+    const actor = await requireScheduleEditor(tx, userId);
+    const rows = await tx<{ id: string; tournaments: Tournament[] }[]>`
+      select id, tournaments from public.selections where group_id = ${groupId} for update`;
+    const target = rows[0]?.tournaments.find((tournament) => tournament.from === from);
+    if (!rows.length || !target) throw new AppError('大会が見つかりません。');
+    if (target.to < today && !actor.administers) {
+      throw new AppError('今日より前の予定は、主将か管理者が変えます。');
+    }
+    if (extras.length > 0) {
+      const found = await tx<{ id: string }[]>`
+        select id from public.members where id in ${tx(extras)} and approved`;
+      if (found.length !== extras.length) throw new AppError('部員が見つかりません。');
+    }
+    for (const row of rows) {
+      const tournaments = row.tournaments.map((tournament) =>
+        tournament.from === from
+          ? { ...tournament, clubPractice: choice === 'on', extraMemberIds: extras }
+          : tournament,
+      );
+      await tx`update public.selections set tournaments = ${tx.json(tournaments)} where id = ${row.id}`;
+    }
+    await syncTournamentDays(tx, today);
+    // 大会が今日なら、出欠一覧を今の状態にする（夜の処理のあとは、罰と食い違わないよう何もしない）
+    if (target.from <= today && today <= target.to) {
+      const [done] = await tx`select 1 from public.nightly_runs where practice_date = ${today}`;
+      if (!done) await judgeDate(tx, { date: today, now, memberIds: null, keepPenalties: true });
+    }
+  });
   return {};
 }

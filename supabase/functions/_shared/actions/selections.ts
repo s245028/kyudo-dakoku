@@ -1,14 +1,17 @@
 // 選考の設定、対象者、補充理由とメンバーの印
 import {
+  carryTournamentFields,
   selectionsOverlap,
   toPracticeDate,
   trainingPeriod,
   validateSelection,
   type Selection,
   type SelectionMember,
+  type Tournament,
 } from '../../../../packages/core/src/index.ts';
 import { requireSelectionManager, type RequestContext } from '../context.ts';
 import { inTransaction, type Sql } from '../db.ts';
+import { syncTournamentDays } from '../tournament-days.ts';
 import { syncTrainingDays } from '../training-days.ts';
 import { AppError } from '../errors.ts';
 import { stringParam, uuidListParam, uuidParam, type Params } from '../params.ts';
@@ -113,6 +116,11 @@ export async function saveSelection(context: RequestContext, params: Params) {
     if (overlaps.some((other) => selectionsOverlap(input, other))) {
       throw new AppError('期間と対象が重なる選考があります。');
     }
+    // 大会に出ない人の部活・手で足した人は、選考の画面からは変えないので、保存済みの値を引き継ぐ（日付が同じ大会）
+    const [groupStored] = await tx<{ tournaments: Tournament[] }[]>`
+      select tournaments from public.selections
+      where group_id = ${existing?.groupId ?? input.groupId} limit 1`;
+    input.tournaments = carryTournamentFields(input.tournaments, groupStored?.tournaments ?? []);
     const members = await validateMembers(tx, input);
     // 同じ大会に、同じ対象（男子・女子）の選考を2つ作らない
     const [sameGender] = await tx<{ id: string }[]>`
@@ -161,6 +169,7 @@ export async function saveSelection(context: RequestContext, params: Params) {
         values (${saved!.id}, ${member.memberId}, ${member.reason}, ${member.selected})`;
     }
     await syncTrainingDays(tx, toPracticeDate(context.now));
+    await syncTournamentDays(tx, toPracticeDate(context.now));
     return { conflict: false, id: saved!.id, revision: saved!.revision };
   });
 }
@@ -182,6 +191,7 @@ export async function deleteSelection(context: RequestContext, params: Params) {
     }
     if (existing) await tx`delete from public.selections where id = ${id}`;
     await syncTrainingDays(tx, toPracticeDate(context.now));
+    await syncTournamentDays(tx, toPracticeDate(context.now));
     return { conflict: false };
   });
 }

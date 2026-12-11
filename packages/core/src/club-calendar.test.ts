@@ -76,10 +76,11 @@ describe('部の予定の月', () => {
       selections: [selection, selection],
     });
     const day = month.find((d) => d.date === '2026-12-12')!;
-    expect(day.items.map((i) => [i.kind, i.readOnly])).toEqual([
-      ['tournament', true],
-      ['training', true],
-    ]);
+    // 強練の期間は、大会の初日の前日（12/11）まで。大会の日は大会だけ
+    expect(day.items.map((i) => [i.kind, i.readOnly])).toEqual([['tournament', true]]);
+    expect(
+      month.find((d) => d.date === '2026-12-11')!.items.map((i) => [i.kind, i.readOnly]),
+    ).toEqual([['training', true]]);
     expect(month.find((d) => d.date === '2026-12-07')!.items).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
 import {
   PARTS,
   eventOn,
+  isClubOffEventDay,
   resolvePracticePlan,
   type Koma,
   type Part,
@@ -55,6 +56,7 @@ export function practiceParts(
   rules: readonly PracticeRule[],
   exceptions: readonly PracticeException[],
 ): Part[] {
+  if (isClubOffEventDay(date, exceptions)) return [];
   if (eventOn(date, exceptions)) return ['whole'];
   const closed = exceptions.some(
     (exception) =>

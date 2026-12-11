@@ -109,7 +109,8 @@ export async function deleteExceptions({ sql, userId }: RequestContext, params: 
   const ids = uuidListParam(params, 'exceptionIds');
   await inTransaction(sql, async (tx) => {
     await requireDailyDuty(tx, userId);
-    await tx`delete from public.exceptions where id in ${tx(ids)}`;
+    // システムが入れた行（強練・大会の日）は、人が消さない
+    await tx`delete from public.exceptions where id in ${tx(ids)} and source is null`;
   });
   return {};
 }

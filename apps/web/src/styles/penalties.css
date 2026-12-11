@@ -503,11 +503,6 @@ button.task-done.danger {
 button.task-assign {
   min-height: 44px;
   margin: 0;
-  padding: 10px 12px;
-  border: 1px dashed var(--green);
-  background: var(--surface);
-  box-shadow: none;
-  color: var(--green);
 }
 
 .penalty-paid {

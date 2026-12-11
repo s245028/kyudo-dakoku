@@ -1,5 +1,5 @@
 // 部の立ちと選考の計算。DB や画面には触れない
-import { isPracticeDate, type PracticeDate } from './date.ts';
+import { addDays, isPracticeDate, type PracticeDate } from './date.ts';
 import {
   GROUP_SIZE,
   isSquadPart,
@@ -53,7 +53,21 @@ export type SelectionMember = {
 };
 
 /** 大会。名前と、開催の期間（1日だけの大会は from と to が同じ） */
-export type Tournament = { name: string; from: PracticeDate; to: PracticeDate };
+export type Tournament = {
+  name: string;
+  from: PracticeDate;
+  to: PracticeDate;
+  /**
+   * 大会に出ない人の、大会の日の部活。あり（true）はいつもの曜日の時間で判定、なし（false）は判定しない。
+   * 決めていなければ（null・省略）、今までどおり、部活あり扱い。同じ大会の男子・女子の選考で共通
+   */
+  clubPractice?: boolean | null;
+  /** 大会に出る人に、手で足した人（付き添い・応援）。登録メンバーのほかに、大会の日の出欠が「対象外」になる */
+  extraMemberIds?: string[];
+};
+
+/** 手で足せる付き添い・応援の人数の上限 */
+export const MAX_EXTRA_MEMBERS = 50;
 
 /** スタメン（何人立ち）の範囲 */
 export const STARTERS_RANGE = { min: 3, max: 9 } as const;
@@ -246,14 +260,31 @@ function validateTraining(input: Selection): string | null {
     ) {
       return '大会の名前と日付を確認してください。';
     }
+    const { clubPractice, extraMemberIds } = tournament;
+    if (clubPractice !== undefined && clubPractice !== null && typeof clubPractice !== 'boolean') {
+      return '大会の日の部活の指定が正しくありません。';
+    }
+    if (
+      extraMemberIds !== undefined &&
+      (!Array.isArray(extraMemberIds) ||
+        extraMemberIds.length > MAX_EXTRA_MEMBERS ||
+        extraMemberIds.some((id) => typeof id !== 'string'))
+    ) {
+      return '大会に出る人の指定が正しくありません。';
+    }
   }
   if (input.trainingFrom !== null) {
-    const last = input.tournaments
-      .map((tournament) => tournament.to)
+    // 強練の期間は、最後の大会の初日の前日まで（大会の日は強練ではなく大会）
+    const lastStart = input.tournaments
+      .map((tournament) => tournament.from)
       .sort()
       .at(-1);
-    if (!isPracticeDate(input.trainingFrom) || !last || input.trainingFrom > last) {
-      return '強練の開始日は、大会の最終日までにしてください。';
+    if (
+      !isPracticeDate(input.trainingFrom) ||
+      !lastStart ||
+      input.trainingFrom > addDays(lastStart, -1)
+    ) {
+      return '強練の開始日は、大会の初日の前日までにしてください。';
     }
   }
   if (input.starters !== null) {

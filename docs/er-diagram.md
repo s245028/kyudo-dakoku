@@ -65,6 +65,8 @@ erDiagram
         uuid member_id FK "null なら全員向け"
         text kind "day_off / absent_notice / late_notice / join など"
         text approval "pending / approved / rejected"
+        boolean event_club_practice "行事の日の部活。null はあり、false は部活なし"
+        text source "training / tournament（システムが入れた行。人は直さない）"
     }
     punches {
         bigint id PK
@@ -128,6 +130,7 @@ erDiagram
         date date_to
         integer required_shots "規定本数"
         integer places "メンバーの人数"
+        jsonb tournaments "大会 name, from, to, clubPractice（出ない人の部活）, extraMemberIds（付き添い・応援）"
     }
     selection_members {
         uuid selection_id PK, FK

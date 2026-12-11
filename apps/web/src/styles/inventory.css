@@ -285,14 +285,6 @@ button.chip-cancel {
   color: var(--sub);
 }
 
-button.inventory-add,
-button.inventory-dashed {
-  border: 1px dashed var(--control-line);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink);
-}
-
 button.inventory-link {
   width: auto;
   min-height: 0;
@@ -1293,12 +1285,15 @@ button.chip.chip-more.is-open {
 
 .inventory-candidate-new {
   display: inline-flex;
+  gap: 8px;
   align-items: center;
   min-height: 36px;
   padding: 6px 14px;
-  border: 1px dashed var(--control-line);
+  border: 1px solid var(--control-line);
   border-radius: 999px;
-  color: var(--sub);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
   font-size: 14px;
 }
 
@@ -1504,19 +1499,6 @@ button.inventory-page {
   padding-left: 4px;
   font-size: 14px;
   white-space: nowrap;
-}
-
-button.inventory-dashed {
-  min-height: 48px;
-  border: 1px dashed var(--control-line);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink);
-  font-weight: 400;
-}
-
-button.inventory-dashed:disabled {
-  color: var(--sub);
 }
 
 /* 棚卸の一覧 */

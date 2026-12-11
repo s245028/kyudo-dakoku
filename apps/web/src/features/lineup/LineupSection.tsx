@@ -145,7 +145,7 @@ export function LineupSection({ startOnSquad = false }: { startOnSquad?: boolean
               pending: false,
               inRoom: false,
               // 強練は出欠の判定がないので、集合時間を過ぎても「道場にいない」にはしない
-              startsAt: toInstant(data.date, squadToday.event.startTime),
+              startsAt: toInstant(data.date, squadToday.event.startTime ?? '00:00'),
               gatherAt: toInstant(data.date, '23:59'),
             },
           ];

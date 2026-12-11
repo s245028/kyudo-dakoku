@@ -4,10 +4,11 @@ import {
   type ScheduleEntry,
   type StoredClubEvent,
 } from '@kyudo/core';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Sheet } from '../../components/Sheet.tsx';
 import { TimeField } from '../../components/TimeField.tsx';
 import type { RunAction } from '../../lib/useAction.ts';
+import { ClubPracticeChoice, type ClubPracticeValue } from './ClubPracticeChoice.tsx';
 
 /** 直す予定。休み・休講・補講は期間でまとめて、行事・強練は1日ずつ */
 export type Editing =
@@ -31,6 +32,12 @@ export function ClubEditSheet({
   run: RunAction;
   onClose: () => void;
 }) {
+  /** 全員の行事の「この日の部活」。いまの値から始める */
+  const [club, setClub] = useState<ClubPracticeValue | null>(
+    editing.type === 'event' && editing.stored.event.clubPractice === false ? 'off' : 'on',
+  );
+  const squad = editing.type === 'event' && Boolean(editing.stored.event.squad);
+
   async function submit(submitted: FormEvent<HTMLFormElement>) {
     submitted.preventDefault();
     const form = Object.fromEntries(new FormData(submitted.currentTarget)) as Record<
@@ -49,6 +56,7 @@ export function ClubEditSheet({
             id: editing.stored.id,
             date: form['date'],
             title: form['title'],
+            clubPractice: squad ? 'on' : (club ?? ''),
             deadline: form['deadline'],
             startTime: form['startTime'],
             endTime: form['endTime'],
@@ -108,41 +116,46 @@ export function ClubEditSheet({
                 />
               </label>
             )}
-            <TimeField
-              name="deadline"
-              label="集合時刻（遅刻の基準）"
-              defaultValue={editing.stored.event.deadline}
-              required
-              compact
-            />
-            <div className="date-range">
-              <TimeField
-                name="startTime"
-                label="開始"
-                defaultValue={editing.stored.event.startTime}
-                required
-                compact
-                likeField="deadline"
-              />
-              <TimeField
-                name="endTime"
-                label="終了（任意）"
-                defaultValue={editing.stored.event.endTime ?? undefined}
-                compact
-                afterField="startTime"
-              />
-            </div>
-            <label>
-              引く射数（任意）
-              <input
-                type="number"
-                inputMode="numeric"
-                name="shots"
-                min={1}
-                max={EVENT_MAX_SHOTS}
-                defaultValue={editing.stored.event.shots ?? ''}
-              />
-            </label>
+            {squad ? null : <ClubPracticeChoice value={club} onChange={setClub} />}
+            {club === 'on' && (
+              <>
+                <TimeField
+                  name="deadline"
+                  label="集合時刻（遅刻の基準）"
+                  defaultValue={editing.stored.event.deadline ?? undefined}
+                  required
+                  compact
+                />
+                <div className="date-range">
+                  <TimeField
+                    name="startTime"
+                    label="開始"
+                    defaultValue={editing.stored.event.startTime ?? undefined}
+                    required
+                    compact
+                    likeField="deadline"
+                  />
+                  <TimeField
+                    name="endTime"
+                    label="終了（任意）"
+                    defaultValue={editing.stored.event.endTime ?? undefined}
+                    compact
+                    afterField="startTime"
+                  />
+                </div>
+                <label>
+                  引く射数（任意）
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    name="shots"
+                    min={1}
+                    max={EVENT_MAX_SHOTS}
+                    defaultValue={editing.stored.event.shots ?? ''}
+                  />
+                </label>
+              </>
+            )}
             <label>
               メモ（任意）
               <input name="memo" defaultValue={editing.stored.event.memo} />

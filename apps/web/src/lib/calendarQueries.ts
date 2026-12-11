@@ -32,27 +32,39 @@ type ExceptionRow = Omit<PracticeException, 'contactedAt' | 'event' | 'selfSubmi
   endTime: string | null;
   shots: number | null;
   squad: SquadScope | null;
+  clubPractice: boolean | null;
 };
 
 const EXCEPTION_COLUMNS =
-  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad';
+  'date, memberId:member_id, kind, memo, contactedAt:contacted_at, approval, rejectionReason:rejection_reason, createdBy:created_by, title:event_title, deadline:event_deadline, startTime:event_start_time, endTime:event_end_time, shots:event_shots, squad:event_squad, clubPractice:event_club_practice, source';
 
 /** データベースの時刻は秒まであるので、`HH:mm` にそろえる */
 const clock = (time: string) => time.slice(0, 5);
 
 function toException(row: ExceptionRow): PracticeException {
-  const { createdBy, title, deadline, startTime, endTime, shots, squad, contactedAt, ...rest } =
-    row;
+  const {
+    createdBy,
+    title,
+    deadline,
+    startTime,
+    endTime,
+    shots,
+    squad,
+    clubPractice,
+    contactedAt,
+    ...rest
+  } = row;
   const event =
-    rest.kind === 'event' && title && deadline && startTime
+    rest.kind === 'event' && title && (clubPractice === false || (deadline && startTime))
       ? {
           title,
-          deadline: clock(deadline),
-          startTime: clock(startTime),
+          deadline: deadline ? clock(deadline) : null,
+          startTime: startTime ? clock(startTime) : null,
           endTime: endTime ? clock(endTime) : null,
           shots,
           memo: rest.memo,
           squad,
+          clubPractice: clubPractice ?? true,
         }
       : null;
   return {

@@ -42,6 +42,8 @@ export function clubMarksOf(day: ClubDay, mySquadLabels: ReadonlySet<string>): C
   let tournament: string | null = null;
   let tournamentSpan: ClubSpan | null = null;
   for (const item of day.items) {
+    // 部活なしの行事・大会の日は、休みと同じ点も出す（名前の札・点は今どおり）
+    if (item.clubOff) dots.push({ kind: 'rest', label: '部活なし' });
     if (item.kind === 'tournament') {
       if (tournament === null) {
         tournament = item.label;

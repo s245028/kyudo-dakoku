@@ -1,44 +1,36 @@
 import { shortDate, type NextTournament } from '@kyudo/core';
 
-const dateText = (tournament: NextTournament) =>
-  tournament.from === tournament.to
-    ? shortDate(tournament.from)
-    : `${shortDate(tournament.from)}〜${shortDate(tournament.to)}`;
+/** `12/27〜28`（同じ月）、`12/31〜1/2`（月をまたぐ）、`12/27`（1日だけ） */
+const dateText = (tournament: NextTournament) => {
+  const { from, to } = tournament;
+  if (from === to) return shortDate(from);
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${shortDate(from)}〜${Number(to.slice(8))}`
+    : `${shortDate(from)}〜${shortDate(to)}`;
+};
 
-/** 強練期間の進み具合の線と、その下の2つの文 */
-function TrainingLine({ tournament, today }: { tournament: NextTournament; today: string }) {
+/** 強練期間の進み具合（0〜1）。強練の前は 0、終わったあとは 1。当日・強練が決まっていない大会は線を出さない（null） */
+function trainingRatio(tournament: NextTournament): number | null {
   const { training } = tournament;
-  if (!training) return null;
-  const period = `${shortDate(training.from)}〜${shortDate(training.to)}`;
-  const onDay = tournament.state === 'today';
-  let ratio = 0;
-  let left = `強練期間 ${period}`;
-  let right: string;
-  if (onDay || training.phase === 'done') {
-    ratio = 1;
-    left = '強練期間 おわり';
-    right = onDay ? '今日が大会' : `あと${tournament.daysLeft}日で大会`;
-  } else if (training.phase === 'during') {
-    ratio = training.ratio;
-    left = `強練期間 ${training.day}日目 / ${training.total}日`;
-    right = `今日 ${shortDate(today)}`;
-  } else {
-    right = `あと${training.daysUntil}日で始まる`;
-  }
-  return (
-    <div className="next-card-training">
-      <progress
-        max={1}
-        value={ratio}
-        aria-label={`強練期間の進み具合 ${Math.round(ratio * 100)}%`}
-      />
-      <span>{left}</span>
-      <span>{right}</span>
-    </div>
-  );
+  if (!training || tournament.state === 'today') return null;
+  if (training.phase === 'before') return 0;
+  if (training.phase === 'done') return 1;
+  return training.ratio;
 }
 
-/** カレンダーの上の「次の大会」のカード。登録メンバーかどうかは出さない（メンバー発表の前に分からないように） */
+/** 読み上げ用の、強練期間の説明（目で見る文字は出さない） */
+function trainingText(tournament: NextTournament): string {
+  const { training } = tournament;
+  if (!training || tournament.state === 'today') return '';
+  if (training.phase === 'during') return `、強練期間 ${training.day}日目 / ${training.total}日`;
+  if (training.phase === 'before') return `、強練はあと${training.daysUntil}日で始まる`;
+  return '、強練期間は終わり';
+}
+
+/**
+ * カレンダーの上の「次の大会」の1行のバー。左から「あと ○日」「◎ 大会名」日付「›」。
+ * 下のふちの細い線が、強練期間の進み具合。登録メンバーかどうかは出さない（メンバー発表の前に分からないように）
+ */
 export function NextTournamentCard({
   tournament,
   today,
@@ -50,32 +42,31 @@ export function NextTournamentCard({
   onOpen: (date: string) => void;
 }) {
   const onDay = tournament.state === 'today';
+  const ratio = trainingRatio(tournament);
   return (
     <button
       type="button"
       className="next-card"
-      aria-label={`${onDay ? '今日は大会' : `次の大会まであと${tournament.daysLeft}日`}、${tournament.name}、${dateText(tournament)}`}
+      aria-label={`${onDay ? '今日は大会' : `次の大会まであと${tournament.daysLeft}日`}、${tournament.name}、${dateText(tournament)}${trainingText(tournament)}`}
       onClick={() => onOpen(tournament.from > today ? tournament.from : today)}
     >
+      {onDay ? (
+        <b className="next-card-today">今日</b>
+      ) : (
+        <>
+          <small>あと</small>
+          <b className="next-card-days">{tournament.daysLeft}</b>
+          <small>日</small>
+        </>
+      )}
+      <b className="next-card-name">◎ {tournament.name}</b>
+      <small className="next-card-date">{dateText(tournament)}</small>
       <span className="next-card-arrow" aria-hidden="true">
         ›
       </span>
-      <span className="next-card-count">
-        <small>{onDay ? '今日は大会' : '次の大会まで'}</small>
-        {onDay ? (
-          <b className="next-card-today">当日</b>
-        ) : (
-          <b>
-            {tournament.daysLeft}
-            <small>日</small>
-          </b>
-        )}
-      </span>
-      <span className="next-card-name">
-        <b>◎ {tournament.name}</b>
-        <small>{dateText(tournament)}</small>
-      </span>
-      <TrainingLine tournament={tournament} today={today} />
+      {ratio !== null && (
+        <progress className="next-card-line" max={1} value={ratio} aria-hidden="true" />
+      )}
     </button>
   );
 }

@@ -18,6 +18,7 @@ export * from './competition.ts';
 export * from './squad.ts';
 export * from './squad-stats.ts';
 export * from './time-dial.ts';
+export * from './tournament-day.ts';
 export * from './training.ts';
 export * from './location.ts';
 export * from './member.ts';

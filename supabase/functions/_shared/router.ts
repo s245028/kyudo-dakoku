@@ -70,6 +70,7 @@ import {
   editEvent,
   editSchedule,
   saveEvent,
+  saveTournamentDay,
 } from './actions/schedule.ts';
 import { setSquadAbsence } from './actions/squad.ts';
 import { claimTransfer, createTransferCode } from './actions/transfer.ts';
@@ -145,6 +146,7 @@ export const ACTIONS = {
   'event-edit': editEvent,
   'schedule-announce': announceSchedule,
   'event-save': saveEvent,
+  'tournament-day-save': saveTournamentDay,
   // 副務と管理者
   'add-penalty': addPenalty,
   'assign-task': assignTask,

@@ -14,6 +14,8 @@ import {
   type ClubMarks,
   type Month,
   type Selection,
+  tournamentsOn,
+  tournamentStanding,
   type WeekStart,
 } from '@kyudo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -255,6 +257,28 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
     setTimeout(() => setPopDate(null), MOTION_MS.reward);
   }
 
+  /** その日の、大会の日の自分の扱い（大会の日でなければ null） */
+  function standingOf(date: string) {
+    const tournament = tournamentsOn(selections, date)[0]?.tournament;
+    const ownMemo =
+      loaded?.exceptions.find(
+        (entry) =>
+          entry.date === date && entry.memberId === member.id && entry.source === 'tournament',
+      )?.memo ?? null;
+    return tournamentStanding({
+      tournamentName: tournament?.name ?? null,
+      clubPractice: tournament?.clubPractice ?? null,
+      ownMemo,
+    });
+  }
+
+  /** 大会の日の出欠を決めたあと：選考（大会の設定）と、自分の出欠・部の予定を読み直す */
+  async function reloadTournamentDay() {
+    forgetSelections();
+    await allSelections.reload();
+    await Promise.all([records.reload(), reloadClub()]);
+  }
+
   /** 部の予定を足したあと、見ている月と前後の月を読み直す */
   async function reloadClub() {
     await center.club.reload();
@@ -372,6 +396,10 @@ export function AttendanceTab({ home, view, onHome, onOpenSection }: AttendanceT
                 )
               }
               selections={selections}
+              allSelections={canEditLineups(member) ? (allSelections.data ?? []) : undefined}
+              onTournamentSaved={reloadTournamentDay}
+              standing={standingOf(selected)}
+              practiceDeadline={day.plan?.deadline ?? null}
               onEdit={
                 canEditLineups(member)
                   ? () => {
