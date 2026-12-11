@@ -1,5 +1,6 @@
 import {
   addDays,
+  eventTagOf,
   FILL_MARKS,
   type CalendarDay,
   type CalendarFill,
@@ -80,6 +81,9 @@ export function MonthCalendar({
         const day = byDate.get(date);
         if (!day) return null;
         const marks = clubMarks?.get(day.date);
+        const eventTag = marks ? eventTagOf(marks.eventNames) : null;
+        // 行事は名前の札で出すので、点にするのは強練と休みだけ
+        const dots = marks?.dots.filter((dot) => dot.kind !== 'event') ?? [];
         // 文字の札・帯（大会の札・連絡の帯・コマの帯）。マスに出すのは2つまで。全部は押した日の欄と読み上げに出る
         const tags = [
           ...(marks?.tournament
@@ -99,6 +103,19 @@ export function MonthCalendar({
                           : null;
                       }}
                     />
+                  ),
+                },
+              ]
+            : []),
+          ...(eventTag
+            ? [
+                {
+                  key: 'event',
+                  node: (
+                    <small key="event" className="cal-event">
+                      <span>{eventTag.text}</span>
+                      {eventTag.more > 0 && <b>+{eventTag.more}</b>}
+                    </small>
                   ),
                 },
               ]
@@ -127,9 +144,9 @@ export function MonthCalendar({
                 +{tags.length - MAX_CELL_TAGS}
               </span>
             )}
-            {marks && marks.dots.length > 0 && (
+            {dots.length > 0 && (
               <span className="cal-dots" aria-hidden="true">
-                {marks.dots.map((dot, index) => (
+                {dots.map((dot, index) => (
                   <i key={index} className={`cal-dot cal-dot-${dot.kind}`} />
                 ))}
               </span>

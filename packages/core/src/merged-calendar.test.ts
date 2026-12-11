@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClubDay, ClubItem } from './club-calendar.ts';
 import {
   clubMarksOf,
+  eventTagOf,
   MAX_CLUB_DOTS,
   monthWeeks,
   nextTournament,
@@ -131,6 +132,15 @@ describe('clubMarksOf', () => {
     );
     expect(marks.tournament).toBe('県大会');
     expect(marks.dots.map((dot) => dot.kind)).toEqual(['event', 'rest', 'rest']);
+  });
+
+  it('行事の名前を、日の中の並びで持つ（マスの札に使う）', () => {
+    const marks = clubMarksOf(
+      day(item('event', '大掃除'), item('rest', '休み'), item('event', '例会')),
+      new Set(),
+    );
+    expect(marks.eventNames).toEqual(['大掃除', '例会']);
+    expect(clubMarksOf(day(item('rest', '休み')), new Set()).eventNames).toEqual([]);
   });
 
   it('自分の入らない強練は出さない', () => {
@@ -301,5 +311,21 @@ describe('selectionDayRecord', () => {
     expect(selectionDayRecord(selection(), 'me', rounds, '2026-12-13', '2026-12-20')).toBeNull();
     expect(selectionDayRecord(selection(), 'me', rounds, '2026-12-10', '2026-12-09')).toBeNull();
     expect(selectionDayRecord(selection(), 'other', rounds, '2026-12-03', '2026-12-09')).toBeNull();
+  });
+});
+
+describe('eventTagOf（マスの行事の札）', () => {
+  it('予定がなければ null', () => {
+    expect(eventTagOf([])).toBeNull();
+  });
+
+  it('1つ目の名前の頭3文字を出す。ほかの予定があれば、件数を付けて名前は2文字にする', () => {
+    expect(eventTagOf(['大掃除'])).toEqual({ text: '大掃除', more: 0 });
+    expect(eventTagOf(['新入生歓迎会'])).toEqual({ text: '新入生', more: 0 });
+    expect(eventTagOf(['新入生歓迎会', '例会'])).toEqual({ text: '新入', more: 1 });
+  });
+
+  it('名前が空なら「予定」と出す', () => {
+    expect(eventTagOf([' '])).toEqual({ text: '予定', more: 0 });
   });
 });

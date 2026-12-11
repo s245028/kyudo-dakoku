@@ -28,7 +28,7 @@ export function CalendarLegend() {
       <p>
         <b className="cal-legend-head">部の予定</b>
         <span className="cal-legend-item">
-          <i className="cal-dot cal-dot-event" />
+          <small className="cal-event" />
           行事
         </span>
         <span className="cal-legend-item">

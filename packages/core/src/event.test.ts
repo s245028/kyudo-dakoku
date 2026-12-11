@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { judgeAttendance } from './attendance.ts';
 import { toInstant } from './date.ts';
-import { describeEvent, validateEvent } from './event.ts';
+import { clockRange, describeEvent, validateEvent } from './event.ts';
 import { upcomingKomaDays } from './koma-request.ts';
 import { upcomingNoticeDays } from './notice.ts';
 import { practiceParts } from './participants.ts';
@@ -243,5 +243,18 @@ describe('行事の入力', () => {
     expect(describeEvent(event)).toBe('09:00集合・09:30開始・15:00終了・20射');
     expect(describeEvent({ ...event, endTime: null, shots: null })).toBe('09:00集合・09:30開始');
     expect(describeEvent({ ...event, clubPractice: false })).toBe('部活なし');
+  });
+});
+
+describe('開始〜終了の言い方', () => {
+  it('両方あれば「開始〜終了」、終わりだけなければ「開始〜」', () => {
+    expect(clockRange('13:30', '16:00')).toBe('13:30〜16:00');
+    expect(clockRange('13:30', null)).toBe('13:30〜');
+  });
+
+  it('開始だけなければ「〜終了」、どちらもなければ null（「null〜」を出さない）', () => {
+    expect(clockRange(null, '16:00')).toBe('〜16:00');
+    expect(clockRange(null, null)).toBeNull();
+    expect(clockRange(undefined, undefined)).toBeNull();
   });
 });

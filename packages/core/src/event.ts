@@ -135,3 +135,15 @@ export function describeEvent({
     ...(shots ? [`${shots}射`] : []),
   ].join('・');
 }
+
+/**
+ * 開始〜終了の言い方。`13:30〜16:00`、終わりがなければ `13:30〜`、開始がなければ `〜16:00`。
+ * どちらもなければ null（「null〜」のような文字を出さないため、呼ぶ側で欄ごと省く）
+ */
+export function clockRange(
+  startTime: ClockTime | null | undefined,
+  endTime: ClockTime | null | undefined,
+): string | null {
+  if (!startTime && !endTime) return null;
+  return `${startTime ?? ''}〜${endTime ?? ''}`;
+}

@@ -1,4 +1,5 @@
 import {
+  clockRange,
   SQUAD_REASON_MAX_LENGTH,
   squadAbsenceDeadline,
   squadAbsenceOpen,
@@ -12,7 +13,8 @@ import { useAction } from '../../lib/useAction.ts';
 
 /** `13:15集合・13:30〜16:00`。終わりが決まっていなければ `13:30〜`、射数があれば最後に足す */
 function timesText({ deadline, startTime, endTime, shots }: PracticeEvent): string {
-  const parts = [`${deadline}集合`, `${startTime}〜${endTime ?? ''}`];
+  const range = clockRange(startTime, endTime);
+  const parts = [...(deadline ? [`${deadline}集合`] : []), ...(range ? [range] : [])];
   if (shots !== null) parts.push(`${shots}射`);
   return parts.join('・');
 }

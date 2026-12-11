@@ -26,6 +26,8 @@ export type ClubDot = { kind: ClubDotKind; label: string };
 export type ClubMarks = {
   date: PracticeDate;
   dots: ClubDot[];
+  /** その日の行事の名前（日の中の並び順）。マスには点ではなく、名前の頭を札で出す */
+  eventNames: string[];
   /** 大会だけは点ではなく、名前の札で出す */
   tournament: string | null;
   /** 大会が何日かにわたるとき、この日の位置（1日だけなら 'single'）。大会がなければ null */
@@ -39,6 +41,7 @@ export type ClubMarks = {
  */
 export function clubMarksOf(day: ClubDay, mySquadLabels: ReadonlySet<string>): ClubMarks {
   const dots: ClubDot[] = [];
+  const eventNames: string[] = [];
   let tournament: string | null = null;
   let tournamentSpan: ClubSpan | null = null;
   for (const item of day.items) {
@@ -49,13 +52,38 @@ export function clubMarksOf(day: ClubDay, mySquadLabels: ReadonlySet<string>): C
         tournament = item.label;
         tournamentSpan = item.span;
       }
-    } else if (item.kind === 'event') dots.push({ kind: 'event', label: item.label });
-    else if (item.kind === 'squad' && mySquadLabels.has(item.label))
+    } else if (item.kind === 'event') {
+      dots.push({ kind: 'event', label: item.label });
+      eventNames.push(item.label);
+    } else if (item.kind === 'squad' && mySquadLabels.has(item.label))
       dots.push({ kind: 'squad', label: item.label });
     else if (item.kind === 'rest') dots.push({ kind: 'rest', label: item.label });
   }
   dots.sort((a, b) => DOT_ORDER.indexOf(a.kind) - DOT_ORDER.indexOf(b.kind));
-  return { date: day.date, dots: dots.slice(0, MAX_CLUB_DOTS), tournament, tournamentSpan };
+  return {
+    date: day.date,
+    dots: dots.slice(0, MAX_CLUB_DOTS),
+    eventNames,
+    tournament,
+    tournamentSpan,
+  };
+}
+
+/** マスの行事の札に出す、予定名の文字数。ほかの予定の「+1」が付く日は、その分の幅をあけて少なくする */
+export const EVENT_TAG_CHARS = 3;
+export const EVENT_TAG_CHARS_WITH_MORE = 2;
+
+/**
+ * マスの行事の札。1つ目の予定名の頭 `EVENT_TAG_CHARS` 文字（件数が付くときは `EVENT_TAG_CHARS_WITH_MORE` 文字）と、ほかの予定の件数。
+ * 予定がなければ null。名前が空の予定は「予定」と出す
+ */
+export function eventTagOf(names: readonly string[]): { text: string; more: number } | null {
+  const [first] = names;
+  if (first === undefined) return null;
+  const more = names.length - 1;
+  const chars = more > 0 ? EVENT_TAG_CHARS_WITH_MORE : EVENT_TAG_CHARS;
+  const text = Array.from(first.trim()).slice(0, chars).join('');
+  return { text: text === '' ? '予定' : text, more };
 }
 
 /** 何日かにわたる札を、1週の中で1本につないで出すための形 */
