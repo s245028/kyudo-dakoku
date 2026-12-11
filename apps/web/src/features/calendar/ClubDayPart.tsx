@@ -1,4 +1,5 @@
 import {
+  clockRange,
   PERIOD_NAMES,
   periodsOf,
   shortDate,
@@ -21,7 +22,7 @@ const TAG_LABELS: Record<string, string> = {
 };
 
 const clock = (event: StoredClubEvent['event']) =>
-  event.endTime ? `${event.startTime}〜${event.endTime}` : `${event.startTime}〜`;
+  clockRange(event.startTime, event.endTime) ?? undefined;
 
 /** 押した日の「部の予定」。その日の予定を1行ずつ。期間中なら期間の行も出す */
 export function ClubDayPart({
