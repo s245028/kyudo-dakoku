@@ -9,8 +9,8 @@ import { SelectionSection } from '../clubTachi/SelectionSection.tsx';
 
 const VIEWS = {
   entry: '入力',
-  ranking: '記録・順位',
-  clubTachi: '立ちの記録',
+  ranking: '順位',
+  clubTachi: '立ち',
   selections: '選考',
   analysis: '分析',
 };
