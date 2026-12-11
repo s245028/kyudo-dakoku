@@ -60,8 +60,7 @@ export function ClubPenaltyStatus({
           </strong>
         </p>
         <p className="club-penalty-best">
-          これまでの最長
-          <br />
+          最長
           <CountUp value={streak.best} />日
         </p>
       </div>
