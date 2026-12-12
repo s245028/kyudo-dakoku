@@ -315,6 +315,23 @@ export type InventorySection = {
   shelfId: string | null;
   no: number;
 };
+/** 区画の中の入れ物（カゴ・箱）。置き場所は区画のまま */
+export const BOX_KINDS = ['box', 'basket', 'bag', 'other'] as const;
+export type BoxKind = (typeof BOX_KINDS)[number];
+export const BOX_KIND_LABELS: Record<BoxKind, string> = {
+  box: '箱',
+  basket: 'カゴ',
+  bag: '袋',
+  other: 'その他',
+};
+export const BOX_NAME_MAX = 40;
+export type InventoryBox = {
+  id: string;
+  sectionId: string;
+  name: string;
+  kind: BoxKind;
+  sort: number;
+};
 export type InventoryItem = {
   id: string;
   name: string;
@@ -344,6 +361,8 @@ export type InventoryUnit = {
   no: number;
   sectionId: string | null;
   status: UnitStatus;
+  /** 入っているカゴ・箱。どこにも入っていなければ null（古いデータは省かれる） */
+  boxId?: string | null;
   loan: InventoryLoan | null;
 };
 export type InventoryStock = {
@@ -351,6 +370,8 @@ export type InventoryStock = {
   sectionId: string;
   qty: number | null;
   level: StockLevel | null;
+  /** 入っているカゴ・箱。どこにも入っていなければ null（古いデータは省かれる） */
+  boxId?: string | null;
 };
 export type InventoryWork = {
   sectionId: string;
@@ -428,6 +449,8 @@ export type InventorySnapshot = {
   places: InventoryPlace[];
   shelves: InventoryShelf[];
   sections: InventorySection[];
+  /** カゴ・箱。古いデータでは省かれる（読むときは `?? []`） */
+  boxes?: InventoryBox[];
   items: InventoryItem[];
   units: InventoryUnit[];
   stocks: InventoryStock[];
@@ -638,6 +661,16 @@ export function sectionPathLabels(
       ),
     ]),
   );
+}
+
+/** 画面に出す場所の文字に、箱の名前を足す。「倉庫 > ラックA > 7番 > ▤ カードゲームの箱」。箱がなければそのまま */
+export function boxLabel(path: string, box: Pick<InventoryBox, 'name'> | null | undefined): string {
+  return box ? `${path} > ▤ ${box.name}` : path;
+}
+
+/** 箱の id から箱を引く */
+export function boxesById(snapshot: Pick<InventorySnapshot, 'boxes'>): Map<string, InventoryBox> {
+  return new Map((snapshot.boxes ?? []).map((box) => [box.id, box]));
 }
 
 // ---- 棚卸：前回と違う物 ----
