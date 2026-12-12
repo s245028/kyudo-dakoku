@@ -448,12 +448,14 @@ export function SectionEditor({
       <p className="form-error" role="alert">
         {lockError || problem}
       </p>
-      <ul className="section-list">
-        {rows.length === 0 && groups.boxes.length === 0 && (
-          <li className="inventory-empty">この区画には、まだ何も入れていません。</li>
-        )}
-        {groups.loose.map(renderEntry)}
-      </ul>
+      {(groups.loose.length > 0 || groups.boxes.length === 0) && (
+        <ul className="section-list">
+          {rows.length === 0 && (
+            <li className="inventory-empty">この区画には、まだ何も入れていません。</li>
+          )}
+          {groups.loose.map(renderEntry)}
+        </ul>
+      )}
       {groups.boxes.map(({ box, entries }) => (
         <section
           key={box.id}
