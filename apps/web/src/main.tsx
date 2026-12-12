@@ -25,6 +25,7 @@ import './styles/club-tachi.css';
 import './styles/club-pick.css';
 import './styles/presence.css';
 import './styles/inventory.css';
+import './styles/inventory-boxes.css';
 import './styles/squad-stats.css';
 import './styles/switch.css';
 import './styles/time-field.css';

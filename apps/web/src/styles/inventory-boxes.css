@@ -1,0 +1,158 @@
+/* 備品：区画の中のカゴ・箱。色は今の役割のまま（緑＝押す物・選んだ物、赤は消すときだけ） */
+
+/* 番地ラベルと、その横の箱の名前の札 */
+.address-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.address-line .address-label {
+  flex: 0 1 auto;
+}
+
+.address-box {
+  padding: 4px 10px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.location-in-box {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.location-in-box button.inventory-link {
+  font-weight: 700;
+}
+
+.box-put-link {
+  justify-self: start;
+}
+
+/* 区画の中の箱：見出しの行と、1段下げた中身 */
+.section-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.section-box-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+button.section-box-toggle {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: baseline;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.section-box-toggle small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.section-box-list {
+  margin-left: 12px;
+}
+
+/* まとめて選ぶ */
+.section-pick {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.section-row .section-name {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.select-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 12px -16px 8px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.select-bar-count {
+  flex: 1 1 100%;
+  font-weight: 700;
+}
+
+.select-bar button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+
+.select-bar button.inventory-link {
+  flex: none;
+  color: #fff;
+}
+
+/* 入れる先のシート・箱の中身 */
+.box-where {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.box-view {
+  display: grid;
+  gap: 12px;
+}
+
+.box-picker {
+  flex-wrap: wrap;
+}
+
+.box-pick-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.box-rename {
+  display: grid;
+  gap: 8px;
+}
+
+.box-tools,
+.box-remove {
+  margin: 0;
+}
+
+button.box-item {
+  font-weight: 700;
+  text-align: left;
+}

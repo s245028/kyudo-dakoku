@@ -1,4 +1,5 @@
 import {
+  BOX_KIND_LABELS,
   LEVEL_LABELS,
   normalizeItemName,
   STOCK_LEVELS,
@@ -9,10 +10,20 @@ import {
   type InventoryTracking,
 } from '@kyudo/core';
 import { useEffect, useRef, useState } from 'react';
+import { BoxSheet } from './BoxSheet.tsx';
+import { BoxView } from './BoxView.tsx';
 import { NumberInput } from './NumberInput.tsx';
 import { SectionAddSheet, type AddedEntry } from './SectionAddSheet.tsx';
 import { SectionRowTools } from './SectionRowTools.tsx';
-import { addToRows, initialRows, nextNoIn, retrackRow, type Row } from './sectionRows.ts';
+import {
+  addToRows,
+  groupEntries,
+  initialRows,
+  nextNoIn,
+  retrackRow,
+  type Row,
+  type RowEntry,
+} from './sectionRows.ts';
 import { UnitNo } from './UnitNo.tsx';
 import type { useInventoryAction } from './useInventory.ts';
 
@@ -22,6 +33,8 @@ type Act = ReturnType<typeof useInventoryAction>['act'];
 const LOCK_REFRESH_MS = 5 * 60 * 1000;
 /** 押してから、この間なにも押さなければ、その場で保存する（ms） */
 const AUTOSAVE_MS = 600;
+/** 行をこの間おさえつづけると、まとめて選ぶモードになる（ms） */
+const LONG_PRESS_MS = 500;
 
 /** 区画の中。名前＋種類の札＋前回、右端に操作。押したらその場で保存。足すときはシート */
 export function SectionEditor({
@@ -55,6 +68,12 @@ export function SectionEditor({
   const [rows, setRows] = useState(() => initialRows(snapshot, section, baseline));
   const [locked, setLocked] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [boxing, setBoxing] = useState<'put' | 'make' | null>(null);
+  const [openBoxId, setOpenBoxId] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const pressTimer = useRef<number | null>(null);
   const lockError = useLockHolder(section.id, readOnly, act, setLocked);
   // 1回目の棚卸（前回がない）では、全部が新規なので「新規」の札は出さない
   const showNew = snapshot.hasConfirmed;
@@ -178,10 +197,213 @@ export function SectionEditor({
   const addEntry = (entry: AddedEntry) =>
     setRows((current) => addToRows(current, entry, snapshot, section, baseline));
 
+  const groups = groupEntries(rows, snapshot, section.id);
+  const allEntries = [...groups.loose, ...groups.boxes.flatMap((group) => group.entries)];
+  const pickedEntries = allEntries.filter((entry) => picked.has(entry.key) && entry.target);
+  const idsOf = (entries: readonly RowEntry[]) => ({
+    unitIds: entries.flatMap((entry) =>
+      entry.target && 'unitId' in entry.target ? [entry.target.unitId] : [],
+    ),
+    stockItemIds: entries.flatMap((entry) =>
+      entry.target && 'itemId' in entry.target ? [entry.target.itemId] : [],
+    ),
+  });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+  const togglePick = (key: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  /** 選んだ物を、いまの箱から出す（箱ごとに出す） */
+  async function takeOut() {
+    const byBox = new Map<string, RowEntry[]>();
+    for (const entry of pickedEntries) {
+      if (entry.boxId) byBox.set(entry.boxId, [...(byBox.get(entry.boxId) ?? []), entry]);
+    }
+    for (const [boxId, entries] of byBox) {
+      if (!(await act('inventory-box-take', { boxId, ...idsOf(entries) }))) return;
+    }
+    stopSelecting();
+  }
+  const clearPress = () => {
+    if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  /** 行を長押しすると、選ぶモードになる */
+  const startPress = (key: string) => {
+    if (readOnly || !locked || selecting) return;
+    clearPress();
+    pressTimer.current = window.setTimeout(() => {
+      setSelecting(true);
+      setPicked(new Set([key]));
+    }, LONG_PRESS_MS);
+  };
+  const toggleFold = (boxId: string) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(boxId)) next.add(boxId);
+      return next;
+    });
+
+  /** 区画の中の1行。選ぶモードでは、入力の部品のかわりにチェックを出す */
+  const renderEntry = (entry: RowEntry) => {
+    const { row, unit } = entry;
+    const press = {
+      onPointerDown: () => startPress(entry.key),
+      onPointerUp: clearPress,
+      onPointerLeave: clearPress,
+      onPointerCancel: clearPress,
+    };
+    const check = selecting && (
+      <input
+        type="checkbox"
+        className="section-pick"
+        aria-label={`${row.name}${unit ? `${unit.no}番` : ''}を選ぶ`}
+        checked={picked.has(entry.key)}
+        disabled={entry.target === null}
+        onChange={() => togglePick(entry.key)}
+      />
+    );
+    if (unit) {
+      return (
+        <li key={entry.key} className="section-row" {...press}>
+          {check}
+          <span className="section-main">
+            <span className="section-name">
+              {row.name} <UnitNo no={unit.no} />
+              <span className="inventory-tag">{TRACKING_LABELS.single}</span>
+              {showNew && row.isNew && <span className="inventory-tag">新規</span>}
+            </span>
+            <span className="inv-sub">
+              {unit.loanedBy
+                ? `貸出中（${unit.loanedBy}）・数えなくてよい`
+                : row.prev
+                  ? `前回 ${row.prev}`
+                  : ''}
+            </span>
+            {!readOnly && !selecting && !unit.loanedBy && (
+              <SectionRowTools
+                tracking={row.tracking}
+                canRetrack={row.provisional && row.units[0]?.no === unit.no}
+                removeLabel={`${row.name}${unit.no}番`}
+                disabled={!locked || sending}
+                onRemove={() => void removeRow(row, unit.no)}
+                onRetrack={(tracking) => void retrack(row, tracking)}
+              />
+            )}
+          </span>
+          {selecting ? null : unit.loanedBy ? (
+            <span className="inventory-badge">貸出中</span>
+          ) : (
+            <div className="level-switch" role="group" aria-label={`${row.name}${unit.no}`}>
+              <button
+                type="button"
+                disabled={!locked}
+                className={unit.on ? 'level-item is-picked is-level-ok' : 'level-item'}
+                onClick={() =>
+                  patch(row.key, (current) => ({
+                    ...current,
+                    units: current.units.map((u) => (u.no === unit.no ? { ...u, on: true } : u)),
+                  }))
+                }
+              >
+                あった
+              </button>
+              <button
+                type="button"
+                disabled={!locked}
+                className={!unit.on ? 'level-item is-picked is-level-out' : 'level-item'}
+                onClick={() =>
+                  patch(row.key, (current) => ({
+                    ...current,
+                    units: current.units.map((u) => (u.no === unit.no ? { ...u, on: false } : u)),
+                  }))
+                }
+              >
+                ない
+              </button>
+            </div>
+          )}
+        </li>
+      );
+    }
+    return (
+      <li key={entry.key} className="section-row" {...press}>
+        {check}
+        <span className="section-main">
+          <span className="section-name">
+            {row.name}
+            <span className="inventory-tag">{TRACKING_LABELS[row.tracking]}</span>
+            {showNew && row.isNew && <span className="inventory-tag">新規</span>}
+          </span>
+          <span className="inv-sub">
+            {row.prev ? `前回 ${row.prev}` : row.dirty ? 'いま足した' : ''}
+          </span>
+          {!readOnly && !selecting && (
+            <SectionRowTools
+              tracking={row.tracking}
+              canRetrack={row.provisional}
+              removeLabel={row.name}
+              disabled={!locked || sending}
+              onRemove={() => void removeRow(row)}
+              onRetrack={(tracking) => void retrack(row, tracking)}
+            />
+          )}
+        </span>
+        {selecting ? null : row.tracking === 'level' ? (
+          <div className="level-switch" role="group" aria-label={`${row.name}の残量`}>
+            {STOCK_LEVELS.map((level) => (
+              <button
+                key={level}
+                type="button"
+                disabled={!locked}
+                className={
+                  row.level === level ? `level-item is-picked is-level-${level}` : 'level-item'
+                }
+                onClick={() => patch(row.key, (current) => ({ ...current, level }))}
+              >
+                {LEVEL_LABELS[level]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="section-count">
+            <NumberInput
+              label={`${row.name}の数`}
+              value={row.qty}
+              disabled={!locked}
+              onChange={(qty) => patch(row.key, (current) => ({ ...current, qty }))}
+            />
+            <span className="inv-sub">{row.unit}</span>
+          </span>
+        )}
+      </li>
+    );
+  };
+
   const count = rows.reduce(
     (sum, row) => sum + (row.tracking === 'single' ? row.units.length : 1),
     0,
   );
+  const openBox = openBoxId ? snapshot.boxes?.find((entry) => entry.id === openBoxId) : undefined;
+  if (openBox) {
+    return (
+      <BoxView
+        snapshot={snapshot}
+        box={openBox}
+        canOperate={locked && !readOnly}
+        sending={sending}
+        problem={problem}
+        act={act}
+        backLabel={title}
+        onBack={() => setOpenBoxId(null)}
+      />
+    );
+  }
   return (
     <div className="section-editor">
       <button type="button" className="inventory-back" onClick={() => void leave()}>
@@ -212,135 +434,57 @@ export function SectionEditor({
       <div className="section-editor-head">
         <h3>{title}</h3>
         <span className="inventory-total">{count}品</span>
+        {!readOnly && !selecting && allEntries.length > 0 && (
+          <button
+            type="button"
+            className="inventory-link"
+            disabled={!locked}
+            onClick={() => setSelecting(true)}
+          >
+            選ぶ
+          </button>
+        )}
       </div>
       <p className="form-error" role="alert">
         {lockError || problem}
       </p>
       <ul className="section-list">
-        {rows.length === 0 && (
+        {rows.length === 0 && groups.boxes.length === 0 && (
           <li className="inventory-empty">この区画には、まだ何も入れていません。</li>
         )}
-        {rows.flatMap((row) =>
-          row.tracking === 'single'
-            ? row.units.map((unit) => (
-                <li key={`${row.key}:${unit.no}`} className="section-row">
-                  <span className="section-main">
-                    <span className="section-name">
-                      {row.name} <UnitNo no={unit.no} />
-                      <span className="inventory-tag">{TRACKING_LABELS.single}</span>
-                      {showNew && row.isNew && <span className="inventory-tag">新規</span>}
-                    </span>
-                    <span className="inv-sub">
-                      {unit.loanedBy
-                        ? `貸出中（${unit.loanedBy}）・数えなくてよい`
-                        : row.prev
-                          ? `前回 ${row.prev}`
-                          : ''}
-                    </span>
-                    {!readOnly && !unit.loanedBy && (
-                      <SectionRowTools
-                        tracking={row.tracking}
-                        canRetrack={row.provisional && row.units[0]?.no === unit.no}
-                        removeLabel={`${row.name}${unit.no}番`}
-                        disabled={!locked || sending}
-                        onRemove={() => void removeRow(row, unit.no)}
-                        onRetrack={(tracking) => void retrack(row, tracking)}
-                      />
-                    )}
-                  </span>
-                  {unit.loanedBy ? (
-                    <span className="inventory-badge">貸出中</span>
-                  ) : (
-                    <div className="level-switch" role="group" aria-label={`${row.name}${unit.no}`}>
-                      <button
-                        type="button"
-                        disabled={!locked}
-                        className={unit.on ? 'level-item is-picked is-level-ok' : 'level-item'}
-                        onClick={() =>
-                          patch(row.key, (current) => ({
-                            ...current,
-                            units: current.units.map((u) =>
-                              u.no === unit.no ? { ...u, on: true } : u,
-                            ),
-                          }))
-                        }
-                      >
-                        あった
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!locked}
-                        className={!unit.on ? 'level-item is-picked is-level-out' : 'level-item'}
-                        onClick={() =>
-                          patch(row.key, (current) => ({
-                            ...current,
-                            units: current.units.map((u) =>
-                              u.no === unit.no ? { ...u, on: false } : u,
-                            ),
-                          }))
-                        }
-                      >
-                        ない
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))
-            : [
-                <li key={row.key} className="section-row">
-                  <span className="section-main">
-                    <span className="section-name">
-                      {row.name}
-                      <span className="inventory-tag">{TRACKING_LABELS[row.tracking]}</span>
-                      {showNew && row.isNew && <span className="inventory-tag">新規</span>}
-                    </span>
-                    <span className="inv-sub">
-                      {row.prev ? `前回 ${row.prev}` : row.dirty ? 'いま足した' : ''}
-                    </span>
-                    {!readOnly && (
-                      <SectionRowTools
-                        tracking={row.tracking}
-                        canRetrack={row.provisional}
-                        removeLabel={row.name}
-                        disabled={!locked || sending}
-                        onRemove={() => void removeRow(row)}
-                        onRetrack={(tracking) => void retrack(row, tracking)}
-                      />
-                    )}
-                  </span>
-                  {row.tracking === 'level' ? (
-                    <div className="level-switch" role="group" aria-label={`${row.name}の残量`}>
-                      {STOCK_LEVELS.map((level) => (
-                        <button
-                          key={level}
-                          type="button"
-                          disabled={!locked}
-                          className={
-                            row.level === level
-                              ? `level-item is-picked is-level-${level}`
-                              : 'level-item'
-                          }
-                          onClick={() => patch(row.key, (current) => ({ ...current, level }))}
-                        >
-                          {LEVEL_LABELS[level]}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="section-count">
-                      <NumberInput
-                        label={`${row.name}の数`}
-                        value={row.qty}
-                        disabled={!locked}
-                        onChange={(qty) => patch(row.key, (current) => ({ ...current, qty }))}
-                      />
-                      <span className="inv-sub">{row.unit}</span>
-                    </span>
-                  )}
-                </li>,
-              ],
-        )}
+        {groups.loose.map(renderEntry)}
       </ul>
+      {groups.boxes.map(({ box, entries }) => (
+        <section
+          key={box.id}
+          className="section-box"
+          aria-label={`${box.name}（${BOX_KIND_LABELS[box.kind]}）`}
+        >
+          <div className="section-box-head">
+            <button
+              type="button"
+              className="section-box-toggle"
+              aria-expanded={!folded.has(box.id)}
+              onClick={() => toggleFold(box.id)}
+            >
+              <span aria-hidden="true">{folded.has(box.id) ? '▸' : '▾'}</span>
+              <strong>▤ {box.name}</strong>
+              <small>
+                {BOX_KIND_LABELS[box.kind]} ・ {entries.length}品
+              </small>
+            </button>
+            <button type="button" className="inventory-link" onClick={() => setOpenBoxId(box.id)}>
+              中身 ›
+            </button>
+          </div>
+          {!folded.has(box.id) && (
+            <ul className="section-list section-box-list">
+              {entries.length === 0 && <li className="inventory-empty">この箱は空です。</li>}
+              {entries.map(renderEntry)}
+            </ul>
+          )}
+        </section>
+      ))}
       {!readOnly && (
         <button
           type="button"
@@ -351,7 +495,42 @@ export function SectionEditor({
           この区画で見つけた備品を足す
         </button>
       )}
-      {!readOnly && (
+      {!readOnly && !selecting && (
+        <button
+          type="button"
+          className="add-button"
+          disabled={!locked}
+          onClick={() => setBoxing('make')}
+        >
+          カゴ・箱を作る
+        </button>
+      )}
+      {selecting && (
+        <div className="select-bar" role="region" aria-label="選んだ物">
+          <span className="select-bar-count">{pickedEntries.length}品を選択中</span>
+          {pickedEntries.some((entry) => entry.boxId !== null) && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={sending}
+              onClick={() => void takeOut()}
+            >
+              箱から出す
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={sending || pickedEntries.length === 0}
+            onClick={() => setBoxing('put')}
+          >
+            カゴ・箱に入れる
+          </button>
+          <button type="button" className="inventory-link" onClick={stopSelecting}>
+            やめる
+          </button>
+        </div>
+      )}
+      {!readOnly && !selecting && (
         <div className="section-footer">
           <span className="inventory-hint">押したらその場で保存</span>
           <button type="button" disabled={sending || !locked} onClick={() => void finish()}>
@@ -359,6 +538,23 @@ export function SectionEditor({
           </button>
         </div>
       )}
+      <BoxSheet
+        open={boxing !== null}
+        createOnly={boxing === 'make'}
+        snapshot={snapshot}
+        sectionId={section.id}
+        sectionTitle={title}
+        unitIds={boxing === 'put' ? idsOf(pickedEntries).unitIds : []}
+        stockItemIds={boxing === 'put' ? idsOf(pickedEntries).stockItemIds : []}
+        sending={sending}
+        problem={problem}
+        act={act}
+        onDone={() => {
+          setBoxing(null);
+          stopSelecting();
+        }}
+        onClose={() => setBoxing(null)}
+      />
       <SectionAddSheet
         open={adding}
         snapshot={snapshot}
