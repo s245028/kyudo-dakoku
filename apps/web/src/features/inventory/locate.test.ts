@@ -61,7 +61,7 @@ describe('positionText', () => {
 
 const snapshot = (): Pick<
   InventorySnapshot,
-  'places' | 'shelves' | 'sections' | 'stocks' | 'units'
+  'places' | 'shelves' | 'sections' | 'stocks' | 'units' | 'boxes'
 > => ({
   places: [
     { id: 'p1', name: '倉庫', hasShelves: true, sort: 1 },
@@ -229,5 +229,43 @@ describe('placesLine', () => {
 
   it('置き場所がなければ空', () => {
     expect(placesLine([])).toBe('');
+  });
+});
+
+describe('カゴ・箱', () => {
+  const box = {
+    id: 'b1',
+    sectionId: 'A7',
+    name: 'カードゲームの箱',
+    kind: 'box',
+    sort: 1,
+  } as const;
+
+  it('箱に入っていない物は、今までと同じ（箱の名前は付かない）', () => {
+    const base = snapshot();
+    base.units = [unit(1, 'A7')];
+    const locations = itemLocations({ id: 'i', tracking: 'single' }, base);
+    expect(locations[0]?.boxes).toEqual([]);
+    expect(placesLine(locations)).toBe('倉庫 ラックA-7');
+  });
+
+  it('箱に入っていれば、区画の札のあとに「 > ▤ 箱の名前」が付く。置き場所は区画のまま', () => {
+    const base = snapshot();
+    base.boxes = [box];
+    base.units = [{ ...unit(1, 'A7'), boxId: 'b1' }, unit(2, 'A7')];
+    const locations = itemLocations({ id: 'i', tracking: 'single' }, base);
+    expect(locations).toHaveLength(1);
+    expect(locations[0]?.sectionId).toBe('A7');
+    expect(locations[0]?.boxes.map((entry) => entry.name)).toEqual(['カードゲームの箱']);
+    expect(placesLine(locations)).toBe('倉庫 ラックA-7 > ▤ カードゲームの箱');
+  });
+
+  it('消耗品も、在庫の行の箱を引く。古いデータ（boxes がない）でも落ちない', () => {
+    const base = snapshot();
+    base.boxes = [box];
+    base.stocks = [{ itemId: 'i', sectionId: 'A7', qty: 3, level: null, boxId: 'b1' }];
+    expect(itemLocations({ id: 'i', tracking: 'count' }, base)[0]?.boxes).toHaveLength(1);
+    delete base.boxes;
+    expect(itemLocations({ id: 'i', tracking: 'count' }, base)[0]?.boxes).toEqual([]);
   });
 });

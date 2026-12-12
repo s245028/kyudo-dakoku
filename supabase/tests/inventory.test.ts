@@ -505,6 +505,46 @@ describe('CSV の取り込み', () => {
     expect(data.stocks[0]?.qty).toBe(12);
   });
 
+  it('「カゴ・箱」の列：古い形（列なし）は今までどおり。列があれば、区画に箱を作って入れる', async () => {
+    const header = '名前,分類,管理のしかた,単位,目安,区画,数,残量,番号,状態';
+    const label = '男子部室・棚A・1';
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: `${header}\n矢,消耗品,個数で,本,10,${label},12,,,\n`,
+    });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(0);
+
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: [
+        `${header},カゴ・箱`,
+        `矢,消耗品,個数で,本,10,${label},12,,,,矢のカゴ`,
+        `カード,,1点ずつ,,,${label},,,1,ある,カードの箱`,
+        `カード,,1点ずつ,,,${label},,,2,ある,カードの箱`,
+        `カード,,1点ずつ,,,${label},,,3,ある,`,
+      ].join('\n'),
+    });
+    const data = (await snapshot(vice)) as unknown as {
+      boxes: { id: string; name: string }[];
+      units: { no: number; boxId: string | null }[];
+      stocks: { boxId: string | null }[];
+    };
+    expect(data.boxes.map((box) => box.name).sort()).toEqual(['カードの箱', '矢のカゴ']);
+    const cardBox = data.boxes.find((box) => box.name === 'カードの箱')!.id;
+    expect(data.units.map((unit) => [unit.no, unit.boxId === cardBox])).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+    ]);
+    expect(data.stocks[0]!.boxId).toBe(data.boxes.find((box) => box.name === '矢のカゴ')!.id);
+    // もう一度取り込んでも、箱は増えない
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: `${header},カゴ・箱\n矢,消耗品,個数で,本,10,${label},12,,,,矢のカゴ\n`,
+    });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(2);
+  });
+
   it('置き場所を取り込むと、棚と区画ができる', async () => {
     await ok(vice, 'inventory-import', {
       kind: 'places',
@@ -1147,5 +1187,336 @@ describe('置き場所の棚あり／棚なしを変える', () => {
     await refused(treasurer, 'inventory-place-shelves', { placeId: id, hasShelves: false });
     await refused(vice, 'inventory-place-shelves', { placeId: id, hasShelves: 'no' });
     expect(await hasShelvesOf(id)).toBe(true);
+  });
+});
+
+describe('カゴ・箱（区画の中の入れ物）', () => {
+  const INVENTORY_TABLES = [
+    'places',
+    'shelves',
+    'sections',
+    'items',
+    'units',
+    'stocks',
+    'loans',
+    'usage',
+    'shopping',
+    'discards',
+    'broken_reports',
+    'stocktakes',
+    'section_work',
+  ];
+  const counts = async () =>
+    Object.fromEntries(
+      await Promise.all(
+        INVENTORY_TABLES.map(async (name) => {
+          const [row] = await sql<{ n: number }[]>`
+            select count(*)::int as n from ${sql(`public.inventory_${name}`)}`;
+          return [name, row!.n] as const;
+        }),
+      ),
+    );
+  const boxesOf = async () =>
+    (await snapshot(vice))! as unknown as {
+      boxes: { id: string; sectionId: string; name: string; kind: string; sort: number }[];
+      units: { id: string; itemId: string; boxId: string | null; sectionId: string | null }[];
+      stocks: { itemId: string; sectionId: string; qty: number | null; boxId: string | null }[];
+    };
+  const unitIdsOf = async (name: string) =>
+    (
+      await sql<{ id: string }[]>`
+      select u.id from public.inventory_units u join public.inventory_items i on i.id = u.item_id
+      where i.name = ${name} order by u.no`
+    ).map((row) => row.id);
+
+  it('壊さない：既存の行は1行も変わらず、box_id は全部 null。読み取りの形は今のキーのまま、boxes と boxId が足される', async () => {
+    await confirmedStocktake();
+    const yugake = await itemNamed('ゆがけ');
+    const [unit] = await unitIdsOf('ゆがけ');
+    await ok(member, 'inventory-loan', { unitId: unit, dueOn: null });
+    const before = await counts();
+    const rowsBefore = await sql`select * from public.inventory_units order by id`;
+    const data = (await snapshot(vice)) as unknown as Record<string, unknown> & {
+      units: object[];
+      stocks: object[];
+      boxes: unknown[];
+    };
+    expect(Object.keys(data).sort()).toEqual(
+      [
+        'memberId',
+        'places',
+        'shelves',
+        'sections',
+        'boxes',
+        'items',
+        'units',
+        'stocks',
+        'stocktake',
+        'hasConfirmed',
+        'work',
+        'shopping',
+        'discards',
+        'reports',
+        'myUsage',
+        'myLoans',
+        'usageCounts',
+        'usageTotal',
+        'frequent',
+        'recordedItemIds',
+        'today',
+      ].sort(),
+    );
+    expect(Object.keys(data.units[0]!).sort()).toEqual(
+      ['id', 'itemId', 'no', 'sectionId', 'status', 'boxId', 'loan'].sort(),
+    );
+    expect(Object.keys(data.stocks[0]!).sort()).toEqual(
+      ['itemId', 'sectionId', 'qty', 'level', 'boxId'].sort(),
+    );
+    expect(data.boxes).toEqual([]);
+    expect(yugake.id).toBeTruthy();
+    const nulls = await sql<{ n: number }[]>`
+      select (select count(*) from public.inventory_units where box_id is not null)
+           + (select count(*) from public.inventory_stocks where box_id is not null) as n`;
+    expect(Number(nulls[0]!.n)).toBe(0);
+    expect(rowsBefore.length).toBe(before['units']);
+    // 箱を作って入れて、消すと、備品・在庫・貸出は元のまま（箱の表だけが増えて戻る）
+    await ok(vice, 'inventory-box-put', {
+      sectionId: sections[0],
+      name: '箱',
+      kind: 'box',
+      unitIds: await unitIdsOf('ゆがけ'),
+    });
+    const created = (await boxesOf()).boxes[0]!;
+    await ok(vice, 'inventory-box-remove', { boxId: created.id });
+    expect(await counts()).toEqual(before);
+    expect(await sql`select * from public.inventory_units order by id`).toEqual(rowsBefore);
+  });
+
+  it('箱を作り、入れ、出し、名前を変え、消せる。消すと中身は区画に戻り、備品も数も消えない', async () => {
+    await confirmedStocktake();
+    const section = sections[0]!;
+    const string = await itemNamed('弦');
+    const glue = await itemNamed('ぎり粉');
+    const units = await unitIdsOf('ゆがけ');
+    await ok(vice, 'inventory-box-add', { sectionId: section, name: '消耗品カゴ', kind: 'basket' });
+    // 同じ区画に同じ名前は断る。別の区画なら作れる
+    await refused(vice, 'inventory-box-add', { sectionId: section, name: '消耗品カゴ' });
+    await ok(vice, 'inventory-box-add', { sectionId: sections[1], name: '消耗品カゴ' });
+    const basket = (await boxesOf()).boxes.find(
+      (box) => box.sectionId === section && box.name === '消耗品カゴ',
+    )!;
+    expect(basket.kind).toBe('basket');
+    await refused(vice, 'inventory-box-add', { sectionId: section, name: ' ' });
+    await refused(vice, 'inventory-box-add', { sectionId: section, name: 'あ'.repeat(41) });
+    await refused(vice, 'inventory-box-add', { sectionId: section, name: 'x', kind: 'chest' });
+
+    await ok(vice, 'inventory-box-put', {
+      boxId: basket.id,
+      unitIds: [units[0]],
+      stockItemIds: [string.id, glue.id],
+    });
+    // 二度目も同じ結果（何も変わらない）
+    await ok(vice, 'inventory-box-put', {
+      boxId: basket.id,
+      unitIds: [units[0]],
+      stockItemIds: [string.id, glue.id],
+    });
+    let data = await boxesOf();
+    expect(data.units.filter((unit) => unit.boxId === basket.id).map((unit) => unit.id)).toEqual([
+      units[0],
+    ]);
+    expect(data.stocks.filter((stock) => stock.boxId === basket.id)).toHaveLength(2);
+    // 置き場所は区画のまま、数も変わらない
+    expect(data.units.every((unit) => unit.sectionId === section)).toBe(true);
+    expect(data.stocks.find((stock) => stock.itemId === string.id)).toMatchObject({
+      sectionId: section,
+      qty: 6,
+    });
+
+    await ok(vice, 'inventory-box-take', { boxId: basket.id, unitIds: [units[0]] });
+    data = await boxesOf();
+    expect(data.units.every((unit) => unit.boxId === null)).toBe(true);
+    expect(data.stocks.filter((stock) => stock.boxId === basket.id)).toHaveLength(2);
+
+    await ok(vice, 'inventory-box-rename', { boxId: basket.id, name: 'カゴA', kind: 'bag' });
+    expect((await boxesOf()).boxes.find((box) => box.id === basket.id)).toMatchObject({
+      name: 'カゴA',
+      kind: 'bag',
+    });
+    await ok(vice, 'inventory-box-remove', { boxId: basket.id });
+    data = await boxesOf();
+    expect(data.boxes.find((box) => box.id === basket.id)).toBeUndefined();
+    expect(data.stocks.every((stock) => stock.boxId === null)).toBe(true);
+    expect(data.stocks.find((stock) => stock.itemId === string.id)).toMatchObject({ qty: 6 });
+    expect((await snapshot(vice))!.items).toHaveLength(3);
+  });
+
+  it('新しい箱を作りながら入れられ、別の箱にあれば移る。別の区画の物は入れられない', async () => {
+    await confirmedStocktake();
+    const section = sections[0]!;
+    const units = await unitIdsOf('ゆがけ');
+    await ok(vice, 'inventory-box-put', { sectionId: section, name: '箱1', unitIds: [units[0]] });
+    await ok(vice, 'inventory-box-put', { sectionId: section, name: '箱2', unitIds: [units[0]] });
+    const data = await boxesOf();
+    const second = data.boxes.find((box) => box.name === '箱2')!;
+    expect(data.units.find((unit) => unit.id === units[0])!.boxId).toBe(second.id);
+    // 別の区画の箱に、この区画の物は入れられない
+    await ok(vice, 'inventory-box-add', { sectionId: sections[1], name: '別の区画の箱' });
+    const other = (await boxesOf()).boxes.find((box) => box.name === '別の区画の箱')!;
+    await refused(vice, 'inventory-box-put', { boxId: other.id, unitIds: [units[1]] });
+    // 入れる物を選んでいなければ断る
+    await refused(vice, 'inventory-box-put', { boxId: second.id });
+    // DB でも、箱と区画が合わない指定は例外になる
+    await expect(
+      sql`update public.inventory_units set box_id = ${other.id} where id = ${units[1]!}`,
+    ).rejects.toThrow();
+  });
+
+  it('区画が変わる・見つからなくなると、箱は外れる。廃棄して戻すと同じ箱、貸出中も箱に入ったまま', async () => {
+    await confirmedStocktake();
+    const section = sections[0]!;
+    const units = await unitIdsOf('ゆがけ');
+    const string = await itemNamed('弦');
+    await ok(vice, 'inventory-box-put', {
+      sectionId: section,
+      name: '箱',
+      unitIds: units,
+      stockItemIds: [string.id],
+    });
+    const boxId = (await boxesOf()).boxes[0]!.id;
+    const boxOf = async (id: string) =>
+      (await boxesOf()).units.find((unit) => unit.id === id)!.boxId;
+
+    // 貸出中も、返したあとも、同じ箱
+    await ok(member, 'inventory-loan', { unitId: units[0], dueOn: null });
+    expect(await boxOf(units[0]!)).toBe(boxId);
+    const [loan] = await sql<
+      { id: string }[]
+    >`select id from public.inventory_loans where returned_at is null`;
+    await ok(vice, 'inventory-return', { loanId: loan!.id });
+    expect(await boxOf(units[0]!)).toBe(boxId);
+
+    // 廃棄して戻すと、同じ箱
+    await ok(vice, 'inventory-discard', { unitId: units[1], reason: 'broken' });
+    const [discard] = await sql<{ id: string }[]>`select id from public.inventory_discards`;
+    await ok(vice, 'inventory-restore', { discardId: discard!.id });
+    expect(await boxOf(units[1]!)).toBe(boxId);
+
+    // 棚卸で別の区画に置くと外れ、「ない」にすると（見つからない）外れる
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: sections[1] });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: sections[1],
+      entries: [{ name: 'ゆがけ', tracking: 'single', unitNos: [1] }],
+    });
+    expect(await boxOf(units[0]!)).toBeNull();
+    await ok(treasurer, 'inventory-lock', { sectionId: section });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: section,
+      entries: [{ name: 'ゆがけ', tracking: 'single', unitNos: [] }],
+    });
+    expect(await boxOf(units[1]!)).toBeNull();
+    // 消耗品は、数を入れ直しても箱に入ったまま
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: section,
+      entries: [{ name: '弦', tracking: 'count', qty: 9, unit: '本' }],
+    });
+    const stock = (await boxesOf()).stocks.find((entry) => entry.itemId === string.id)!;
+    expect(stock).toMatchObject({ qty: 9, boxId });
+  });
+
+  it('権限：棚卸がないときは副務と管理者だけ。棚卸中は、鍵を持つ役職持ちだけ（鍵のない副務も断る）', async () => {
+    await confirmedStocktake();
+    const section = sections[0]!;
+    const units = await unitIdsOf('ゆがけ');
+    await refused(member, 'inventory-box-add', { sectionId: section, name: '箱' });
+    await refused(treasurer, 'inventory-box-add', { sectionId: section, name: '箱' });
+    await ok(vice, 'inventory-box-add', { sectionId: section, name: '箱' });
+    const boxId = (await boxesOf()).boxes[0]!.id;
+    for (const who of [member, treasurer, pending]) {
+      await refused(who, 'inventory-box-put', { boxId, unitIds: [units[0]] });
+      await refused(who, 'inventory-box-rename', { boxId, name: '別名' });
+      await refused(who, 'inventory-box-remove', { boxId });
+    }
+
+    await ok(vice, 'inventory-stocktake-start');
+    await refused(vice, 'inventory-box-put', { boxId, unitIds: [units[0]] });
+    await refused(member, 'inventory-box-put', { boxId, unitIds: [units[0]] });
+    await ok(treasurer, 'inventory-lock', { sectionId: section });
+    await refused(second, 'inventory-box-put', { boxId, unitIds: [units[0]] });
+    await ok(treasurer, 'inventory-box-put', { boxId, unitIds: [units[0]] });
+    await ok(treasurer, 'inventory-box-take', { boxId, unitIds: [units[0]] });
+    await ok(treasurer, 'inventory-box-rename', { boxId, name: 'カゴ' });
+    await ok(treasurer, 'inventory-box-remove', { boxId });
+  });
+
+  it('区画・棚を消す：空の箱だけなら一緒に消え、中身のある箱があれば止まる。棚あり／なしの切り替えでも落ちない', async () => {
+    const section = sections[0]!;
+    const [shelf] = await sql<{ id: string }[]>`select id from public.inventory_shelves`;
+    await ok(vice, 'inventory-box-add', { sectionId: section, name: '空の箱' });
+    await ok(vice, 'inventory-layout-remove', { kind: 'shelf', id: shelf!.id });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(0);
+
+    await ok(vice, 'inventory-place-add', { name: '倉庫', hasShelves: false });
+    const [warehouse] = await sql<{ id: string }[]>`
+      select id from public.inventory_places where name = '倉庫'`;
+    const [whole] = await sql<{ id: string }[]>`
+      select id from public.inventory_sections where place_id = ${warehouse!.id}`;
+    const [item] = await sql<{ id: string }[]>`
+      insert into public.inventory_items (name, tracking, unit, status)
+      values ('弦', 'count', '本', 'confirmed') returning id`;
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty)
+      values (${item!.id}, ${whole!.id}, 3)`;
+    await ok(vice, 'inventory-box-put', {
+      sectionId: whole!.id,
+      name: '箱',
+      stockItemIds: [item!.id],
+    });
+    await refused(vice, 'inventory-layout-remove', { kind: 'place', id: warehouse!.id });
+    await refused(vice, 'inventory-place-shelves', {
+      placeId: warehouse!.id,
+      hasShelves: true,
+      rows: 1,
+      cols: 1,
+    });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(1);
+  });
+
+  it('名前のゆれをまとめる・登録を消すでも落ちず、箱の中身の記録は消えない', async () => {
+    const section = sections[0]!;
+    await ok(vice, 'inventory-stocktake-start');
+    await ok(treasurer, 'inventory-lock', { sectionId: section });
+    await ok(treasurer, 'inventory-stock-set', {
+      sectionId: section,
+      entries: [
+        { name: '弦', tracking: 'count', qty: 2, unit: '本' },
+        { name: 'つる', tracking: 'count', qty: 1, unit: '本' },
+      ],
+    });
+    await ok(treasurer, 'inventory-release', { sectionId: section });
+    await sql`update public.inventory_stocktakes set confirmed_at = now()`;
+    const a = await itemNamed('弦');
+    const b = await itemNamed('つる');
+    await ok(vice, 'inventory-box-put', { sectionId: section, name: '箱', stockItemIds: [a.id] });
+    await ok(vice, 'inventory-merge', { fromId: b.id, toId: a.id });
+    expect((await boxesOf()).stocks.find((stock) => stock.itemId === a.id)).toMatchObject({
+      qty: 3,
+    });
+    await ok(vice, 'inventory-box-take', {
+      boxId: (await boxesOf()).boxes[0]!.id,
+      stockItemIds: [a.id],
+    });
+    // 箱に入った在庫のある備品は、登録を消せない。在庫をなくせば消せて、箱は残る
+    const [pen] = await sql<{ id: string }[]>`
+      insert into public.inventory_items (name, tracking, unit, status)
+      values ('ペン', 'count', '本', 'confirmed') returning id`;
+    await sql`insert into public.inventory_stocks (item_id, section_id, qty)
+      values (${pen!.id}, ${section}, 1)`;
+    const boxId = (await boxesOf()).boxes[0]!.id;
+    await ok(vice, 'inventory-box-put', { boxId, stockItemIds: [pen!.id] });
+    await refused(vice, 'inventory-item-delete', { itemId: pen!.id });
+    await sql`delete from public.inventory_stocks where item_id = ${pen!.id}`;
+    await ok(vice, 'inventory-item-delete', { itemId: pen!.id });
+    expect((await boxesOf()).boxes).toHaveLength(1);
   });
 });

@@ -599,12 +599,19 @@ export async function importCsv({ sql, userId, now }: RequestContext, params: Pa
           where id = ${item.id}`;
       }
       if (row.sectionId === null && row.unitNo === null) continue;
+      let unitId: string | null = null;
       if (row.tracking === 'count' && row.sectionId) {
         await putStock(tx, item, row.sectionId, stockOf(row), 'set');
       } else if (row.tracking === 'level' && row.sectionId) {
         await putStock(tx, item, row.sectionId, stockOf(row), 'set');
       } else if (row.tracking === 'single') {
-        await putSingle(tx, item.id, row);
+        unitId = await putSingle(tx, item.id, row);
+      }
+      if (row.boxName !== null && row.sectionId) {
+        await putInNamedBox(tx, row.sectionId, row.boxName, actor.id, {
+          unitId,
+          itemId: unitId === null ? item.id : null,
+        });
       }
       applied += 1;
     }
@@ -636,7 +643,7 @@ function stockOf(row: ImportRow) {
 }
 
 /** 1点物の1行：番号があればそれを、なければ次の番号で、区画と状態を入れる */
-async function putSingle(tx: Sql, itemId: string, row: ImportRow) {
+async function putSingle(tx: Sql, itemId: string, row: ImportRow): Promise<string> {
   const sectionId = row.unitStatus === 'present' ? row.sectionId : null;
   if (row.unitNo !== null) {
     const [existing] = await tx<{ id: string }[]>`
@@ -644,13 +651,43 @@ async function putSingle(tx: Sql, itemId: string, row: ImportRow) {
     if (existing) {
       await tx`update public.inventory_units set section_id = ${sectionId}, status = ${row.unitStatus}
         where id = ${existing.id}`;
-      return;
+      return existing.id;
     }
   }
   const nos = await tx<
     { no: number }[]
   >`select no from public.inventory_units where item_id = ${itemId}`;
   const no = row.unitNo ?? nextUnitNo(nos.map((unit) => unit.no));
-  await tx`insert into public.inventory_units (item_id, no, section_id, status)
-    values (${itemId}, ${no}, ${sectionId}, ${row.unitStatus})`;
+  const [created] = await tx<{ id: string }[]>`
+    insert into public.inventory_units (item_id, no, section_id, status)
+    values (${itemId}, ${no}, ${sectionId}, ${row.unitStatus}) returning id`;
+  return created!.id;
+}
+
+/** CSV の「カゴ・箱」：その区画に同じ名前の箱がなければ作って、1点物（unitId）か消耗品（itemId）を入れる */
+async function putInNamedBox(
+  tx: Sql,
+  sectionId: string,
+  name: string,
+  memberId: string | null,
+  target: { unitId: string | null; itemId: string | null },
+) {
+  const [found] = await tx<{ id: string }[]>`
+    select id from public.inventory_boxes where section_id = ${sectionId} and name = ${name}`;
+  const boxId =
+    found?.id ??
+    (
+      await tx<{ id: string }[]>`
+        insert into public.inventory_boxes (section_id, name, sort, created_by)
+        values (${sectionId}, ${name},
+          (select coalesce(max(sort), 0) + 1 from public.inventory_boxes where section_id = ${sectionId}),
+          ${memberId})
+        returning id`
+    )[0]!.id;
+  if (target.unitId) {
+    await tx`update public.inventory_units set box_id = ${boxId} where id = ${target.unitId}`;
+  } else if (target.itemId) {
+    await tx`update public.inventory_stocks set box_id = ${boxId}
+      where item_id = ${target.itemId} and section_id = ${sectionId}`;
+  }
 }
