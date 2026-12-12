@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { callFunction } from '../../lib/api.ts';
 import { useRemote } from '../../lib/useRemote.ts';
 import { Sheet } from '../../components/Sheet.tsx';
+import { BoxSheet } from './BoxSheet.tsx';
 import { DiscardSheet } from './DiscardSheet.tsx';
 import { ItemSettingsSheet } from './ItemForm.tsx';
 import { LocationCard } from './LocationCard.tsx';
@@ -49,8 +50,11 @@ export function ItemDetail({
   sending,
   act,
   canManage,
+  problem = '',
   onBack,
   onLoan,
+  onOpenBox,
+  onOpenItem,
 }: {
   item: InventoryItem;
   snapshot: InventorySnapshot;
@@ -58,8 +62,14 @@ export function ItemDetail({
   act: Act;
   /** 副務と管理者。設定を直す・廃棄するの枠を出す */
   canManage: boolean;
+  /** 直前の操作のエラー（カゴ・箱に入れるシートに出す） */
+  problem?: string;
   onBack: () => void;
   onLoan: (item: InventoryItem, unit: InventoryUnit) => void;
+  /** カゴ・箱の中身の画面を開く */
+  onOpenBox?: ((boxId: string) => void) | undefined;
+  /** 同じ箱に入っている別の備品のくわしい画面を開く */
+  onOpenItem?: ((itemId: string) => void) | undefined;
 }) {
   const labels = useMemo(() => sectionPathLabels(snapshot), [snapshot]);
   const [reporting, setReporting] = useState<InventoryUnit | null>(null);
@@ -85,6 +95,22 @@ export function ItemDetail({
   const chips = locationChips(locations);
   const [pickedSection, setPickedSection] = useState<string | null>(null);
   const location = locations.find((entry) => entry.sectionId === pickedSection) ?? locations[0];
+  const [boxing, setBoxing] = useState(false);
+  const stocktakeOpen = snapshot.stocktake !== null && snapshot.stocktake.confirmedAt === null;
+  // 棚卸が開いていないときは、副務と管理者だけが、ここからカゴ・箱に入れられる
+  const canBox = canManage && !stocktakeOpen && location !== undefined;
+  const mates = (() => {
+    const box = location?.boxes[0];
+    if (!box) return [];
+    const ids = new Set([
+      ...snapshot.units
+        .filter((unit) => unit.boxId === box.id && unit.status === 'present')
+        .map((unit) => unit.itemId),
+      ...snapshot.stocks.filter((stock) => stock.boxId === box.id).map((stock) => stock.itemId),
+    ]);
+    ids.delete(item.id);
+    return snapshot.items.filter((entry) => ids.has(entry.id));
+  })();
   return (
     <div className="inventory-view inventory-detail">
       <PageHead back="備品" onBack={onBack} title="備品の詳細" />
@@ -125,7 +151,34 @@ export function ItemDetail({
                 ))}
               </div>
             )}
-            <LocationCard item={item} location={location} />
+            <LocationCard item={item} location={location} onOpenBox={onOpenBox} />
+            {canBox && (
+              <button
+                type="button"
+                className="inventory-link box-put-link"
+                onClick={() => setBoxing(true)}
+              >
+                カゴ・箱に入れる
+              </button>
+            )}
+            {mates.length > 0 && (
+              <>
+                <p className="inventory-label">同じ箱に入っている物</p>
+                <div className="inventory-chips" role="group" aria-label="同じ箱に入っている物">
+                  {mates.map((mate) => (
+                    <button
+                      key={mate.id}
+                      type="button"
+                      className="chip chip-small"
+                      disabled={!onOpenItem}
+                      onClick={() => onOpenItem?.(mate.id)}
+                    >
+                      {mate.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
         {item.tracking === 'single' ? (
@@ -251,6 +304,23 @@ export function ItemDetail({
             onClose={() => setDiscarding(false)}
           />
         </>
+      )}
+      {canBox && location && (
+        <BoxSheet
+          open={boxing}
+          snapshot={snapshot}
+          sectionId={location.sectionId}
+          sectionTitle={labels.get(location.sectionId) ?? ''}
+          unitIds={units
+            .filter((unit) => unit.sectionId === location.sectionId && unit.status === 'present')
+            .map((unit) => unit.id)}
+          stockItemIds={item.tracking === 'single' ? [] : [item.id]}
+          sending={sending}
+          problem={problem}
+          act={act}
+          onDone={() => setBoxing(false)}
+          onClose={() => setBoxing(false)}
+        />
       )}
       <BrokenSheet
         item={item}

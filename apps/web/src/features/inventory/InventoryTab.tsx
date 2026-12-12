@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Skeleton } from '../../components/Skeleton.tsx';
 import { AddItemSheet } from './AddItemSheet.tsx';
+import { BoxView } from './BoxView.tsx';
 import { ItemDetail, LoanSheet } from './ItemDetail.tsx';
 import { ItemList } from './ItemList.tsx';
 import { MyRecords } from './MyRecords.tsx';
@@ -43,6 +44,7 @@ export function InventoryTab({
   const [view, setView] = useState<View>('home');
   const [page, setPage] = useState<BrowsePage>('stock');
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [boxId, setBoxId] = useState<string | null>(null);
   const [using, setUsing] = useState<InventoryItem | null>(null);
   const [loaning, setLoaning] = useState<{ item: InventoryItem; unit: InventoryUnit } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -63,6 +65,8 @@ export function InventoryTab({
       <Skeleton shape="blocks" count={2} />
     );
   }
+  const box = boxId ? ((snapshot.boxes ?? []).find((entry) => entry.id === boxId) ?? null) : null;
+  const stocktakeOpen = snapshot.stocktake !== null && snapshot.stocktake.confirmedAt === null;
   const detail = detailId ? (snapshot.items.find((item) => item.id === detailId) ?? null) : null;
   const waitingCount = snapshot.shopping.filter((entry) => entry.boughtAt === null).length;
   const mine = snapshot.myLoans.filter((loan) => loan.returnedAt === null);
@@ -111,7 +115,7 @@ export function InventoryTab({
           </div>
         </>
       )}
-      {view === 'browse' && !detail && (
+      {view === 'browse' && !detail && !box && (
         <>
           <PageHead
             back="道場"
@@ -169,15 +173,35 @@ export function InventoryTab({
           )}
         </>
       )}
-      {view === 'browse' && detail && (
+      {view === 'browse' && box && (
+        <BoxView
+          snapshot={snapshot}
+          box={box}
+          // 棚卸が開いていないときは、副務と管理者だけ。棚卸中の操作は棚卸の画面で
+          canOperate={canBuy && !stocktakeOpen}
+          sending={sending}
+          problem={problem}
+          act={act}
+          backLabel={detail ? detail.name : '備品'}
+          onBack={() => setBoxId(null)}
+          onOpenItem={(itemId) => {
+            setBoxId(null);
+            setDetailId(itemId);
+          }}
+        />
+      )}
+      {view === 'browse' && detail && !box && (
         <ItemDetail
           item={detail}
           snapshot={snapshot}
           sending={sending}
           act={act}
           canManage={canBuy}
+          problem={problem}
           onBack={() => setDetailId(null)}
           onLoan={(item, unit) => setLoaning({ item, unit })}
+          onOpenBox={setBoxId}
+          onOpenItem={setDetailId}
         />
       )}
       {view === 'shopping' && (
