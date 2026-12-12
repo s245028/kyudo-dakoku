@@ -522,14 +522,14 @@ describe('CSV', () => {
       boxes: [{ id: 'b1', sectionId: 'c2', name: '予備の箱', kind: 'box', sort: 1 }],
       stocks: [{ itemId: 'i1', sectionId: 'c2', qty: 3, level: null, boxId: 'b1' }],
     };
-    const plain = inventoryCsv('items', snapshot).split('\n');
+    const plain = inventoryCsv('items', snapshot).split(/\r?\n/);
     expect(plain[0]?.replace('\ufeff', '')).toBe(
       '名前,分類,管理のしかた,単位,目安,区画,数,残量,番号,状態,カゴ・箱',
     );
     expect(plain.find((line) => line.startsWith('弦'))).toBe('弦,消耗品,個数で,本,5,倉庫,3,,,,');
     expect(
       inventoryCsv('items', withBox)
-        .split('\n')
+        .split(/\r?\n/)
         .find((line) => line.startsWith('弦')),
     ).toBe('弦,消耗品,個数で,本,5,倉庫,3,,,,予備の箱');
   });
