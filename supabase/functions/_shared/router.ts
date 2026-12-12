@@ -45,6 +45,7 @@ import {
   setSectionStock,
   startStocktake,
 } from './actions/inventory.ts';
+import { addBox, putInBox, removeBox, renameBox, takeFromBox } from './actions/inventory-box.ts';
 import { deleteItem, saveFrequent, snoozeFrequent } from './actions/inventory-frequent.ts';
 import {
   removeLayout,
@@ -110,6 +111,11 @@ export const ACTIONS = {
   'inventory-lock': lockSection,
   'inventory-release': releaseSection,
   'inventory-done': finishSection,
+  'inventory-box-add': addBox,
+  'inventory-box-put': putInBox,
+  'inventory-box-take': takeFromBox,
+  'inventory-box-rename': renameBox,
+  'inventory-box-remove': removeBox,
   'inventory-stock-set': setSectionStock,
   'inventory-stock-remove': removeSectionStock,
   'inventory-stock-retrack': retrackSectionStock,
