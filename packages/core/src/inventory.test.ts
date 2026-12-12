@@ -516,6 +516,65 @@ describe('CSV', () => {
     expect(plan.items.map((entry) => entry.action)).toEqual(['same', 'same']);
   });
 
+  it('カゴ・箱：書き出しの右端に「カゴ・箱」の列が付く（入っていなければ空）。今の列の順は変えない', () => {
+    const withBox: InventorySnapshot = {
+      ...snapshot,
+      boxes: [{ id: 'b1', sectionId: 'c2', name: '予備の箱', kind: 'box', sort: 1 }],
+      stocks: [{ itemId: 'i1', sectionId: 'c2', qty: 3, level: null, boxId: 'b1' }],
+    };
+    const plain = inventoryCsv('items', snapshot).split('\n');
+    expect(plain[0]?.replace('\ufeff', '')).toBe(
+      '名前,分類,管理のしかた,単位,目安,区画,数,残量,番号,状態,カゴ・箱',
+    );
+    expect(plain.find((line) => line.startsWith('弦'))).toBe('弦,消耗品,個数で,本,5,倉庫,3,,,,');
+    expect(
+      inventoryCsv('items', withBox)
+        .split('\n')
+        .find((line) => line.startsWith('弦')),
+    ).toBe('弦,消耗品,個数で,本,5,倉庫,3,,,,予備の箱');
+  });
+
+  it('カゴ・箱：列のない古い CSV は今までどおり読める。列があれば、箱の名前が読み取られる', () => {
+    const old = planItemImport(parseCsv(`${header}\n弦,消耗品,個数で,本,8,倉庫,3,,,`), context);
+    expect(old.errors).toEqual([]);
+    expect(old.rows.map((row) => row.boxName)).toEqual([null]);
+
+    const text = [
+      `${header},カゴ・箱`,
+      '弦,消耗品,個数で,本,8,倉庫,3,,,,予備の箱',
+      'ゆがけ,,1点ずつ,,,男子部室・棚A・1,,,1,ある,',
+      'ゆがけ,,1点ずつ,,,男子部室・棚A・1,,,2,廃棄,廃棄の箱',
+    ].join('\n');
+    const plan = planItemImport(parseCsv(text), context);
+    expect(plan.errors).toEqual([]);
+    // 廃棄の1点は区画に置かれないので、箱には入らない
+    expect(plan.rows.map((row) => row.boxName)).toEqual(['予備の箱', null, null]);
+  });
+
+  it('カゴ・箱：区画がない行・41文字以上の名前は、行番号つきで断る。書き出して読み戻すと箱も戻る', () => {
+    const bad = planItemImport(
+      parseCsv([`${header},カゴ・箱`, '弦,,個数で,本,,,,,,,箱'].join('\n')),
+      context,
+    );
+    expect(bad.errors).toEqual([
+      { line: 2, message: 'カゴ・箱に入れるには、区画も入れてください。' },
+    ]);
+    const long = planItemImport(
+      parseCsv([`${header},カゴ・箱`, `弦,,個数で,本,,倉庫,1,,,,${'あ'.repeat(41)}`].join('\n')),
+      context,
+    );
+    expect(long.errors[0]?.message).toContain('40文字');
+
+    const withBox: InventorySnapshot = {
+      ...snapshot,
+      boxes: [{ id: 'b1', sectionId: 'c2', name: '予備の箱', kind: 'box', sort: 1 }],
+      stocks: [{ itemId: 'i1', sectionId: 'c2', qty: 3, level: null, boxId: 'b1' }],
+    };
+    const back = planItemImport(parseCsv(inventoryCsv('items', withBox)), context);
+    expect(back.errors).toEqual([]);
+    expect(back.rows.find((row) => row.name === '弦')?.boxName).toBe('予備の箱');
+  });
+
   it('取り込む：足す・変わる・エラーの行番号', () => {
     const text = [
       header,

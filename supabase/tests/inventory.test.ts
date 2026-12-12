@@ -505,6 +505,46 @@ describe('CSV の取り込み', () => {
     expect(data.stocks[0]?.qty).toBe(12);
   });
 
+  it('「カゴ・箱」の列：古い形（列なし）は今までどおり。列があれば、区画に箱を作って入れる', async () => {
+    const header = '名前,分類,管理のしかた,単位,目安,区画,数,残量,番号,状態';
+    const label = '男子部室・棚A・1';
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: `${header}\n矢,消耗品,個数で,本,10,${label},12,,,\n`,
+    });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(0);
+
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: [
+        `${header},カゴ・箱`,
+        `矢,消耗品,個数で,本,10,${label},12,,,,矢のカゴ`,
+        `カード,,1点ずつ,,,${label},,,1,ある,カードの箱`,
+        `カード,,1点ずつ,,,${label},,,2,ある,カードの箱`,
+        `カード,,1点ずつ,,,${label},,,3,ある,`,
+      ].join('\n'),
+    });
+    const data = (await snapshot(vice)) as unknown as {
+      boxes: { id: string; name: string }[];
+      units: { no: number; boxId: string | null }[];
+      stocks: { boxId: string | null }[];
+    };
+    expect(data.boxes.map((box) => box.name).sort()).toEqual(['カードの箱', '矢のカゴ']);
+    const cardBox = data.boxes.find((box) => box.name === 'カードの箱')!.id;
+    expect(data.units.map((unit) => [unit.no, unit.boxId === cardBox])).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+    ]);
+    expect(data.stocks[0]!.boxId).toBe(data.boxes.find((box) => box.name === '矢のカゴ')!.id);
+    // もう一度取り込んでも、箱は増えない
+    await ok(vice, 'inventory-import', {
+      kind: 'items',
+      text: `${header},カゴ・箱\n矢,消耗品,個数で,本,10,${label},12,,,,矢のカゴ\n`,
+    });
+    expect(await sql`select 1 from public.inventory_boxes`).toHaveLength(2);
+  });
+
   it('置き場所を取り込むと、棚と区画ができる', async () => {
     await ok(vice, 'inventory-import', {
       kind: 'places',

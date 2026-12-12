@@ -2,6 +2,7 @@
 import { toCsv } from './csv.ts';
 import { toPracticeDate } from './date.ts';
 import {
+  BOX_NAME_MAX,
   isOverdue,
   ITEM_CATEGORY_MAX,
   ITEM_NAME_MAX,
@@ -47,6 +48,8 @@ export const ITEMS_HEADER = [
   '番号',
   '状態',
 ] as const;
+/** 備品と在庫の CSV の、いちばん右の列。入っていなければ空。この列がない古い CSV も取り込める */
+export const ITEMS_BOX_COLUMN = 'カゴ・箱';
 export const PLACES_HEADER = ['置き場所', '棚', '段', '列'] as const;
 const LOANS_HEADER = ['備品', '番号', '借りた人', '借りた日', '返す日', '返す日をすぎた'] as const;
 const PURCHASES_HEADER = [
@@ -62,6 +65,8 @@ const dateOf = (iso: string) => toPracticeDate(new Date(iso));
 
 function itemsRows(snapshot: InventorySnapshot) {
   const labels = sectionLabels(snapshot);
+  const boxNames = new Map((snapshot.boxes ?? []).map((box) => [box.id, box.name]));
+  const boxOf = (boxId: string | null | undefined) => (boxId ? (boxNames.get(boxId) ?? '') : '');
   const rows: (string | number | null)[][] = [];
   for (const item of snapshot.items) {
     const head = [
@@ -73,7 +78,7 @@ function itemsRows(snapshot: InventorySnapshot) {
     ];
     if (item.tracking === 'single') {
       const units = snapshot.units.filter((unit) => unit.itemId === item.id);
-      if (units.length === 0) rows.push([...head, '', null, '', null, '']);
+      if (units.length === 0) rows.push([...head, '', null, '', null, '', '']);
       for (const unit of units) {
         rows.push([
           ...head,
@@ -82,12 +87,13 @@ function itemsRows(snapshot: InventorySnapshot) {
           '',
           unit.no,
           UNIT_STATUS_LABELS[unit.status],
+          boxOf(unit.boxId),
         ]);
       }
       continue;
     }
     const stocks = visibleStocks(snapshot.stocks).filter((stock) => stock.itemId === item.id);
-    if (stocks.length === 0) rows.push([...head, '', null, '', null, '']);
+    if (stocks.length === 0) rows.push([...head, '', null, '', null, '', '']);
     for (const stock of stocks) {
       rows.push([
         ...head,
@@ -96,6 +102,7 @@ function itemsRows(snapshot: InventorySnapshot) {
         stock.level ? LEVEL_LABELS[stock.level] : '',
         null,
         '',
+        boxOf(stock.boxId),
       ]);
     }
   }
@@ -108,7 +115,7 @@ export function inventoryCsv(kind: InventoryCsvKind, snapshot: InventorySnapshot
   const itemOf = new Map(snapshot.items.map((item) => [item.id, item]));
   switch (kind) {
     case 'items':
-      return toCsv(ITEMS_HEADER, itemsRows(snapshot));
+      return toCsv([...ITEMS_HEADER, ITEMS_BOX_COLUMN], itemsRows(snapshot));
     case 'places': {
       const rows: (string | number)[][] = [];
       for (const place of snapshot.places) {
@@ -211,6 +218,8 @@ export type ItemImportRow = {
   level: StockLevel | null;
   unitNo: number | null;
   unitStatus: UnitStatus;
+  /** 入れるカゴ・箱の名前（その区画になければ作る）。なければ null */
+  boxName: string | null;
 };
 
 export type ItemImportContext = {
@@ -254,6 +263,8 @@ export function planItemImport(
     plan.errors.push({ line: 1, message: HEADER_MESSAGE(ITEMS_HEADER) });
     return plan;
   }
+  // 「カゴ・箱」の列は、なくてもよい（古い CSV）
+  const boxIndex = rows[0]?.indexOf(ITEMS_BOX_COLUMN) ?? -1;
   const known = new Map(context.items.map((item) => [normalizeItemName(item.name), item]));
   const seen = new Map<
     string,
@@ -326,6 +337,13 @@ export function planItemImport(
         unitStatus = status;
       }
     }
+    const boxText = boxIndex >= 0 ? (cells[boxIndex] ?? '') : '';
+    if (boxText.length > BOX_NAME_MAX) return fail('カゴ・箱の名前は40文字までです。');
+    // 箱は区画の中の入れ物。区画に置かれる行（廃棄・見つからないは置かれない）にだけ入れられる
+    const placed = sectionId !== null && (tracking !== 'single' || unitStatus === 'present');
+    if (boxText !== '' && sectionId === null) {
+      return fail('カゴ・箱に入れるには、区画も入れてください。');
+    }
     plan.rows.push({
       line,
       name,
@@ -338,6 +356,7 @@ export function planItemImport(
       level,
       unitNo,
       unitStatus,
+      boxName: placed && boxText !== '' ? boxText : null,
     });
     seen.set(key, {
       name: earlier?.name ?? name,
