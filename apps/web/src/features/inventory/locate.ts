@@ -3,6 +3,7 @@ import {
   isEmptyStock,
   sectionNumbers,
   visibleStocks,
+  type InventoryBox,
   type InventoryItem,
   type InventoryPlace,
   type InventorySection,
@@ -55,6 +56,8 @@ export type ItemLocation = {
   /** 棚の中に、実際にある区画の番号。区画を消したあとの欠番は入らない */
   existing: ReadonlySet<number>;
   contents: LocationContents;
+  /** この区画で、この備品が入っているカゴ・箱（なければ空） */
+  boxes: InventoryBox[];
 };
 
 const LEVEL_RANK: Record<StockLevel, number> = { ok: 2, low: 1, out: 0 };
@@ -77,14 +80,22 @@ function sectionsByShelf(sections: readonly InventorySection[]): Map<string, Set
  */
 export function itemLocations(
   item: Pick<InventoryItem, 'id' | 'tracking'>,
-  snapshot: Pick<InventorySnapshot, 'places' | 'shelves' | 'sections' | 'stocks' | 'units'>,
+  snapshot: Pick<
+    InventorySnapshot,
+    'places' | 'shelves' | 'sections' | 'stocks' | 'units' | 'boxes'
+  >,
 ): ItemLocation[] {
   const places = new Map(snapshot.places.map((place) => [place.id, place]));
   const shelves = new Map(snapshot.shelves.map((shelf) => [shelf.id, shelf]));
   const sections = new Map(snapshot.sections.map((section) => [section.id, section]));
   const existing = sectionsByShelf(snapshot.sections);
+  const boxById = new Map((snapshot.boxes ?? []).map((box) => [box.id, box]));
 
-  const make = (sectionId: string, contents: LocationContents): ItemLocation | null => {
+  const make = (
+    sectionId: string,
+    contents: LocationContents,
+    boxIds: readonly (string | null | undefined)[],
+  ): ItemLocation | null => {
     const section = sections.get(sectionId);
     const place = section && places.get(section.placeId);
     if (!section || !place) return null;
@@ -97,6 +108,10 @@ export function itemLocations(
       grid: shelf ? sectionGrid(section.no, shelf.cols) : null,
       existing: shelf ? (existing.get(shelf.id) ?? new Set<number>()) : new Set<number>(),
       contents,
+      boxes: [...new Set(boxIds)].flatMap((id) => {
+        const box = id ? boxById.get(id) : undefined;
+        return box ? [box] : [];
+      }),
     };
   };
 
@@ -109,13 +124,17 @@ export function itemLocations(
     }
     for (const [sectionId, units] of bySection) {
       const sorted = [...units].sort((a, b) => a.no - b.no);
-      const location = make(sectionId, {
-        kind: 'single',
-        nos: sorted.map((unit) => unit.no),
-        loans: sorted.flatMap((unit) =>
-          unit.loan ? [{ no: unit.no, who: unit.loan.memberName }] : [],
-        ),
-      });
+      const location = make(
+        sectionId,
+        {
+          kind: 'single',
+          nos: sorted.map((unit) => unit.no),
+          loans: sorted.flatMap((unit) =>
+            unit.loan ? [{ no: unit.no, who: unit.loan.memberName }] : [],
+          ),
+        },
+        sorted.map((unit) => unit.boxId),
+      );
       if (location) result.push(location);
     }
   } else {
@@ -124,9 +143,9 @@ export function itemLocations(
       const zero = isEmptyStock(stock);
       const location =
         stock.qty !== null
-          ? make(stock.sectionId, { kind: 'count', qty: stock.qty, zero })
+          ? make(stock.sectionId, { kind: 'count', qty: stock.qty, zero }, [stock.boxId])
           : stock.level
-            ? make(stock.sectionId, { kind: 'level', level: stock.level, zero })
+            ? make(stock.sectionId, { kind: 'level', level: stock.level, zero }, [stock.boxId])
             : null;
       if (location) result.push(location);
     }
@@ -188,18 +207,21 @@ export const PLACES_SHOWN = 2;
  * 同じ棚の区画は、棚名を1回にして番号だけ続ける（「ラックA-2・3」）。棚のない場所は場所の名前だけ
  */
 export function placesLine(locations: readonly ItemLocation[]): string {
-  const groups: { key: string; place: string; text: string; nos: number[] }[] = [];
+  const groups: { key: string; place: string; text: string; nos: number[]; boxes: string[] }[] = [];
   for (const location of locations) {
     const key = `${location.place.id}|${location.shelf?.id ?? ''}`;
     const group = groups.find((entry) => entry.key === key);
+    const boxNames = location.boxes.map((box) => box.name);
     if (group) {
       if (location.shelf) group.nos.push(location.no);
+      group.boxes.push(...boxNames);
     } else {
       groups.push({
         key,
         place: location.place.name,
         text: location.shelf?.name ?? '',
         nos: location.shelf ? [location.no] : [],
+        boxes: boxNames,
       });
     }
   }
@@ -209,7 +231,9 @@ export function placesLine(locations: readonly ItemLocation[]): string {
     // 場所の名前は、その場所の最初の1つにだけ付ける。棚のない場所は、場所の名前だけ
     const head = named.has(group.place) ? '' : group.place;
     named.add(group.place);
-    return [head, body].filter((part) => part !== '').join(' ');
+    const where = [head, body].filter((part) => part !== '').join(' ');
+    const inBox = [...new Set(group.boxes)];
+    return inBox.length > 0 ? `${where} > ▤ ${inBox.join('・')}` : where;
   });
   return parts.join(' ・ ') + (groups.length > PLACES_SHOWN ? ' ほか' : '');
 }

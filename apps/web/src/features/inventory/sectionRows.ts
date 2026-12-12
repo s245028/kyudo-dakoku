@@ -3,6 +3,7 @@ import {
   nextUnitNo,
   normalizeItemName,
   type InventoryBaseline,
+  type InventoryBox,
   type InventorySection,
   type InventorySnapshot,
   type InventoryTracking,
@@ -208,5 +209,77 @@ export function retrackRow(row: Row, tracking: InventoryTracking): Row {
         : [],
     prev: null,
     dirty: false,
+  };
+}
+
+/** 区画の中の1つの行（1点物は1つずつ、消耗品は備品1つ）。箱に入っていれば boxId がある */
+export type RowEntry = {
+  key: string;
+  row: Row;
+  /** 1点物のときだけ */
+  unit: UnitRow | null;
+  boxId: string | null;
+  /** サーバーでの指し先（まだ保存していない物は null＝箱には入れられない）。1点物は unitId、消耗品は itemId */
+  target: { unitId: string } | { itemId: string } | null;
+};
+
+export type SectionGroups = {
+  /** 箱に入っていない物 */
+  loose: RowEntry[];
+  /** この区画の箱。空の箱も出す。並びは箱の sort と名前 */
+  boxes: { box: InventoryBox; entries: RowEntry[] }[];
+};
+
+/** 区画の中身を「箱に入っていない物」→「箱ごと（箱の中身）」に分ける。箱がなければ、今までと同じ並び */
+export function groupEntries(
+  rows: readonly Row[],
+  snapshot: Pick<InventorySnapshot, 'boxes' | 'units' | 'stocks'>,
+  sectionId: string,
+): SectionGroups {
+  const entries: RowEntry[] = rows.flatMap((row): RowEntry[] => {
+    if (row.tracking === 'single') {
+      return row.units.map((unit) => {
+        const saved = row.itemId
+          ? snapshot.units.find(
+              (entry) =>
+                entry.itemId === row.itemId &&
+                entry.no === unit.no &&
+                entry.sectionId === sectionId,
+            )
+          : undefined;
+        return {
+          key: `${row.key}:${unit.no}`,
+          row,
+          unit,
+          boxId: saved?.boxId ?? null,
+          target: saved ? { unitId: saved.id } : null,
+        };
+      });
+    }
+    const saved = row.itemId
+      ? snapshot.stocks.find(
+          (entry) => entry.itemId === row.itemId && entry.sectionId === sectionId,
+        )
+      : undefined;
+    return [
+      {
+        key: row.key,
+        row,
+        unit: null,
+        boxId: saved?.boxId ?? null,
+        target: saved && row.itemId ? { itemId: row.itemId } : null,
+      },
+    ];
+  });
+  const boxes = (snapshot.boxes ?? [])
+    .filter((box) => box.sectionId === sectionId)
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'ja'));
+  const inBox = new Set(boxes.map((box) => box.id));
+  return {
+    loose: entries.filter((entry) => entry.boxId === null || !inBox.has(entry.boxId)),
+    boxes: boxes.map((box) => ({
+      box,
+      entries: entries.filter((entry) => entry.boxId === box.id),
+    })),
   };
 }

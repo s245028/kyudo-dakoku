@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boxesById,
+  boxLabel,
   bestLevel,
   canCancelUsage,
   circledNumber,
@@ -693,5 +695,21 @@ describe('ゼロの区画の隠し方', () => {
     expect(defaultSectionFor([stock('a', 's1', 3), stock('a', 's2', 0)], 'a')).toBe('s2');
     expect(defaultSectionFor([stock('a', 's1', 3), stock('a', 's2', 1)], 'a')).toBeNull();
     expect(defaultSectionFor([], 'a')).toBeNull();
+  });
+});
+
+describe('カゴ・箱の文字', () => {
+  it('場所の文字に、箱の名前を足す。箱がなければそのまま（今までと同じ）', () => {
+    expect(boxLabel('倉庫 > スチールラックA > 7番', { name: 'カードゲームの箱' })).toBe(
+      '倉庫 > スチールラックA > 7番 > ▤ カードゲームの箱',
+    );
+    expect(boxLabel('倉庫 > スチールラックA > 7番', null)).toBe('倉庫 > スチールラックA > 7番');
+    expect(boxLabel('倉庫', undefined)).toBe('倉庫');
+  });
+
+  it('箱の一覧を id で引ける。古いデータ（boxes がない）でも落ちない', () => {
+    const box = { id: 'b1', sectionId: 's1', name: '箱', kind: 'box', sort: 1 } as const;
+    expect(boxesById({ boxes: [box] }).get('b1')?.name).toBe('箱');
+    expect(boxesById({}).size).toBe(0);
   });
 });
