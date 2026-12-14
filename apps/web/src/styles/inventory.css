@@ -1297,10 +1297,6 @@ button.chip.chip-more.is-open {
   font-size: 14px;
 }
 
-.inventory-check input[type='checkbox'] {
-  accent-color: var(--green);
-}
-
 /* 備品の管理のトップ */
 .inventory-menu {
   display: grid;
