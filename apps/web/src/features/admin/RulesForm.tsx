@@ -99,14 +99,18 @@ export function RulesForm({ rules, sending, run }: RulesFormProps) {
                         {RULE_CONDITION_LABELS[rule.condition]}
                       </span>
                       <span className="rule-times">
-                        <b>{rule.deadline}</b>
-                        <small>集合</small>
+                        <span className="rule-time">
+                          <b>{rule.deadline}</b>
+                          <small>集合</small>
+                        </span>
                         <i aria-hidden="true">→</i>
-                        <b>{rule.startTime}</b>
-                        <small>開始</small>
+                        <span className="rule-time">
+                          <b>{rule.startTime}</b>
+                          <small>開始</small>
+                        </span>
                         {day.end.kind === 'mixed' && (
                           <small className="rule-end">
-                            ・{rule.endTime ? `${rule.endTime} 終了` : '終了未設定'}
+                            {rule.endTime ? `${rule.endTime} 終了` : '終了未設定'}
                           </small>
                         )}
                       </span>
